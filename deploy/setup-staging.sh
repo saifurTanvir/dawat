@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # One-time setup of the STAGING copy of Dawat, on the same VPS as production.
+# Safe to run again: it keeps the database, .env, site password and certificate.
 # Run as root after setup-server.sh, once the subdomain points at this server:
 #
 #   curl -fsSL https://raw.githubusercontent.com/saifurTanvir/dawat/main/deploy/setup-staging.sh | sudo bash -s staging.dawat.cloud you@example.com
@@ -127,8 +128,22 @@ if [ ! -f /etc/nginx/dawat-staging.htpasswd ]; then
     chmod 640 /etc/nginx/dawat-staging.htpasswd
 fi
 
+log "Pass cookie (the app's own login uses the Authorization header too)"
+# After the password once, nginx gives the browser a secret cookie and lets it in by that,
+# so "Authorization: Bearer <app token>" on API calls is not mistaken for a wrong password.
+if [ ! -f /etc/nginx/dawat-staging.cookie ]; then
+    openssl rand -hex 24 > /etc/nginx/dawat-staging.cookie
+    chmod 600 /etc/nginx/dawat-staging.cookie
+fi
+STAGE_COOKIE="$(cat /etc/nginx/dawat-staging.cookie)"
+
 log "Nginx site for $DOMAIN"
 cat > /etc/nginx/sites-available/dawat-staging <<NGINX
+map \$cookie_dawat_stage \$dawat_stage_auth {
+    "$STAGE_COOKIE" off;
+    default "Dawat staging";
+}
+
 server {
     listen 80;
     listen [::]:80;
@@ -138,8 +153,10 @@ server {
     charset utf-8;
     client_max_body_size 50M;
 
-    auth_basic "Dawat staging";
+    auth_basic \$dawat_stage_auth;
     auth_basic_user_file /etc/nginx/dawat-staging.htpasswd;
+    # Not "always": a 401 (wrong or no password) never carries the cookie.
+    add_header Set-Cookie "dawat_stage=$STAGE_COOKIE; Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Lax";
     add_header X-Robots-Tag "noindex, nofollow" always;
     add_header X-Frame-Options "SAMEORIGIN" always;
     add_header X-Content-Type-Options "nosniff" always;
