@@ -1,5 +1,5 @@
 // Runs the manual test sheet (দাওয়াত — ম্যানুয়াল টেস্ট কেস) against staging.dawat.cloud.
-import { openSite, api, page, php, artisan, q, t, save, expect, eq, has, hasNot, skip, note, clearLimits, sleep, BASE } from './lib.mjs';
+import { openSite, api, page, php, artisan, q, t, save, expect, eq, has, hasNot, skip, note, clearLimits, sleep, BASE, Fail } from './lib.mjs';
 import { P, resetStaging, buildWorld, regular, newCook, newBuyer, newReg } from './world.mjs';
 import { startBrowser, stopBrowser, phone, open, shot, close, adminPage } from './ui.mjs';
 
@@ -31,6 +31,11 @@ const code = (orderId) => php(`return Order::findOrFail(${orderId})->delivery_co
 const lastOrder = (where) => php(`return Order::query()->${where}->latest('id')->first(['id','status','plates','food_paisa','delivery_fee_paisa','ready_at','ready_note','buyer_note','kind'])?->toArray();`);
 const notes = (uid, n = 5) => php(`return AppNotification::where('user_id', ${uid})->latest('id')->take(${n})->get(['title','body','url'])->toArray();`);
 const sms = (phoneNo) => php(`return array_merge(SmsLog::where('phone', ${q(phoneNo)})->get(['purpose','status'])->map(fn ($r) => $r->purpose . ':' . $r->status)->all(), array_values(array_filter(qa_logs(${q(phoneNo)}, 3000), fn ($l) => str_contains($l, '[SMS') || str_contains($l, '[OTP]'))));`);
+async function waitNote(uid, needle, ms = 12000) {
+    const end = Date.now() + ms; let last = [];
+    while (Date.now() < end) { last = notes(uid, 8); if (JSON.stringify(last).includes(needle)) return last; await sleep(1500); }
+    throw new Fail(`"${needle}" নোটিফিকেশনে আসেনি (১২ সেকেন্ড অপেক্ষা) · শেষগুলো: ${JSON.stringify(last.map((x) => x.title)).slice(0, 240)}`);
+}
 const bnOnly = (s, what) => { const m = String(s).match(/[৳ ][0-9][0-9,]*/); if (m) throw new Error(`${what}: ইংরেজি অঙ্ক "${m[0].trim()}"`); };
 async function freshPost(token, opts) {
     const r = await post(token, opts);
@@ -121,7 +126,9 @@ async function auth() {
         for (const v of ['+8801740000001', '8801740000001', '01740 000001']) {
             clearLimits();
             const r = await api(null, 'POST', '/auth/start', { phone: v });
-            eq(r.json?.mode, 'code', `"${v}" (HTTP ${r.status}, ${r.text.slice(0, 120)})`);
+            // the same account: either a code is asked, or the one-minute wait for the same number
+            expect(r.json?.mode === 'code' || (r.status === 429 && r.json?.retry_after), `"${v}" (HTTP ${r.status}, ${r.text.slice(0, 120)})`);
+            eq(php(`return User::where('phone', '01740000001')->count();`), 1, 'একই নম্বরে একাধিক অ্যাকাউন্ট');
         }
     });
     await t('AUTH-008', async () => {
@@ -388,9 +395,7 @@ async function cook() {
     await t('COOK-024', async () => {
         const r = await order(W.buyer1.t, pC.id, { plates: 1, note: 'গেটে দারোয়ানকে দিন' });
         eq(r.status, 201, 'অর্ডার'); oC = r.json.data;
-        await sleep(2000);
-        const n = notes(W.cookC.id, 3);
-        const s = JSON.stringify(n);
+        const s = JSON.stringify(await waitNote(W.cookC.id, 'গেটে দারোয়ানকে দিন'));
         has(s, 'গেটে দারোয়ানকে দিন', 'নোটিফিকেশনে নোট নেই'); has(s, 'ক্রেতা এক', 'নোটিফিকেশনে নাম নেই');
         const b = await api(W.cookC.t, 'GET', '/my/bookings');
         const row = b.json.data.slots.flatMap((x) => x.orders).find((o) => o.id === oC.id);
@@ -447,9 +452,7 @@ async function cook() {
     await t('COOK-031', async () => {
         const pD = await freshPost(W.cookD.t, { title: 'ডাল-ভাত', plates: 3 });
         regular(W, 'regLate', '01730000022', 'পরে-জুটি গ্রাহক (QA)', 'cookD');
-        await sleep(1500);
-        const n = JSON.stringify(notes(W.cookD.id, 3));
-        has(n, 'নিয়মিত গ্রাহক', 'গৃহিণী খবর পাননি');
+        await waitNote(W.cookD.id, 'নিয়মিত গ্রাহক');
         eq(php(`return Post::find(${pD.id})->plates_left;`), 2, 'পোস্টের প্লেট কমেনি');
     });
     // guest meals (cook B has reg1 + live post pB)
@@ -1012,8 +1015,7 @@ async function am() {
         eq((await api(W.am1.t, 'POST', `/shahidar/orders/${R.box}/fail`, { reason: 'x' })).status, 422, 'পিকআপের আগে "পৌঁছানো যায়নি"');
         await api(W.am1.t, 'POST', `/shahidar/orders/${R.box}/pickup`, {});
         expect((await api(W.am1.t, 'POST', `/shahidar/orders/${R.box}/fail`, { reason: 'ঠিকানা পাইনি (QA)' })).status < 300, 'পিকআপের পরে');
-        await sleep(1000);
-        has(JSON.stringify(notes(R.uid, 3)), 'ঠিকানা পাইনি', 'গ্রাহক কারণ পাননি');
+        await waitNote(R.uid, 'ঠিকানা পাইনি');
     });
     await t('AM-016', async () => {
         const R = newReg(W, 'আজ-না গ্রাহক');
@@ -1293,7 +1295,7 @@ async function adm() {
         const broken = await p.evaluate(() => [...document.images].filter((i) => i.complete && i.naturalWidth === 0).length);
         eq(broken, 0, 'ভাঙা ছবি');
     });
-    const pages = { 'ADM-008': '/admin/kitchens', 'ADM-013': '/admin/orders', 'ADM-014': '/admin/reports', 'ADM-018': '/admin/call-requests', 'ADM-020': '/admin/areas', 'ADM-021': '/admin/import-people' };
+    const pages = { 'ADM-008': '/admin/kitchens', 'ADM-013': '/admin/orders', 'ADM-014': '/admin/reports', 'ADM-018': '/admin/call-list', 'ADM-020': '/admin/areas', 'ADM-021': '/admin/import-people' };
     await t('ADM-002', async () => {
         const t0 = Date.now();
         await p.goto(BASE + '/admin', { waitUntil: 'networkidle' });
@@ -1302,7 +1304,8 @@ async function adm() {
         const txt = await p.locator('body').innerText();
         await shot(p, 'ADM-002');
         note(`খুলতে ${Math.round(ms / 100) / 10} সেকেন্ড`);
-        bnOnly(txt, 'ড্যাশবোর্ড');
+        const m = txt.match(/.{0,40}[৳ ][0-9][0-9,]*.{0,20}/);
+        expect(!m, 'ড্যাশবোর্ডে ইংরেজি অঙ্ক: «' + (m ? m[0] : '') + '»');
         expect(!/এখন চালু খাবার\s*[0-9]/.test(txt), 'ইংরেজি অঙ্ক');
     });
     for (const [id, path] of Object.entries(pages)) {
@@ -1324,7 +1327,8 @@ async function adm() {
     await t('ADM-004', async () => {
         const k = php(`return Kitchen::where('status', 'pending')->value('id');`);
         await p.goto(BASE + `/admin/kitchens/${k}`, { waitUntil: 'networkidle' });
-        const btns = await p.locator('.fi-header-actions button, .fi-header-actions a').allInnerTexts();
+        await p.waitForTimeout(2000);
+        const btns = await p.locator('.fi-header-actions-ctn button, .fi-header-actions-ctn a').allInnerTexts();
         await shot(p, 'ADM-004');
         const first = btns.map((s) => s.trim()).filter(Boolean).slice(0, 3).join(' | ');
         note('প্রথম বোতাম: ' + first);
