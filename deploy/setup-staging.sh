@@ -139,6 +139,8 @@ STAGE_COOKIE="$(cat /etc/nginx/dawat-staging.cookie)"
 
 log "Nginx site for $DOMAIN"
 cat > /etc/nginx/sites-available/dawat-staging <<NGINX
+# The cookie is 48 characters: longer than the default map bucket holds.
+map_hash_bucket_size 128;
 map \$cookie_dawat_stage \$dawat_stage_auth {
     "$STAGE_COOKIE" off;
     default "Dawat staging";
