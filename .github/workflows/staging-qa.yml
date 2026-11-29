@@ -1,0 +1,87 @@
+name: Staging QA
+
+# Owner's request (29 Nov): run the manual test sheet against staging.dawat.cloud.
+# Never touches production: the runner refuses any URL that is not staging, and every
+# server-side step runs in /var/www/dawat-staging only and refuses unless APP_ENV=staging.
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: journeys to run (e.g. AUTH,COOK) or all
+        default: all
+      reset:
+        description: wipe the staging database first (true/false)
+        default: 'true'
+
+concurrency:
+  group: staging-qa
+  cancel-in-progress: false
+
+jobs:
+  qa:
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 90
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      STAGING_URL: ${{ vars.STAGING_URL || 'https://staging.dawat.cloud' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Playwright
+        working-directory: qa/staging
+        run: |
+          npm install --no-save --no-package-lock playwright@1.57.0
+          npx playwright install --with-deps chromium
+
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          # Accept the key as pasted (BEGIN … END) or as one base64 line
+          # (base64 -w0 key), which survives copying from browser terminals.
+          key="$(printf '%s' "$DEPLOY_SSH_KEY" | tr -d '\r')"
+          case "$key" in
+            *"-----BEGIN"*) printf '%s\n' "$key" > ~/.ssh/deploy_key ;;
+            *) printf '%s' "$key" | tr -d ' \n' | base64 -d > ~/.ssh/deploy_key 2>/dev/null || true ;;
+          esac
+          chmod 600 ~/.ssh/deploy_key
+          if ! ssh-keygen -y -f ~/.ssh/deploy_key >/dev/null 2>&1; then
+            echo "::error::DEPLOY_SSH_KEY is not a valid private key. On the server run: base64 -w0 /root/dawat_deploy  and paste that one line as the secret."
+            exit 1
+          fi
+          if [ -n "$DEPLOY_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            echo "::warning::DEPLOY_KNOWN_HOSTS is not set; trusting the server key seen now (set it to pin the key)."
+            ssh-keyscan -p "$DEPLOY_PORT" -H "$DEPLOY_HOST" > ~/.ssh/known_hosts
+          fi
+          chmod 600 ~/.ssh/known_hosts
+
+
+      - name: Run the test sheet on staging
+        working-directory: qa/staging
+        env:
+          STAGING_AUTH: ${{ secrets.STAGING_AUTH }}
+          QA_ONLY: ${{ inputs.only }}
+          QA_RESET: ${{ inputs.reset }}
+        run: |
+          [ -n "$STAGING_AUTH" ] || { echo "::error::STAGING_AUTH secret is missing"; exit 1; }
+          node run.mjs
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: staging-qa
+          path: |
+            qa/staging/qa-results.json
+            qa/staging/shots/
+          retention-days: 14
