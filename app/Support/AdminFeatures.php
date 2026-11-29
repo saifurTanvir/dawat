@@ -8,6 +8,7 @@ use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\DeliveryQuality;
 use App\Filament\Pages\ImportPeople;
 use App\Filament\Pages\Money;
+use App\Filament\Pages\PriceCalculatorPage;
 use App\Filament\Pages\ZoneMap;
 use App\Filament\PageWidgets\DeliveryQualityTable;
 use App\Filament\Resources\Bills\BillResource;
@@ -56,7 +57,7 @@ final class AdminFeatures
         'customers' => ['নিয়মিত গ্রাহক ও অফিস', 'নিয়মিত গ্রাহক, অফিস, অন্য খাবার ও অতিথির খাবারের অনুরোধ'],
         'orders' => ['অর্ডার ও ডেলিভারি', 'অর্ডার (বক্স), বক্স স্টিকার, ডেলিভারির হিসাব, আজকের প্লেট'],
         'shahidars' => ['এলাকা ম্যানেজার', 'এলাকা ম্যানেজার, এলাকা ম্যানেজার আবেদন'],
-        'money' => ['টাকা ও বিল', 'টাকার হিসাব, বিল, গৃহিণীর ফি'],
+        'money' => ['টাকা ও বিল', 'টাকার হিসাব, বিল, গৃহিণীর ফি, দামের হিসাব'],
         'import' => ['নতুন মানুষ যোগ', 'তালিকা থেকে যোগ, ড্যাশবোর্ডের দ্রুত যোগের বাটন'],
         'reports' => ['রিপোর্ট ও ইউজার', 'রিপোর্ট, ইউজার, কোড না আসার সমস্যা'],
         'stats' => ['পরিসংখ্যান ও QR', 'ড্যাশবোর্ডের সংখ্যা ও চার্ট, QR কোড'],
@@ -90,6 +91,7 @@ final class AdminFeatures
         Money::class => 'money',
         BillResource::class => 'money',
         CookFeesPage::class => 'money',
+        PriceCalculatorPage::class => 'money',
         ImportPeople::class => 'import',
         ReportResource::class => 'reports',
         UserResource::class => 'reports',
