@@ -3,6 +3,8 @@ name: Deploy
 # Deploys to the VPS after CI passes: main -> production (dawat.cloud),
 # develop -> staging (staging.dawat.cloud, set up once with deploy/setup-staging.sh).
 # Can also be started by hand from the Actions tab ("Run workflow").
+# Owner's rule (29 Nov): live and staging stay the same. After every production
+# deploy, develop is brought up to main and staging is deployed from it.
 on:
   workflow_run:
     workflows: [CI]
@@ -13,6 +15,9 @@ on:
       target:
         description: production or staging
         default: production
+      quiet:
+        description: no WhatsApp message on success (used by the automatic staging sync)
+        default: 'false'
 
 concurrency:
   group: deploy-${{ (github.event.workflow_run.head_branch == 'develop' || inputs.target == 'staging') && 'staging' || 'production' }}
@@ -24,6 +29,9 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
     environment: production
+    permissions:
+      contents: write # bring develop up to main after a production deploy
+      actions: write # then start the staging deploy
 
     env:
       # Secrets live in Settings → Secrets and variables → Actions. See README.
@@ -163,8 +171,34 @@ jobs:
           echo "::error::$SITE_URL/up did not answer after deploy (last code $code)"
           exit 1
 
+      - name: Keep staging the same as production
+        if: ${{ success() && env.TARGET == 'production' && steps.upload.outputs.skipped != 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # develop = main, unless the owner parked a feature on develop to try first:
+          # then main is merged into it, so staging still has everything that is live.
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --no-tags --unshallow origin 2>/dev/null || git fetch --no-tags origin
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main +refs/heads/develop:refs/remotes/origin/develop
+          if git merge-base --is-ancestor origin/develop origin/main; then
+            git push origin origin/main:refs/heads/develop
+          else
+            git checkout -q -B develop origin/develop
+            if git merge --no-edit origin/main; then
+              git push origin develop
+            else
+              git merge --abort
+              echo "::warning::develop has changes that clash with main; staging was not updated. Merge main into develop by hand."
+              exit 0
+            fi
+          fi
+          # A push made with this token starts no workflows, so start the staging deploy directly.
+          gh workflow run deploy.yml --ref develop -f target=staging -f quiet=true
+
       - name: Tell the owner on WhatsApp
-        if: ${{ always() && steps.upload.outputs.skipped != 'true' }}
+        if: ${{ always() && steps.upload.outputs.skipped != 'true' && !(inputs.quiet == 'true' && job.status == 'success') }}
         env:
           WHATSAPP_NOTIFY_PHONE: ${{ secrets.WHATSAPP_NOTIFY_PHONE }}
           CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
