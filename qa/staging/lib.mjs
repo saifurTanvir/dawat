@@ -23,7 +23,7 @@ export async function openSite() {
 export const cookieValue = () => passCookie.split('=')[1];
 
 /** API call. token: a user's app token or null. Returns { status, json, text }. */
-export async function api(token, method, path, body, { form } = {}) {
+export async function api(token, method, path, body, { form, noRetry } = {}) {
     for (let attempt = 0; attempt < 3; attempt++) {
         const headers = { Accept: 'application/json', Cookie: passCookie };
         if (token) headers.Authorization = `Bearer ${token}`;
@@ -32,10 +32,11 @@ export async function api(token, method, path, body, { form } = {}) {
         else if (body !== undefined) { headers['Content-Type'] = 'application/json'; payload = JSON.stringify(body); }
         const r = await fetch(BASE + '/api/v1' + path, { method, headers, body: payload });
         const text = await r.text();
-        if (r.status === 429 && attempt < 2) { clearLimits(); continue; }
+        if (r.status === 429 && attempt < 2 && !noRetry) { clearLimits(); continue; }
         let json = null;
         try { json = JSON.parse(text); } catch { /* html or empty */ }
-        return { status: r.status, json, text };
+        // Laravel escapes Bangla as \uXXXX: give tests readable text.
+        return { status: r.status, json, text: json !== null ? JSON.stringify(json) : text };
     }
 }
 export async function page(path, token) {
@@ -75,12 +76,14 @@ function qa_cook($phone, $name, $kname, $lat, $lng, $extra = []) {
     if ($k->status !== KitchenStatus::Approved) $k->approve(qa_admin());
     return [$u, $k->fresh()];
 }
-function qa_logs($needle, $lines = 400) {
-    $f = storage_path('logs/laravel.log');
-    if (! is_file($f)) return [];
-    $out = []; foreach (array_slice(file($f), -$lines) as $l) if (str_contains($l, $needle)) $out[] = trim($l);
+function qa_logs($needle, $lines = 4000) {
+    $files = glob(storage_path('logs/*.log')) ?: [];
+    usort($files, fn ($a, $b) => filemtime($b) <=> filemtime($a));
+    $out = [];
+    foreach (array_slice($files, 0, 3) as $f) foreach (array_slice(file($f), -$lines) as $l) if (str_contains($l, $needle)) $out[] = trim($l);
     return $out;
 }
+function qa_seq() { $f = storage_path('app/qa-seq'); $n = (int) @file_get_contents($f) + 1; file_put_contents($f, $n); return $n; }
 `;
 
 /** Runs PHP (a function body that returns a value) on the staging server; returns the decoded value. */

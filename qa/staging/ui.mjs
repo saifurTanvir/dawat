@@ -29,9 +29,11 @@ export async function phone(token, { width = 390, height = 844 } = {}) {
     return p;
 }
 export async function open(p, path, waitFor) {
-    await p.goto(BASE + path, { waitUntil: 'networkidle', timeout: 45000 });
+    // The app keeps a connection open (notifications), so "network idle" never comes.
+    await p.goto(BASE + path, { waitUntil: 'domcontentloaded', timeout: 45000 });
     if (waitFor) await p.waitForSelector(waitFor, { timeout: 20000 });
-    await p.waitForTimeout(400);
+    else await p.waitForTimeout(3000);
+    await p.waitForTimeout(500);
     return (await p.locator('body').innerText()).replace(/\s+/g, ' ');
 }
 export async function shot(p, name) {
@@ -40,7 +42,7 @@ export async function shot(p, name) {
 export async function close(p) { await p.context().close(); }
 export async function adminPage() {
     const p = await phone(undefined, { width: 1280, height: 900 });
-    await p.goto(BASE + '/admin/login', { waitUntil: 'networkidle' });
+    await p.goto(BASE + '/admin/login', { waitUntil: 'domcontentloaded' }); await p.waitForSelector('input[type=email]', { timeout: 30000 });
     await p.fill('input[type=email]', 'admin@dawat.test');
     await p.fill('input[type=password]', '123456');
     await p.click('button[type=submit]');
