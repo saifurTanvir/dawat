@@ -5,7 +5,8 @@
 #   curl -fsSL https://raw.githubusercontent.com/saifurTanvir/dawat/main/deploy/setup-staging.sh | sudo bash -s staging.dawat.cloud you@example.com
 #
 # Staging has its own folder, database, Redis databases, queue worker and
-# scheduler; it never sends real SMS, accepts any login code, and sits behind
+# scheduler; it never sends real SMS, has no Messenger/pixel keys, accepts any
+# login code, and sits behind
 # a password so search engines and strangers stay out. Deploys come from the
 # develop branch (.github/workflows/deploy.yml).
 set -euo pipefail
@@ -77,6 +78,13 @@ if [ ! -f "$APP_DIR/shared/.env" ]; then
     set_env OTP_ANY_CODE true
     set_env ORDER_SMS_ENABLED false
     set_env SHARE_CARD_NODE_MODULES "/var/www/dawat/shared/browsershot/node_modules"
+    # Never touch the live Facebook page or the ad pixel from staging.
+    set_env MESSENGER_PAGE_TOKEN ""
+    set_env MESSENGER_APP_SECRET ""
+    set_env META_PIXEL_ID ""
+    set_env META_CAPI_TOKEN ""
+    set_env CLARITY_PROJECT_ID ""
+    set_env BULKSMSBD_API_KEY ""
     chown "$DEPLOY_USER:www-data" "$APP_DIR/shared/.env"
     chmod 640 "$APP_DIR/shared/.env"
 else
