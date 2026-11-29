@@ -86,7 +86,7 @@ function qa_logs($needle, $lines = 400) {
 /** Runs PHP (a function body that returns a value) on the staging server; returns the decoded value. */
 export function php(body) {
     const code = PRE + `\n$__r = (function () {\n${body}\n})();\necho "\\n__QA__" . json_encode($__r, JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR) . "\\n";\n`;
-    const r = spawnSync('ssh', [...SSH, `cd ${STAGING_DIR} && php -d memory_limit=512M -`], { input: code, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    const r = spawnSync('ssh', [...SSH, `cd ${STAGING_DIR} && php -d memory_limit=512M`], { input: code, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
     const line = (r.stdout || '').split('\n').reverse().find((l) => l.startsWith('__QA__'));
     if (r.status !== 0 || !line) throw new Error(`server php failed (${r.status}): ${(r.stderr || r.stdout || '').slice(-1200)}`);
     return JSON.parse(line.slice(6));
