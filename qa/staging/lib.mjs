@@ -83,7 +83,7 @@ function qa_logs($needle, $lines = 4000) {
     foreach (array_slice($files, 0, 3) as $f) foreach (array_slice(file($f), -$lines) as $l) if (str_contains($l, $needle)) $out[] = trim($l);
     return $out;
 }
-function qa_seq() { $f = storage_path('app/qa-seq'); $n = (int) @file_get_contents($f) + 1; file_put_contents($f, $n); return $n; }
+function qa_seq() { return random_int(100000, 990000); }
 `;
 
 /** Runs PHP (a function body that returns a value) on the staging server; returns the decoded value. */
