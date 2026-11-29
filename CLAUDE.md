@@ -4,7 +4,8 @@ Homemade-food marketplace for Dhaka. Laravel 13 + MySQL 8 API (`/api/v1`), Vue 3
 
 ## Rules
 
-- Work on `develop`; one commit per feature, message `feat(F<n>): …` (feature numbers are in README → MVP ফিচার). PR `develop` → `main`; merging to `main` deploys.
+- Branches and deploys (owner's rule, 29 Nov): start every task from the latest `origin/main` (`git fetch origin main` first — other threads ship to main all day), one branch per feature, PR straight to `main`. Merging to `main` deploys production; the Deploy workflow then brings `develop` up to `main` and deploys staging (staging.dawat.cloud), so live and staging stay the same. Use `develop` for something first only when the owner says so; never leave `develop` behind `main`.
+- One commit per feature, message `feat(F<n>): …`. Feature numbers are shared by every thread: right before committing, take the next free number from README → MVP ফিচার *and* `git log origin/main --oneline | grep -o 'F[0-9]*' | sort -V | tail -1`, and add the README row in the same commit.
 - Run `vendor/bin/pint` and `php artisan test` before committing. Tests need MySQL (spatial functions); `phpunit.xml` points at the `dawat_test` database.
 - Never expose a kitchen's or post's `location` (lat/lng) in any API response. Send rounded distances only. Exceptions (owner's decisions): the area manager on an office round gets the map link to each cook's house and the office on that round (`OfficeRounds::forShahidar`, F95), and the area manager of a box gets the map link to that cook's house and that customer's home pin on his day's list (`ShahidarController::row`) — nobody else.
 - Money is integer paisa (`price_paisa`).
