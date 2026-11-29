@@ -97,7 +97,7 @@ export function php(body) {
 export const artisan = (cmd, args = {}) => php(`Artisan::call(${JSON.stringify(cmd)}, ${phpArr(args)}); return Artisan::output();`);
 export function phpArr(o) { return '[' + Object.entries(o).map(([k, v]) => `${JSON.stringify(k)} => ${JSON.stringify(v)}`).join(', ') + ']'; }
 export const q = (s) => JSON.stringify(s); // quote a JS string for PHP code
-export function clearLimits() { try { php(`Cache::flush(); return true;`); } catch { /* best effort */ } }
+export function clearLimits() { try { php(`Cache::flush(); try { Cache::store(config('cache.limiter') ?: config('cache.default'))->flush(); } catch (Throwable $e) {} return true;`); } catch { /* best effort */ } }
 
 // ---------- results ----------
 export const results = {};

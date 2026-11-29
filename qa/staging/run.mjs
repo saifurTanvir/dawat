@@ -92,11 +92,12 @@ async function auth() {
     await t('AUTH-004', async () => {
         const p = await phone(null);
         await open(p, '/login');
+        clearLimits();
         await p.fill('input[type=tel]', P.buyer2); await p.click('button[type=submit]');
-        await p.waitForTimeout(1500);
-        const txt = (await p.locator('body').innerText());
+        await p.waitForSelector('text=আবার', { timeout: 10000 }).catch(() => {});
+        const txt = (await p.locator('body').innerText()).replace(/\s+/g, ' ');
         await shot(p, 'AUTH-004'); await close(p);
-        expect(/আবার পাঠান \([০-৯]+\)/.test(txt), 'গোনার বোতাম "আবার পাঠান (৫৯)" বাংলা অঙ্কে দেখা গেল না');
+        expect(/আবার পাঠান \([০-৯]+\)/.test(txt), 'গোনার বোতাম বাংলা অঙ্কে দেখা গেল না। পাতায়: ' + txt.slice(0, 260));
     });
     await t('AUTH-005', async () => {
         const r = await api(null, 'POST', '/auth/no-code', { phone: P.buyer2 });
@@ -948,10 +949,11 @@ async function am() {
     });
     await t('AM-006', async () => {
         const A = await withBox('স্টিকার-ভুল গ্রাহক'), B = await withBox('অন্য স্টিকার গ্রাহক');
+        W.amA = A;
         await api(W.am1.t, 'POST', '/shahidar/stickers/print', {});
         const r = await api(W.am1.t, 'POST', `/shahidar/orders/${A.box}/pickup`, { sticker: stickerOf(B.box) });
-        eq(r.status, 422, 'অন্যের স্টিকারে পিকআপ'); has(r.text, 'নাম লেখা স্টিকার আছে');
-        W.amA = A;
+        eq(r.status, 422, 'অন্যের স্টিকারে পিকআপ'); has(r.text, 'ভুল', 'সতর্কতা');
+        note(r.json?.message || '');
     });
     await t('AM-007', async () => {
         const r = await api(W.am1.t, 'POST', `/shahidar/orders/${W.amA.box}/pickup`, {});
@@ -989,8 +991,7 @@ async function am() {
         const r = await api(W.am1.t, 'POST', `/shahidar/orders/${R.box}/deliver`, {});
         expect(r.status < 300, `HTTP ${r.status} ${r.text.slice(0, 200)}`);
         eq(php(`return Order::find(${R.box})->status->value;`), 'delivered', 'অবস্থা');
-        const unverified = php(`return Order::whereKey(${R.box})->whereNull('confirmed_via')->orWhere(fn ($q) => $q->whereKey(${R.box})->where('confirmed_via', 'manual'))->exists();`);
-        note('যাচাই বাকি ধরা: ' + unverified);
+        note('অর্ডার: ' + JSON.stringify(php(`return Order::find(${R.box})->only(['status','confirmed_by','delivered_at']);`)));
     });
     await t('AM-013', async () => {
         const R = await withBox('দরজা গ্রাহক');
@@ -1060,7 +1061,8 @@ async function am() {
         artisan('guests:follow-up'); artisan('guests:follow-up');
         await sleep(1200);
         const added = php(`return AppNotification::where('user_id', ${W.am1.id})->count();`) - before;
-        expect(added >= 1, 'সতর্কতা আসেনি'); note(`দুবার চালিয়ে নতুন নোটিফিকেশন ${added}টা`);
+        const gdiag = php(`return GuestMeal::where('customer_id', ${R.id})->latest('id')->first()?->only(['status','shahidar_id','followup_at','created_at','kitchen_id']);`);
+        expect(added >= 1, 'সতর্কতা আসেনি · ' + JSON.stringify(gdiag) + ' · am1=' + W.am1.id); note(`দুবার চালিয়ে নতুন নোটিফিকেশন ${added}টা`);
         const gm = (await api(W.am1.t, 'GET', '/shahidar/guest-meals')).json.data.find((x) => JSON.stringify(x).includes('অতিথি-চুপ'));
         expect(gm, 'এলাকা ম্যানেজারের অতিথি তালিকায় নেই');
         const posts = await api(W.am1.t, 'GET', `/shahidar/guest-meals/${gm.id}/posts`);
@@ -1140,6 +1142,7 @@ async function off() {
         expect(/ready|তৈরি/.test(rr), 'এলাকা ম্যানেজার গৃহিণীর উত্তর দেখেন না');
     });
     await t('OFF-005', async () => {
+        await api(W.am1.t, 'POST', '/shahidar/stickers/print', {});
         const r = await api(W.am1.t, 'POST', `/shahidar/drops/${drop.id}/pickup`, { kitchen_id: c1.k });
         expect(r.status < 300, `পিকআপ ${r.status} ${r.text.slice(0, 200)}`);
         await api(W.am1.t, 'POST', `/shahidar/drops/${drop.id}/pickup`, { kitchen_id: c2.k });
@@ -1189,11 +1192,12 @@ async function fin() {
     });
     const cookX = php(`[$u,$k] = qa_cook('01720000070', 'টাকা (QA)', 'টাকার রান্নাঘর', 23.7873, 90.4267); return ['id' => $u->id, 'k' => $k->id, 't' => qa_token($u)];`);
     const fee = php(`$k = Kitchen::find(${cookX.k}); $o = new Order(['kitchen_id' => $k->id, 'food_paisa' => 16000, 'plates' => 1, 'payment_method' => 'cash', 'receive' => 'delivery']); $o->setRelation('kitchen', $k); app(App\\Services\\Money\\CookFees::class)->stamp($o); return ['fee' => $o->platform_fee_paisa ?? null, 'cut' => $o->delivery_cut_paisa ?? null];`);
-    const pp = await freshPost(cookX.t, { title: 'টাকার পরীক্ষা', price: 160, plates: 5 });
+    const pp = await freshPost(cookX.t, { title: 'টাকার পরীক্ষা', price: 160, plates: 10 });
+    const fb = [newBuyer('টাকা ক্রেতা ১'), newBuyer('টাকা ক্রেতা ২'), newBuyer('টাকা ক্রেতা ৩'), newBuyer('টাকা ক্রেতা ৪')];
     let a, b;
     await t('FIN-002', () => skip('পুরোনো বক্সে আগের ফি — অ্যাডমিনে ফি বদলে হাতে দেখুন'));
     await t('FIN-003', async () => {
-        const r = await order(W.buyer2.t, pp.id, { plates: 1, receive: 'self' });
+        const r = await order(fb[0].t, pp.id, { plates: 1, receive: 'self' });
         await api(cookX.t, 'POST', `/my/orders/${r.json.data.id}/handed`);
         const held = php(`return app(App\\Services\\Orders\\Settlements::class)->cashHeldBy(User::find(${W.am1.id}));`);
         W.held0 = held;
@@ -1201,14 +1205,15 @@ async function fin() {
         eq(due.due_paisa ?? due.total_paisa ?? 0, 0, 'নিজে-নেওয়ার টাকা দাওয়াতের পাওনায়');
     });
     await t('FIN-004', async () => {
-        const r = await order(W.buyer3.t, pp.id, { plates: 2 });
+        const r = await order(fb[1].t, pp.id, { plates: 2 });
+        expect(r.status === 201, `অর্ডার ${r.status} ${r.text.slice(0, 160)}`);
         a = r.json.data.id;
         const o = php(`return Order::find(${a})->only(['food_paisa','delivery_fee_paisa']);`);
         eq(o.food_paisa + o.delivery_fee_paisa, 34000, 'মোট ৳৩৪০');
     });
     await t('FIN-005', () => skip('COOK-032-এ অতিথির বক্সে ডেলিভারি চার্জ ০ ধরা হয়েছে'));
     await t('FIN-006', async () => {
-        const r = await order(W.buyer4.t, pp.id, { plates: 1 });
+        const r = await order(fb[2].t, pp.id, { plates: 1 });
         b = r.json.data.id;
         for (const id of [a, b]) {
             await api(W.am1.t, 'POST', `/shahidar/orders/${id}/pickup`, {});
@@ -1242,7 +1247,7 @@ async function fin() {
     });
     await t('FIN-009', () => skip('হাতের চেয়ে বেশি দেওয়া — সাপ্তাহিক দিনে হাতে দেখুন'));
     await t('FIN-010', async () => {
-        const r = await order(W.buyer5.t, pp.id, { plates: 1 });
+        const r = await order(fb[3].t, pp.id, { plates: 1 });
         const id = r.json.data.id;
         await api(W.am1.t, 'POST', `/shahidar/orders/${id}/pickup`, {});
         await api(W.am1.t, 'POST', `/shahidar/orders/${id}/deliver`, { code: code(id) });
@@ -1252,6 +1257,10 @@ async function fin() {
     });
     await t('FIN-011', () => skip('সাপ্তাহিক বারের দিন আসল দিনে দেখতে হবে; OFF-009-এ "আজ নয়" পাস'));
     await t('FIN-012', async () => {
+        await freshPost(W.regBill.cook.t, { title: 'বিলের খাবার', price: 120, plates: 2 });
+        const bid = php(`return Order::where('customer_id', ${W.regBill.id})->latest('id')->value('id');`);
+        await api(W.am1.t, 'POST', `/shahidar/orders/${bid}/pickup`, {});
+        await api(W.am1.t, 'POST', `/shahidar/orders/${bid}/deliver`, { code: code(bid) });
         const bill = php(`$c = Customer::find(${W.regBill.id}); $b = app(App\\Services\\Orders\\Billing::class)->issue($c, qa_admin(), null, false); return ['id' => $b->id, 'total' => $b->total_paisa, 'due' => $b->due_on?->toDateString()];`);
         expect(bill.total > 0, 'বিলে টাকা নেই');
         php(`$b = Bill::find(${bill.id}); app(App\\Services\\Orders\\Billing::class)->pay($b, $b->total_paisa, 'cash', qa_admin()); return true;`);

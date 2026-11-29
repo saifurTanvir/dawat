@@ -39,13 +39,18 @@ export async function open(p, path, waitFor) {
 export async function shot(p, name) {
     await p.screenshot({ path: `shots/${name}.jpg`, quality: 70, type: 'jpeg', fullPage: true });
 }
-export async function close(p) { await p.context().close(); }
+export async function close(p) { if (p) await p.context().close(); }
 export async function adminPage() {
     const p = await phone(undefined, { width: 1280, height: 900 });
     await p.goto(BASE + '/admin/login', { waitUntil: 'domcontentloaded' }); await p.waitForSelector('input[type=email]', { timeout: 30000 });
     await p.fill('input[type=email]', 'admin@dawat.test');
     await p.fill('input[type=password]', '123456');
     await p.click('button[type=submit]');
-    await p.waitForURL(/\/admin(\/)?$/, { timeout: 30000 });
+    await p.waitForTimeout(8000);
+    if (p.url().includes('/login')) {
+        const txt = (await p.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 300);
+        await shot(p, 'admin-login');
+        throw new Error('অ্যাডমিন লগইন হয়নি: ' + txt);
+    }
     return p;
 }
