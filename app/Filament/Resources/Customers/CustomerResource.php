@@ -95,6 +95,11 @@ class CustomerResource extends Resource
         return 'warning';
     }
 
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        return Order::banglaDigits((string) Customer::where('status', CustomerStatus::Waiting)->count()).' জন নিয়মিত গ্রাহক এখনো কোনো গৃহিণীর সাথে জুটি পাননি — তাঁরা এখনো খাবার পাচ্ছেন না';
+    }
+
     /** Fields shared by create and edit. */
     public static function bookingFields(): array
     {

@@ -150,4 +150,16 @@ class OpsStatusTest extends TestCase
                 ->assertCountTableRecords(count($shown));
         }
     }
+
+    /** F126: the numbers beside the menu say what they count when hovered. */
+    public function test_menu_numbers_explain_themselves_on_hover(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        Kitchen::factory()->count(3)->create();
+        MessengerThread::create(['psid' => 'P9', 'needs_human' => true, 'last_in_at' => now()]);
+
+        $this->get('/admin')->assertOk()
+            ->assertSee('৩ জন গৃহিণী অনুমোদনের অপেক্ষায়', false)
+            ->assertSee('১টা চ্যাটে বট উত্তর দিতে পারেনি', false);
+    }
 }

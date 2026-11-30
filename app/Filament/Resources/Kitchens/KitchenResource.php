@@ -16,6 +16,7 @@ use App\Filament\Resources\Kitchens\Schemas\KitchenInfolist;
 use App\Filament\Resources\Kitchens\Tables\KitchensTable;
 use App\Filament\Support\FeatureGate;
 use App\Models\Kitchen;
+use App\Models\Order;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -67,6 +68,18 @@ class KitchenResource extends Resource
     public static function getNavigationBadgeColor(): ?string
     {
         return 'warning';
+    }
+
+    /** Hovering the number says what it counts. */
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        $pending = Kitchen::where('status', KitchenStatus::Pending)->count();
+        $contact = Kitchen::where('pending_contact_method', 'admin')->where('status', '!=', KitchenStatus::Pending)->count();
+
+        return collect([
+            $pending ? Order::banglaDigits((string) $pending).' জন গৃহিণী অনুমোদনের অপেক্ষায়' : null,
+            $contact ? Order::banglaDigits((string) $contact).' জনের যোগাযোগের নম্বর অনুমোদনের অপেক্ষায়' : null,
+        ])->filter()->implode(' · ') ?: null;
     }
 
     public static function form(Schema $schema): Schema

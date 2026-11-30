@@ -7,6 +7,7 @@ use App\Filament\Resources\MessengerThreads\Pages\ManageMessengerThreads;
 use App\Filament\Support\FeatureGate;
 use App\Jobs\AnswerMessenger;
 use App\Models\MessengerThread;
+use App\Models\Order;
 use App\Services\Ads\BaddaAds;
 use App\Services\Messenger\Agent;
 use App\Services\Messenger\Graph;
@@ -56,6 +57,11 @@ class MessengerThreadResource extends Resource
     public static function getNavigationBadgeColor(): ?string
     {
         return 'danger';
+    }
+
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        return Order::banglaDigits((string) MessengerThread::query()->where('needs_human', true)->count()).'টা চ্যাটে বট উত্তর দিতে পারেনি — মানুষের উত্তর দরকার';
     }
 
     public static function table(Table $table): Table

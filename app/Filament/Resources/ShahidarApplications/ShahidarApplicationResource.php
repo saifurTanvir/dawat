@@ -64,6 +64,11 @@ class ShahidarApplicationResource extends Resource
         return 'warning';
     }
 
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        return Order::banglaDigits((string) ShahidarApplication::where('status', Status::New)->count()).'টা নতুন আবেদন — এখনো দেখা বা সিদ্ধান্ত হয়নি';
+    }
+
     public static function getGloballySearchableAttributes(): array
     {
         return ['name', 'phone'];
