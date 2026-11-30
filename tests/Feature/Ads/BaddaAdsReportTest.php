@@ -110,4 +110,34 @@ class BaddaAdsReportTest extends TestCase
         $this->assertSame('manager', $lead->ad);
         $this->assertNotNull($lead->replied_at);
     }
+
+    public function test_office_lunch_ad_comes_first_with_today_above_total(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-01 12:00:00', 'Asia/Dhaka'));
+        $make = function (string $psid, string $at, ?string $adId, ?string $asked) {
+            $when = Carbon::parse($at, 'Asia/Dhaka')->utc();
+            $t = MessengerThread::create(['psid' => $psid, 'last_in_at' => $when, 'facts' => $adId ? ['ad_id' => $adId] : null]);
+            $t->forceFill(['created_at' => $when])->save();
+            if ($asked) {
+                $t->messages()->create(['direction' => 'in', 'by' => 'person', 'text' => $asked]);
+            }
+
+            return $t;
+        };
+        $today = $make('O1', '2026-12-01 10:00', BaddaAds::ADS['office']['ad_id'], 'hi');
+        $last = $make('O2', '2026-11-30 23:40', null, 'অফিসে প্রথম লাঞ্চ কীভাবে পাব?');
+        $old = $make('C1', '2026-11-25 13:00', null, 'দাম কত?'); // before the office ad: still the customer ad
+
+        $this->assertSame('customer', BaddaAds::kindOf($today)); // the bot talks to them as customers
+        $this->assertSame('customer', BaddaAds::kindOf($old));
+
+        $r = app(BaddaAds::class)->daily();
+        $this->assertSame(['office', 'customer', 'cook', 'manager'], array_keys($r));
+        $this->assertSame([1, 2], [$r['office']['today']['messenger'], $r['office']['total']['messenger']]);
+        $this->assertSame([0, 1], [$r['customer']['today']['messenger'], $r['customer']['total']['messenger']]);
+
+        $html = $this->actingAs(User::factory()->admin()->create())->get('/admin/badda-ads')->assertOk()
+            ->assertSeeInOrder(['অফিস লাঞ্চ ট্রায়াল অ্যাড', 'আজ', 'মোট (অ্যাড চালুর পর থেকে)', 'গ্রাহক অ্যাড', 'গৃহিণী অ্যাড']);
+        Livewire::withoutLazyLoading()->test(BaddaAdsSummary::class)->assertSee('আজ ১ জন · মোট ২');
+    }
 }

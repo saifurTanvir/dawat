@@ -9,7 +9,7 @@ use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Cache;
 
-/** F93: the three Badda ads, side by side — counted fresh every time the page opens. */
+/** F93/F127: the Badda ads, side by side (customers first), today on top and since launch below — counted fresh every time the page opens. */
 class BaddaAdsReport extends Page
 {
     use FeatureGate;
@@ -26,12 +26,12 @@ class BaddaAdsReport extends Page
 
     protected static ?int $navigationSort = -10;
 
-    protected ?string $subheading = 'তিনটা বাড্ডা অ্যাড (২১ নভেম্বর বিকেল থেকে): কে কোন পথে এলেন — Messenger, WhatsApp, কমেন্ট — আমরা উত্তর দিয়েছি কিনা, আর কতজন যোগ হলেন। পাতা খুললেই নতুন হিসাব।';
+    protected ?string $subheading = 'বাড্ডার অ্যাডগুলো — গ্রাহকের অ্যাড আগে: কে কোন পথে এলেন (Messenger, WhatsApp, কমেন্ট), আমরা উত্তর দিয়েছি কিনা, আর কতজন যোগ হলেন। প্রতিটায় ওপরে আজকের হিসাব, নিচে মোট। পাতা খুললেই নতুন হিসাব।';
 
     protected function getViewData(): array
     {
         return [
-            'ads' => app(BaddaAds::class)->report(),
+            'ads' => app(BaddaAds::class)->daily(),
             'commentsError' => Cache::get('ads:comments-error'),
             'commentsSynced' => Cache::get('ads:comments-synced'),
         ];

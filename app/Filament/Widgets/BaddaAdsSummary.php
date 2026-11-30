@@ -30,12 +30,13 @@ class BaddaAdsSummary extends StatsOverviewWidget
     {
         $bn = fn ($n) => Order::banglaDigits((string) $n);
 
-        return collect(app(BaddaAds::class)->report())->map(function (array $a) use ($bn) {
-            $result = $a['results'][1] ?? $a['results'][0];
+        return collect(app(BaddaAds::class)->daily())->map(function (array $both) use ($bn) {
+            [$t, $a] = [$both['today'], $both['total']];
+            $result = $t['results'][1] ?? $t['results'][0];
 
-            return Stat::make($a['label'].' অ্যাড', $bn($a['total']).' জন এসেছেন')
-                ->description('উত্তর '.$bn($a['answered']).' · Messenger '.$bn($a['messenger']).' · WhatsApp '.$bn($a['whatsapp']).' · কমেন্ট '.$bn($a['comments']).' · '.$result[0].' '.$bn($result[1]))
-                ->color($a['answered'] < $a['total'] ? 'warning' : 'success')
+            return Stat::make($a['label'].' অ্যাড', 'আজ '.$bn($t['total']).' জন · মোট '.$bn($a['total']))
+                ->description('আজ: উত্তর '.$bn($t['answered']).' · Messenger '.$bn($t['messenger']).' · WhatsApp '.$bn($t['whatsapp']).' · কমেন্ট '.$bn($t['comments']).' · '.$result[0].' '.$bn($result[1]))
+                ->color($t['answered'] < $t['total'] ? 'warning' : 'success')
                 ->url(BaddaAdsReport::getUrl());
         })->values()->all();
     }

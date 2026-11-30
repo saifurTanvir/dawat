@@ -19,34 +19,42 @@
         .ba-msg { margin: 6px 0; padding: 6px 8px; border-radius: 8px; font-size: .85rem; }
         .ba-in { background: rgba(59, 130, 246, .12); margin-right: 1.5rem; }
         .ba-out { background: rgba(34, 197, 94, .12); margin-left: 1.5rem; }
+        .ba-when { margin: 1rem 0 .25rem; padding: 4px 10px; border-radius: 999px; display: inline-block; font-size: .85rem; font-weight: 700; }
+        .ba-today { background: rgba(234, 179, 8, .18); }
+        .ba-all { background: rgba(107, 114, 128, .15); }
     </style>
 
     <div class="ba-grid">
-        @foreach ($ads as $key => $a)
+        @foreach ($ads as $key => $both)
+            @php($a = $both['total'])
             <x-filament::section :heading="$a['label'].' অ্যাড'">
-                <table class="ba-t">
-                    @foreach ($rows as [$label, $n, $ans])
-                        <tr>
-                            <td>{{ $label }}</td>
-                            <td><span class="ba-n">{{ $bn($a[$n]) }}</span></td>
-                            <td>
-                                @if ($a[$n])
-                                    <span class="{{ $a[$ans] < $a[$n] ? 'ba-wait' : 'ba-ok' }}">উত্তর দিয়েছি {{ $bn($a[$ans]) }}</span>
-                                @endif
-                            </td>
-                        </tr>
-                    @endforeach
-                    @if ($a['messenger_waiting'])
-                        <tr><td colspan="3" class="ba-wait">Messenger-এ "মানুষ লাগবে": {{ $bn($a['messenger_waiting']) }}</td></tr>
-                    @endif
-                </table>
+                @foreach (['today' => 'আজ', 'total' => 'মোট (অ্যাড চালুর পর থেকে)'] as $when => $whenLabel)
+                    @php($w = $both[$when])
+                    <span class="ba-when {{ $when === 'today' ? 'ba-today' : 'ba-all' }}">{{ $whenLabel }}</span>
+                    <table class="ba-t">
+                        @foreach ($rows as [$label, $n, $ans])
+                            <tr>
+                                <td>{{ $label }}</td>
+                                <td><span class="ba-n">{{ $bn($w[$n]) }}</span></td>
+                                <td>
+                                    @if ($w[$n])
+                                        <span class="{{ $w[$ans] < $w[$n] ? 'ba-wait' : 'ba-ok' }}">উত্তর দিয়েছি {{ $bn($w[$ans]) }}</span>
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                        @if ($w['messenger_waiting'])
+                            <tr><td colspan="3" class="ba-wait">Messenger-এ "মানুষ লাগবে": {{ $bn($w['messenger_waiting']) }}</td></tr>
+                        @endif
+                    </table>
 
-                <p class="mt-4 mb-1 text-sm font-semibold">ফলাফল</p>
-                <table class="ba-t">
-                    @foreach ($a['results'] as [$label, $n])
-                        <tr><td>{{ $label }}</td><td class="ba-n" style="text-align:right">{{ $bn($n) }}</td></tr>
-                    @endforeach
-                </table>
+                    <p class="mt-3 mb-1 text-sm font-semibold">ফলাফল — {{ $when === 'today' ? 'আজ' : 'মোট' }}</p>
+                    <table class="ba-t">
+                        @foreach ($w['results'] as [$label, $n])
+                            <tr><td>{{ $label }}</td><td class="ba-n" style="text-align:right">{{ $bn($n) }}</td></tr>
+                        @endforeach
+                    </table>
+                @endforeach
 
                 @if ($a['messenger'])
                     <p class="mt-3"><a class="ba-link" href="{{ \App\Filament\Resources\MessengerThreads\MessengerThreadResource::getUrl('index', ['tableFilters' => ['badda_ad' => ['value' => $key]]]) }}">Messenger-এর সব চ্যাট পড়ুন ({{ $bn($a['messenger']) }}) →</a></p>
@@ -86,9 +94,10 @@
     </div>
 
     <p class="ba-muted">
-        Messenger: অ্যাড থেকে আসা চ্যাট (অ্যাডের আইডি, বা অ্যাডের তিনটা প্রশ্নের কোনোটা চাপলে); গৃহিণী অ্যাডের শুভেচ্ছা বাকি ঢাকার অ্যাডেও আছে, তাই আইডি না থাকলে শুধু বাড্ডার চ্যাট ধরা হয়।
+        আজ: রাত ১২টা (ঢাকা) থেকে নতুন আসা চ্যাট, WhatsApp, কমেন্ট আর আজ যোগ হওয়া রাঁধুনি/গ্রাহক। মোট: প্রতিটা অ্যাড চালুর পর থেকে (অফিস লাঞ্চ ট্রায়াল ৩০ নভেম্বর রাত ১১:১৫ থেকে, বাকিগুলো ২১ নভেম্বর বিকেল থেকে)।
+        Messenger: অ্যাড থেকে আসা চ্যাট (অ্যাডের আইডি, বা অ্যাডের প্রশ্নের কোনোটা চাপলে); গৃহিণী অ্যাডের শুভেচ্ছা বাকি ঢাকার অ্যাডেও আছে, তাই আইডি না থাকলে শুধু বাড্ডার চ্যাট ধরা হয়।
         WhatsApp: প্রতি ঘণ্টার WhatsApp চেকে যোগ হয়।
         কমেন্ট: প্রতি ঘণ্টার চেকে পেজের ইনবক্স থেকে যোগ হয় (Meta অ্যাডের পোস্ট সরাসরি পড়তে দিচ্ছে না)।
-        ফলাফলের সংখ্যা অ্যাড চালুর পর থেকে বাড্ডায় যোগ হওয়া সবাই (অন্য পথে এলেও)।
+        ফলাফলের সংখ্যা ওই সময়ে বাড্ডায় যোগ হওয়া সবাই (অন্য পথে এলেও)।
     </p>
 </x-filament-panels::page>

@@ -13,7 +13,7 @@ class AdFunnelCommandTest extends TestCase
     public function test_it_prints_each_chat_with_numbers_masked(): void
     {
         $t = MessengerThread::create(['psid' => 'F1', 'last_in_at' => now()]);
-        $t->messages()->create(['direction' => 'in', 'by' => 'person', 'text' => 'দাম কত?']);
+        $t->messages()->create(['direction' => 'in', 'by' => 'person', 'text' => 'কীভাবে খাবার নেব?']);
         $t->messages()->create(['direction' => 'out', 'by' => 'bot', 'text' => 'nam, number ar thikana likhun']);
         $t->messages()->create(['direction' => 'in', 'by' => 'person', 'text' => 'amar number 01712345678']);
 
