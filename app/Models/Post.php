@@ -115,7 +115,9 @@ class Post extends Model
     {
         return $query->where('status', PostStatus::Live)
             ->where('available_until', '>', now())
-            ->where('plates_left', '>', 0);
+            ->where('plates_left', '>', 0)
+            // F119: only posts from areas where Dawat delivers (Badda for now).
+            ->when(Area::postsOpenIds(), fn (Builder $q, array $ids) => $q->whereIn('posts.area_id', $ids));
     }
 
     /** Buyers may still ask ("কাল রাঁধবেন?") for a day after posting, even once the plates are gone. */

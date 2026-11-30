@@ -7,6 +7,7 @@ use App\Enums\MealSlot;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Post\StorePostRequest;
 use App\Http\Resources\OwnPostResource;
+use App\Models\Area;
 use App\Services\Images\UnreadablePhotoException;
 use App\Services\Posts\PlateSplit;
 use Illuminate\Http\JsonResponse;
@@ -19,6 +20,11 @@ class PostController extends Controller
     public function store(StorePostRequest $request, PublishPost $publish): JsonResponse
     {
         $kitchen = $request->user()->kitchen;
+
+        // F119: posts only where area managers work (Badda for now).
+        if (! $kitchen->postsOpen()) {
+            return response()->json(['message' => Area::POSTS_CLOSED, 'errors' => ['kitchen' => [Area::POSTS_CLOSED]]], 422);
+        }
 
         if ($kitchen->posts()->where('created_at', '>=', today())->count() >= 8) {
             return response()->json(['message' => 'আজ সর্বোচ্চ ৮টা পোস্ট দেওয়া যায়। কাল আবার দিন।'], 429);

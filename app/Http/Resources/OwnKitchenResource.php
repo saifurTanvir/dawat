@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Area;
 use App\Models\Kitchen;
 use App\Services\Ai\FoodAssistant;
 use App\Services\Money\CookFees;
@@ -29,6 +30,9 @@ class OwnKitchenResource extends JsonResource
             'is_set_up' => $this->isSetUp(),
             'daily_plates' => $this->daily_plates,
             'can_post' => $request->user()?->can('publish-posts') ?? false,
+            // F119: false outside the areas where posts are open; the app shows why instead of the post button.
+            'posts_open' => $this->postsOpen(),
+            'posts_closed_message' => $this->postsOpen() ? null : Area::POSTS_CLOSED,
             // F20: show the AI buttons only when an assistant is configured.
             'ai_available' => app(FoodAssistant::class)->available(),
             'area' => $this->whenLoaded('area', fn () => $this->area ? ['id' => $this->area->id, 'name' => $this->area->name] : null),

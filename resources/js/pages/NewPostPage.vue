@@ -299,7 +299,7 @@ onMounted(async () => {
             bookings.value = Object.fromEntries(b.data.slots.map((x) => [x.meal_slot, x.waiting_plates]));
             limits.value = Object.fromEntries(b.data.slots.filter((x) => x.price_limit_paisa).map((x) => [x.meal_slot, { paisa: x.price_limit_paisa, count: x.limited_customers }]));
         }).catch(() => {});
-        if (!k.data.can_post) {
+        if (!k.data.can_post || k.data.posts_open === false) {
             router.replace({ name: 'cook' });
         }
     } catch (e) {

@@ -67,6 +67,7 @@ class AreaResource extends Resource
                 Toggle::make('is_active')->label('চালু')->default(true),
                 // F111
                 Toggle::make('for_customers')->label('গ্রাহকের তালিকায় দেখাবে')->helperText('নিয়মিত গ্রাহক যোগ করার সময় এলাকার তালিকায় শুধু টিক দেওয়া এলাকাগুলো আসে — যেখানে এখন ডেলিভারি চলে।'),
+                Toggle::make('posts_open')->label('পোস্ট চালু')->helperText('টিক দেওয়া এলাকার গৃহিণীরাই খাবার পোস্ট দিতে পারেন, আর গ্রাহক শুধু এসব এলাকার পোস্ট দেখেন। এখন শুধু বাড্ডা, যেখানে এলাকা ম্যানেজার আছেন।'),
                 // F56
                 FeeFields::section('এই এলাকার গৃহিণীদের জন্য। খালি রাখলে "সবার জন্য" নিয়ম চলবে; কোনো গৃহিণীর নিজের নিয়ম থাকলে সেটাই আগে।')->columnSpanFull()->collapsed(),
             ]);
@@ -85,9 +86,11 @@ class AreaResource extends Resource
                 IconColumn::make('is_active')->label('চালু')->boolean(),
                 // F111: tap to add or remove an area from the customer form's list
                 ToggleColumn::make('for_customers')->label('গ্রাহকের তালিকায়'),
+                ToggleColumn::make('posts_open')->label('পোস্ট চালু'),
             ])
             ->filters([
                 TernaryFilter::make('for_customers')->label('গ্রাহকের তালিকায়'),
+                TernaryFilter::make('posts_open')->label('পোস্ট চালু'),
             ])
             ->recordActions([
                 EditAction::make()
