@@ -142,7 +142,7 @@ class BookingPlanner
                 $old->forceFill($fields + [
                     'status' => OrderStatus::Booked, 'cancelled_by' => null, 'cancel_reason' => null, 'ask_until' => null,
                     'plates' => $plates, 'shahidar_id' => $pairing->shahidar_id,
-                    'delivery_fee_paisa' => (int) $pairing->customer->area->delivery_fee_paisa,
+                    'delivery_fee_paisa' => $pairing->customer->area->deliveryFeeFor((int) $plates),
                     'delivery_code_hash' => Hash::make($code),
                     'delivery_code' => $code,
                 ])->save();
@@ -294,7 +294,7 @@ class BookingPlanner
                 'ask_until' => null,
                 'delivery_code_hash' => Hash::make($code),
                 'delivery_code' => $code,
-                'delivery_fee_paisa' => (int) $order->customer->area->delivery_fee_paisa,
+                'delivery_fee_paisa' => $order->customer->area->deliveryFeeFor((int) $order->plates),
             ])->save();
 
             // F37: always queued: a free push goes out; the SMS only when ORDER_SMS_ENABLED.
@@ -376,7 +376,7 @@ class BookingPlanner
                     'shahidar_id' => $pairing->shahidar_id,
                     'pairing_id' => $pairing->id,
                     'plates' => $pairing->customer->plates,
-                    'delivery_fee_paisa' => $status === OrderStatus::Booked ? (int) $pairing->customer->area->delivery_fee_paisa : 0,
+                    'delivery_fee_paisa' => $status === OrderStatus::Booked ? $pairing->customer->area->deliveryFeeFor((int) $pairing->customer->plates) : 0,
                     'status' => $status,
                     'delivery_code_hash' => $code !== '' ? Hash::make($code) : null,
                     'delivery_code' => $code !== '' ? $code : null,

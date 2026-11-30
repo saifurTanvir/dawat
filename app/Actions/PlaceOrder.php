@@ -87,7 +87,7 @@ class PlaceOrder
                         'title' => $post->title,
                         'plates' => $plates,
                         'food_paisa' => $post->price_paisa * $plates,
-                        'delivery_fee_paisa' => $receive === 'delivery' ? (int) $kitchen->area?->delivery_fee_paisa : 0,
+                        'delivery_fee_paisa' => $receive === 'delivery' ? (int) $kitchen->area?->deliveryFeeFor($plates) : 0,
                         'status' => OrderStatus::Booked,
                         'delivery_code_hash' => Hash::make($code),
                         'delivery_code' => $code,

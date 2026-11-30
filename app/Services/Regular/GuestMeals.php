@@ -188,7 +188,7 @@ class GuestMeals
                         'plates' => $guest->plates,
                         'food_paisa' => $post->price_paisa * $guest->plates,
                         // From her own cook it travels with the regular box.
-                        'delivery_fee_paisa' => $ownCook ? 0 : (int) ($customer->area?->delivery_fee_paisa ?? 0),
+                        'delivery_fee_paisa' => $ownCook ? 0 : (int) $customer->area?->deliveryFeeFor((int) $guest->plates),
                         'status' => OrderStatus::Booked,
                         'delivery_code_hash' => Hash::make($code),
                         'delivery_code' => $code,

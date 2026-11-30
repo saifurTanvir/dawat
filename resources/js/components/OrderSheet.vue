@@ -40,7 +40,7 @@
                             <input v-model="receive" type="radio" value="delivery" class="mt-1 size-5 accent-leaf" />
                             <span>
                                 <span class="block font-semibold">এলাকা ম্যানেজার পৌঁছে দেবেন</span>
-                                <span class="text-sm text-muted">ডেলিভারি চার্জ {{ post.order.delivery_fee_paisa ? taka(post.order.delivery_fee_paisa) : 'নেই' }}</span>
+                                <span class="text-sm text-muted">ডেলিভারি চার্জ {{ post.order.delivery_fee_paisa ? taka(post.order.delivery_fee_paisa) + ' প্রতি প্লেট' : 'নেই' }}</span>
                             </span>
                         </label>
                         <label class="flex cursor-pointer items-start gap-3 rounded-xl border p-3" :class="receive === 'self' ? 'border-leaf bg-leaf-soft' : 'border-rule'">
@@ -106,7 +106,7 @@ const error = ref('');
 const errors = ref({});
 const done = ref(null);
 
-const total = computed(() => props.post.price_paisa * plates.value + (receive.value === 'delivery' ? props.post.order.delivery_fee_paisa : 0));
+const total = computed(() => props.post.price_paisa * plates.value + (receive.value === 'delivery' ? props.post.order.delivery_fee_paisa * plates.value : 0));
 
 function err(key) {
     return errors.value[key]?.[0] ?? '';

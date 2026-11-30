@@ -73,7 +73,7 @@ class OneOffOrderTest extends TestCase
 
         $this->order()->assertCreated()
             ->assertJsonPath('data.status', 'booked')
-            ->assertJsonPath('data.total_paisa', 32000)
+            ->assertJsonPath('data.total_paisa', 34000) // F120: ৳20 delivery per plate
             ->assertJsonPath('data.shahidar.phone', $this->shahidar->phone);
 
         $order = Order::firstOrFail();
@@ -83,6 +83,17 @@ class OneOffOrderTest extends TestCase
         $this->assertSame(3, $this->post->fresh()->plates_left);
         Queue::assertPushed(SendOrderSms::class, fn ($j) => $j->purpose === OtpPurpose::OrderBooked && $j->to === 'recipient' && strlen($j->code) === 4);
         Queue::assertPushed(SendOrderSms::class, fn ($j) => $j->purpose === OtpPurpose::CookNewOrder && $j->to === 'cook');
+    }
+
+    public function test_delivery_charge_is_per_plate_and_self_pickup_has_none(): void
+    {
+        Queue::fake();
+
+        $this->order(['plates' => 3])->assertCreated()->assertJsonPath('data.total_paisa', 3 * 15000 + 3 * 2000);
+        $this->assertSame(6000, Order::latest('id')->value('delivery_fee_paisa'));
+
+        $this->order(['plates' => 1, 'receive' => 'self'], User::factory()->create())->assertCreated();
+        $this->assertSame(0, Order::latest('id')->value('delivery_fee_paisa'));
     }
 
     public function test_the_cooks_regular_shahidar_is_preferred(): void

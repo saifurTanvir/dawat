@@ -99,7 +99,7 @@ class DailyOrdersTest extends TestCase
         $first = $orders->firstWhere('customer_id', $a->id);
         $this->assertSame(OrderStatus::Booked, $first->status);
         $this->assertSame(30000, $first->food_paisa);
-        $this->assertSame(2000, $first->delivery_fee_paisa);
+        $this->assertSame(4000, $first->delivery_fee_paisa); // F120: ৳20 a plate, 2 plates
         $this->assertSame($this->shahidar->id, $first->shahidar_id);
         $this->assertSame('০৮-১', $orders->first()->code());
         $this->assertSame('০৮-২', $orders->last()->code());
@@ -114,7 +114,7 @@ class DailyOrdersTest extends TestCase
         $this->publish(5)->assertCreated();
 
         Log::shouldHaveReceived('info')->withArgs(fn ($msg) => str_contains($msg, 'বক্স ০৮-১')
-            && str_contains($msg, '৳৩২০') && str_contains($msg, '২ প্লেট') && preg_match('/বলবেন: \d{4}/u', $msg));
+            && str_contains($msg, '৳৩৪০') && str_contains($msg, '২ প্লেট') && preg_match('/বলবেন: \d{4}/u', $msg));
     }
 
     public function test_too_few_plates_is_refused_and_nothing_is_saved(): void
