@@ -9,6 +9,7 @@ use App\Filament\Support\FeatureGate;
 use App\Filament\Support\Links;
 use App\Filament\Support\PhoneField;
 use App\Models\CallRequest;
+use App\Models\Order;
 use App\Models\User;
 use App\Services\Admin\CallOnboarding;
 use BackedEnum;
@@ -59,6 +60,11 @@ class CallRequestResource extends Resource
     public static function getNavigationBadgeColor(): ?string
     {
         return 'warning';
+    }
+
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        return Order::banglaDigits((string) CallRequest::open()->count()).' জনকে এখনো ফোন করা বা কাজ শেষ করা বাকি';
     }
 
     public static function form(Schema $schema): Schema

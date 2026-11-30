@@ -58,6 +58,11 @@ class BillResource extends Resource
         return 'warning';
     }
 
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        return Order::banglaDigits((string) Bill::whereIn('status', ['open', 'partial'])->count()).'টা বিলের টাকা পুরো পাওয়া যায়নি (বাকি বা আংশিক)';
+    }
+
     public static function statusColor(string $status): string
     {
         return match ($status) {

@@ -8,6 +8,7 @@ use App\Filament\Resources\Reports\Pages\ViewReport;
 use App\Filament\Resources\Reports\Schemas\ReportInfolist;
 use App\Filament\Resources\Reports\Tables\ReportsTable;
 use App\Filament\Support\FeatureGate;
+use App\Models\Order;
 use App\Models\Report;
 use BackedEnum;
 use Filament\Resources\Resource;
@@ -40,6 +41,11 @@ class ReportResource extends Resource
     public static function getNavigationBadgeColor(): ?string
     {
         return 'danger';
+    }
+
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        return Order::banglaDigits((string) Report::where('status', ReportStatus::Open)->count()).'টা অভিযোগ এখনো খোলা — দেখে ব্যবস্থা নিতে হবে';
     }
 
     public static function infolist(Schema $schema): Schema
