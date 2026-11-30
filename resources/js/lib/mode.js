@@ -29,6 +29,7 @@ export const MODES = {
     },
     shahidar: {
         label: 'এলাকা ম্যানেজার',
+        short: 'ম্যানেজার', // narrow phones: the full label pushes the header off screen
         icon: '🛵',
         home: '/shahidar',
         links: [{ to: '/shahidar', label: 'আজকের তালিকা' }],

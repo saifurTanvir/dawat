@@ -132,6 +132,34 @@ class SeoTest extends TestCase
         $this->get('/no-such-page')->assertNotFound()->assertSee('id="app"', false)->assertSee('content="noindex,follow"', false);
     }
 
+    public function test_join_page_and_its_old_link_answer_200_with_their_own_title(): void
+    {
+        foreach (['/join/area-manager', '/join/shahidar'] as $path) {
+            $this->get($path)->assertOk()
+                ->assertSee('এলাকা ম্যানেজার হিসেবে যোগ দিন', false)
+                ->assertSee('content="index,follow"', false)
+                ->assertSee('href="'.url('/join/area-manager').'"', false);
+        }
+    }
+
+    /** Every screen the Vue router knows must answer 200, or ads and link previews see a broken page. */
+    public function test_every_vue_route_answers_200(): void
+    {
+        $router = file_get_contents(resource_path('js/router.js'));
+        preg_match_all("#(?:path|alias): '(/[^']*)'#", $router, $m);
+
+        $paths = collect($m[1])
+            ->reject(fn ($p) => str_contains($p, 'pathMatch') || str_starts_with($p, '/p/'))
+            ->map(fn ($p) => preg_replace('#:[a-zA-Z]+(\([^)]*\))?#', '7', $p))
+            ->unique();
+
+        $this->assertGreaterThan(15, $paths->count());
+
+        foreach ($paths as $path) {
+            $this->assertSame(200, $this->get($path)->status(), "{$path} should answer 200");
+        }
+    }
+
     public function test_post_pages_leave_the_index_when_the_meal_is_over(): void
     {
         $live = Post::factory()->create();
