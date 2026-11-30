@@ -1,16 +1,19 @@
 <template>
     <!-- F48: shows which role the app is used as; opens the role's pages and the other roles. -->
-    <div ref="root" class="relative ml-auto shrink-0">
+    <div ref="root" class="relative ml-auto min-w-0 shrink">
         <button
             type="button"
-            class="flex min-h-10 items-center gap-1 rounded-full border border-rule bg-plate px-3 text-sm font-semibold text-leaf-deep"
+            class="flex min-h-10 max-w-full items-center gap-1 rounded-full border border-rule bg-plate px-3 text-sm font-semibold text-leaf-deep max-[419px]:px-2.5"
             :aria-expanded="open"
             aria-haspopup="menu"
             :aria-label="`এখন ${MODES[mode].label} হিসেবে দেখছেন — রোল বদলান`"
             @click="open = !open"
         >
-            <span aria-hidden="true">{{ MODES[mode].icon }}</span>
-            <span>{{ MODES[mode].label }}</span>
+            <span aria-hidden="true" :class="MODES[mode].short ? 'max-[419px]:hidden' : ''">{{ MODES[mode].icon }}</span>
+            <span class="min-w-0 truncate">
+                <span :class="MODES[mode].short ? 'max-[419px]:hidden' : ''">{{ MODES[mode].label }}</span>
+                <span v-if="MODES[mode].short" class="hidden max-[419px]:inline">{{ MODES[mode].short }}</span>
+            </span>
             <span aria-hidden="true" class="text-xs">▾</span>
         </button>
 

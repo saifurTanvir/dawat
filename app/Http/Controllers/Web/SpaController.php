@@ -20,7 +20,13 @@ use Illuminate\Support\Str;
 class SpaController extends Controller
 {
     /** Screens behind a login or a QR code: useful to people, not to search. */
-    private const PRIVATE = ['login', 'cook', 'cook/setup', 'cook/new', 'cook/posts', 'cook/sales', 'history', 'regular', 'orders', 'shahidar'];
+    private const PRIVATE = ['login', 'cook', 'cook/setup', 'cook/new', 'cook/posts', 'cook/sales', 'history', 'regular', 'orders', 'shahidar', 'notifications'];
+
+    /** Same screens with an id or code in the path (keep in step with resources/js/router.js). */
+    private const PRIVATE_PATTERN = '#^(q|s|l|as)/[^/]+$|^shahidar/kitchens/\d+$|^shahidar/(round|return)/\d+$|^n/\d+$#';
+
+    /** The area-manager job page and its older link: public, so ads and link previews can open it. */
+    private const JOIN = ['join/area-manager', 'join/shahidar'];
 
     public function __invoke(Request $request): Response
     {
@@ -49,7 +55,15 @@ class SpaController extends Controller
             )]);
         }
 
-        if (in_array($path, self::PRIVATE, true) || preg_match('#^(q|s|l|as)/[^/]+$|^shahidar/kitchens/\d+$#', $path)) {
+        if (in_array($path, self::JOIN, true)) {
+            return response()->view('spa', ['meta' => Seo::meta(
+                'এলাকা ম্যানেজার হিসেবে যোগ দিন — দাওয়াত',
+                'নিজের পাড়ায় গৃহিণীদের রান্না করা খাবার অফিস আর বাসায় পৌঁছে দিন। দাওয়াতে এলাকা ম্যানেজারের কাজের আবেদন করুন।',
+                '/join/area-manager',
+            )]);
+        }
+
+        if (in_array($path, self::PRIVATE, true) || preg_match(self::PRIVATE_PATTERN, $path)) {
             return response()->view('spa', ['meta' => $this->defaults('noindex,nofollow')]);
         }
 
