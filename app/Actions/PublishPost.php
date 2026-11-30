@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Enums\MealSlot;
 use App\Enums\PostStatus;
 use App\Events\PostPublished;
 use App\Models\Kitchen;
@@ -9,6 +10,7 @@ use App\Models\Post;
 use App\Models\User;
 use App\Services\Images\FoodPhotoProcessor;
 use App\Services\Orders\BookingPlanner;
+use App\Services\Posts\SlotLimit;
 use App\Services\Regular\GuestMeals;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +37,11 @@ class PublishPost
 
         try {
             return DB::transaction(function () use ($kitchen, $data, $images, $source, $by, &$stored) {
+                // F125: one meal per meal of the day (or the admin's number for her). The row lock
+                // keeps two quick taps, or the cook and her area manager together, from both getting through.
+                $kitchen = Kitchen::whereKey($kitchen->id)->lockForUpdate()->firstOrFail();
+                SlotLimit::check($kitchen, MealSlot::from($data['meal_slot'] instanceof MealSlot ? $data['meal_slot']->value : $data['meal_slot']));
+
                 $post = Post::create([
                     'kitchen_id' => $kitchen->id,
                     'area_id' => $kitchen->area_id,

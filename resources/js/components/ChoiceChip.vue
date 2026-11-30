@@ -1,13 +1,14 @@
 <template>
     <label
         class="relative inline-flex min-h-11 cursor-pointer items-center rounded-full border px-4 select-none has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-turmeric"
-        :class="checked ? 'border-leaf bg-leaf text-white' : 'border-rule bg-plate text-ink'"
+        :class="[checked ? 'border-leaf bg-leaf text-white' : 'border-rule bg-plate text-ink', disabled ? 'cursor-not-allowed opacity-50' : '']"
     >
         <input
             :type="type"
             :name="name"
             class="sr-only"
             :checked="checked"
+            :disabled="disabled"
             @change="onChange"
         />
         <span><slot /></span>
@@ -22,6 +23,7 @@ const props = defineProps({
     value: { type: [String, Number, Boolean], required: true },
     type: { type: String, default: 'radio' },
     name: { type: String, required: true },
+    disabled: { type: Boolean, default: false },
 });
 const emit = defineEmits(['update:modelValue']);
 

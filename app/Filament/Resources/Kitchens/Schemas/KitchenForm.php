@@ -6,6 +6,7 @@ use App\Filament\Support\FeeFields;
 use App\Filament\Support\LocationField;
 use App\Filament\Support\ReachFields;
 use App\Models\Kitchen;
+use App\Models\Order;
 use App\Support\PhoneNumber;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -25,6 +26,11 @@ class KitchenForm
                         TextInput::make('display_name')->label('নাম')->required()->maxLength(60),
                         Select::make('area_id')->label('এলাকা')->relationship('area', 'name'),
                         Select::make('daily_plates')->label('দিনে কত প্লেট দেবেন (F77)')->options([1 => '১ প্লেট', 2 => '২ প্লেট'])->placeholder('এখনো জানাননি'),
+                        // F125: by default one meal from her per meal of the day; more only when the admin says so
+                        Select::make('max_posts_per_slot')->label('এক বেলায় সর্বোচ্চ কয়টা খাবার')
+                            ->options(collect(range(2, 5))->mapWithKeys(fn ($n) => [$n => Order::banglaDigits((string) $n).'টা'])->all())
+                            ->placeholder('১টা (সবার নিয়ম)')
+                            ->helperText('সাধারণ নিয়ম: প্রতি বেলায় (সকাল, দুপুর, বিকেল, রাত) একটাই খাবার। শুধু এই গৃহিণীকে বেশি দিতে চাইলে বেছে নিন।'),
                         // F110: when she is paid on the evening return round (she can change it in her app too)
                         Select::make('pay_cycle')->label('টাকা কখন নেবেন')->options(['daily' => 'প্রতিদিন', 'weekly' => 'সপ্তাহে একদিন'])->default('daily')->required()->live(),
                         Select::make('pay_weekday')->label('কোন বারে')->options(Kitchen::WEEKDAYS)

@@ -214,6 +214,8 @@ class DailyOrdersTest extends TestCase
 
     public function test_a_second_post_for_the_same_meal_does_not_double_book(): void
     {
+        // F125: a second post in one meal needs the admin's say-so.
+        $this->kitchen->update(['max_posts_per_slot' => 2]);
         $this->regular();
         $this->publish(3)->assertCreated();
         $this->publish(3)->assertCreated();

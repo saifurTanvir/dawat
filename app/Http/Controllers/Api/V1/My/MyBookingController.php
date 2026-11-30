@@ -16,6 +16,7 @@ use App\Services\Money\CustomerPrice;
 use App\Services\Money\DoorPayouts;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Orders\Settlements;
+use App\Services\Posts\SlotLimit;
 use App\Services\Regular\OfficeRounds;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -92,6 +93,9 @@ class MyBookingController extends Controller
             'data' => [
                 'regular_customers' => $kitchen->pairings()->count(),
                 'slots' => $slots,
+                // F125: meals she has already posted as many times as she may today.
+                'full_slots' => SlotLimit::fullSlots($kitchen),
+                'posts_per_slot' => $kitchen->postsPerSlot(),
                 // F46: what the team or a shahidar did for her today.
                 'acted_for' => ActForCook::today($kitchen),
             ],
