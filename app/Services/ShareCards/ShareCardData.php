@@ -3,6 +3,7 @@
 namespace App\Services\ShareCards;
 
 use App\Models\Post;
+use App\Services\Money\CustomerPrice;
 use App\Support\QrImage;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -25,7 +26,7 @@ class ShareCardData
             'title' => $post->title,
             'kitchen' => $post->kitchen->display_name,
             'area' => $post->area?->name,
-            'price' => self::bnDigits(number_format($post->price_paisa / 100)),
+            'price' => self::bnDigits(number_format(CustomerPrice::post($post) / 100)),
             'meal' => $post->meal_slot->label(),
             'tags' => $post->tags->take(4)->pluck('name')->all(),
             'note' => $post->note ? Str::limit($post->note, 110, '…') : null,

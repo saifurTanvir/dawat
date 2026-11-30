@@ -158,7 +158,9 @@ class CookFeesTest extends TestCase
     {
         $kitchen = Kitchen::factory()->approved()->create();
         $rules = app(CookFees::class)->rules($kitchen);
+        // F121: ৳15 a plate, no delivery share.
         $this->assertSame(['type' => 'fixed', 'value' => 1500, 'source' => 'global'], $rules['platform']);
+        $this->assertSame(['type' => 'fixed', 'value' => 0, 'source' => 'global'], $rules['delivery']);
         $this->assertSame(8500, app(CookFees::class)->breakdown($kitchen, 10000)['cook']);
 
         $kitchen->update(['platform_fee_type' => 'percent', 'platform_fee_value' => 500]);

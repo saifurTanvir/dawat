@@ -6,6 +6,7 @@ use App\Enums\KitchenStatus;
 use App\Enums\PostStatus;
 use App\Models\Kitchen;
 use App\Models\Post;
+use App\Services\Money\CustomerPrice;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -38,7 +39,9 @@ class HomeSummary
         return [
             'today' => [
                 'count' => (clone $today)->count(),
-                'min_price_paisa' => (clone $today)->min('price_paisa'),
+                // F121: what a customer pays, delivery inside.
+                'min_price_paisa' => (clone $today)->with('area:id,delivery_fee_paisa')->get(['id', 'price_paisa', 'area_id', 'kitchen_id'])
+                    ->map(fn (Post $post) => CustomerPrice::post($post))->min(),
             ],
             'kitchens' => (clone $kitchens)->count(),
             'rating' => ['avg' => $ratingAvg, 'count' => $ratingCount],
@@ -68,7 +71,7 @@ class HomeSummary
         $row = fn (Post $post, bool $isToday) => [
             'id' => $isToday ? $post->id : null,
             'title' => $post->title,
-            'price_paisa' => $post->price_paisa,
+            'price_paisa' => CustomerPrice::post($post),
             'meal_slot_label' => $post->meal_slot->label(),
             'area' => $post->area?->name,
             'image_url' => $post->images->first()?->url(),

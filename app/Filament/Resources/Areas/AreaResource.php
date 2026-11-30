@@ -61,7 +61,7 @@ class AreaResource extends Resource
                         ->numeric()->required()->minValue(88)->maxValue(93),
                 ]),
                 TextInput::make('radius_m')->label('ব্যাসার্ধ (মিটার)')->numeric()->required()->default(2000)->minValue(300)->maxValue(10000),
-                TextInput::make('delivery_fee_taka')->label('গ্রাহকের ডেলিভারি চার্জ (৳, প্রতি প্লেট)')->numeric()->minValue(0)->maxValue(500)->default(0)
+                TextInput::make('delivery_fee_taka')->label('ডেলিভারি (৳, প্রতি প্লেট)')->helperText('কাস্টমার এটা আলাদা দেখেন না — গৃহিণীর দামের সাথে যোগ হয়ে একটাই দাম দেখায়। এটাই রাইডারের টাকা।')->numeric()->minValue(0)->maxValue(500)->default(0)
                     ->afterStateHydrated(fn ($component, ?Area $record) => $component->state(intdiv($record?->delivery_fee_paisa ?? 0, 100))),
                 TextInput::make('sort_order')->label('ক্রম')->numeric()->default(0),
                 Toggle::make('is_active')->label('চালু')->default(true),

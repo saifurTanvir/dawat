@@ -17,6 +17,7 @@ use App\Models\Post;
 use App\Models\User;
 use App\Services\Feed\FeedQuery;
 use App\Services\Feed\FeedRadius;
+use App\Services\Money\CustomerPrice;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Push\Push;
 use App\Support\DhakaTime;
@@ -339,7 +340,7 @@ class TodayMenu
                 'picked' => $choice?->choice === 'pick' && $choice->post ? [
                     'title' => $choice->post->title,
                     'kitchen' => $choice->post->kitchen?->display_name,
-                    'price_paisa' => $choice->post->price_paisa,
+                    'price_paisa' => CustomerPrice::plate((int) $choice->post->price_paisa, $customer->area),
                 ] : null,
                 'handled' => $choice?->status === 'handled',
                 'handled_note' => $choice?->status === 'handled' ? $choice->handled_note : null,

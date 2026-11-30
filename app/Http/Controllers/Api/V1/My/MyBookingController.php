@@ -12,6 +12,7 @@ use App\Models\RoundStop;
 use App\Models\Settlement;
 use App\Services\Kitchens\ActForCook;
 use App\Services\Kitchens\CookActions;
+use App\Services\Money\CustomerPrice;
 use App\Services\Money\DoorPayouts;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Orders\Settlements;
@@ -61,7 +62,9 @@ class MyBookingController extends Controller
                 // Still to be booked: they get plates from the next post for this meal.
                 'waiting_plates' => (int) $waiting->sum(fn (Pairing $p) => $p->customer->plates),
                 // F30: the lowest price limit among them; above it they are asked first.
-                'price_limit_paisa' => $waiting->map(fn (Pairing $p) => $p->customer->max_price_paisa)->filter()->min(),
+                // F121: in the cook's own price, so she compares it with what she writes.
+                'price_limit_paisa' => $waiting->filter(fn (Pairing $p) => $p->customer->max_price_paisa !== null)
+                    ->map(fn (Pairing $p) => CustomerPrice::cookCeiling($p->customer->max_price_paisa, $p->customer->area))->min(),
                 'limited_customers' => $waiting->filter(fn (Pairing $p) => $p->customer->max_price_paisa !== null)->count(),
                 // F44: the cook sees how many people, never who.
                 'waiting_people' => $waiting->count(),

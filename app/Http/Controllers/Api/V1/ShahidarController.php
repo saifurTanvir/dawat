@@ -16,6 +16,7 @@ use App\Models\Sticker;
 use App\Models\User;
 use App\Services\Images\UnreadablePhotoException;
 use App\Services\Money\CookFees;
+use App\Services\Money\CustomerPrice;
 use App\Services\Money\DoorPayouts;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Orders\BoxLabels;
@@ -338,7 +339,8 @@ class ShahidarController extends Controller
             'status_label' => $o->cancelled_by === 'cook' ? 'আজ রান্না নেই' : $o->status->label(),
             'cancel_reason' => $o->cancel_reason,
             'ask_until' => $o->ask_until?->toIso8601String(),
-            'price_paisa' => intdiv($o->food_paisa, max(1, $o->plates)),
+            // F121: in the customer's price (delivery inside), like their limit.
+            'price_paisa' => CustomerPrice::plate(intdiv($o->food_paisa, max(1, $o->plates)), $o->customer?->area),
             'max_price_paisa' => $o->customer?->max_price_paisa,
             // F29: one-off feed orders are marked "একবারের".
             'kind' => $o->kind,

@@ -12,7 +12,7 @@
             <div class="flex items-start justify-between gap-3">
                 <div>
                     <h2 id="order-title" class="text-lg font-semibold">{{ post.title }}</h2>
-                    <p class="text-sm text-muted">{{ post.kitchen.name }} · প্লেট {{ taka(post.price_paisa) }}</p>
+                    <p class="text-sm text-muted">{{ post.kitchen.name }} · প্লেট {{ taka(unit) }}</p>
                 </div>
                 <button type="button" class="btn-quiet -mr-4 min-h-10 w-auto" @click="$emit('close')">বন্ধ</button>
             </div>
@@ -40,14 +40,14 @@
                             <input v-model="receive" type="radio" value="delivery" class="mt-1 size-5 accent-leaf" />
                             <span>
                                 <span class="block font-semibold">এলাকা ম্যানেজার পৌঁছে দেবেন</span>
-                                <span class="text-sm text-muted">ডেলিভারি চার্জ {{ post.order.delivery_fee_paisa ? taka(post.order.delivery_fee_paisa) + ' প্রতি প্লেট' : 'নেই' }}</span>
+                                <span class="text-sm text-muted">প্লেট {{ taka(post.price_paisa) }}, বাসা বা অফিসে</span>
                             </span>
                         </label>
                         <label class="flex cursor-pointer items-start gap-3 rounded-xl border p-3" :class="receive === 'self' ? 'border-leaf bg-leaf-soft' : 'border-rule'">
                             <input v-model="receive" type="radio" value="self" class="mt-1 size-5 accent-leaf" />
                             <span>
                                 <span class="block font-semibold">নিজে নেব</span>
-                                <span class="text-sm text-muted">গৃহিণী ফোন করে জানাবেন কোথায় নিতে হবে</span>
+                                <span class="text-sm text-muted">প্লেট {{ taka(post.order.pickup_price_paisa) }} · গৃহিণী ফোন করে জানাবেন কোথায় নিতে হবে</span>
                             </span>
                         </label>
                     </div>
@@ -106,7 +106,9 @@ const error = ref('');
 const errors = ref({});
 const done = ref(null);
 
-const total = computed(() => props.post.price_paisa * plates.value + (receive.value === 'delivery' ? props.post.order.delivery_fee_paisa * plates.value : 0));
+// F121: one price per plate, delivery inside; picking up herself pays the cook's own price.
+const unit = computed(() => (receive.value === 'delivery' ? props.post.price_paisa : props.post.order.pickup_price_paisa));
+const total = computed(() => unit.value * plates.value);
 
 function err(key) {
     return errors.value[key]?.[0] ?? '';
