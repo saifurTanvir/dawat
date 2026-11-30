@@ -90,4 +90,10 @@ class Area extends Model
 
     /** F119: what a cook outside those areas sees instead of "post today's food". */
     public const POSTS_CLOSED = 'এখন শুধু বাড্ডার রান্নাঘর খাবার পোস্ট দিতে পারেন, কারণ খাবার নেওয়া আর পৌঁছানোর এলাকা ম্যানেজার এখন শুধু সেখানেই আছেন। আপনার এলাকায় দাওয়াত চালু হলে পোস্ট দিতে পারবেন — আপনার নাম তালিকায় আছে, চালু হলে আমরাই জানাব।';
+
+    /** F120: the customer's delivery charge is per plate. */
+    public function deliveryFeeFor(int $plates): int
+    {
+        return (int) $this->delivery_fee_paisa * max(1, $plates);
+    }
 }
