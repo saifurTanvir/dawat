@@ -111,7 +111,9 @@
             </section>
             <template v-if="kitchen.can_post">
                 <CookGuestRequests @booked="loadBookings" />
-                <RouterLink :to="{ name: 'new-post' }" class="btn-primary">আজকের রান্না পোস্ট করুন</RouterLink>
+                <RouterLink v-if="kitchen.posts_open !== false" :to="{ name: 'new-post' }" class="btn-primary">আজকের রান্না পোস্ট করুন</RouterLink>
+                <!-- F119: posts only where area managers work (Badda for now) -->
+                <p v-else class="rounded-[var(--radius-plate)] bg-turmeric-soft p-4 text-sm leading-relaxed" role="status">{{ kitchen.posts_closed_message }}</p>
                 <RouterLink :to="{ name: 'my-posts' }" class="btn-quiet mt-2 w-full border border-rule">আমার পোস্ট ও প্লেট বাকি</RouterLink>
                 <RouterLink :to="{ name: 'sales' }" class="btn-quiet mt-2 mb-6 w-full border border-rule">যা বিক্রি করেছি · পাওনা · রিভিউ</RouterLink>
                 <MenuNoticeCard v-if="kitchen?.status === 'approved' && notices" :rows="notices" endpoint="/my/menu-notices" @saved="notices = $event" />

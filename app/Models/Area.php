@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['platform_fee_type', 'platform_fee_value', 'delivery_cut_type', 'delivery_cut_value', 'name', 'slug', 'center', 'radius_m', 'delivery_fee_paisa', 'is_active', 'for_customers', 'sort_order'])]
+#[Fillable(['platform_fee_type', 'platform_fee_value', 'delivery_cut_type', 'delivery_cut_value', 'name', 'slug', 'center', 'radius_m', 'delivery_fee_paisa', 'is_active', 'for_customers', 'posts_open', 'sort_order'])]
 class Area extends Model
 {
     /** @use HasFactory<AreaFactory> */
@@ -22,6 +22,7 @@ class Area extends Model
         return [
             'center' => AsGeoPoint::class,
             'for_customers' => 'boolean',
+            'posts_open' => 'boolean',
             'radius_m' => 'integer',
             'delivery_fee_paisa' => 'integer',
             'is_active' => 'boolean',
@@ -73,4 +74,20 @@ class Area extends Model
 
         return ($names->isEmpty() ? 'দাওয়াত এখন ঢাকার কয়েকটা এলাকায় চালু।' : 'দাওয়াত এখন চালু: '.$names->join(', ', ' আর ').'।').' '.self::LAUNCH_TAIL;
     }
+
+    /**
+     * F119: areas where cooks may post and buyers see posts — where area managers work
+     * (Badda for now; admins tick "পোস্ট চালু"). Null when none is ticked: no limit.
+     *
+     * @return list<int>|null
+     */
+    public static function postsOpenIds(): ?array
+    {
+        $ids = self::query()->where('posts_open', true)->pluck('id')->all();
+
+        return $ids === [] ? null : $ids;
+    }
+
+    /** F119: what a cook outside those areas sees instead of "post today's food". */
+    public const POSTS_CLOSED = 'এখন শুধু বাড্ডার রান্নাঘর খাবার পোস্ট দিতে পারেন, কারণ খাবার নেওয়া আর পৌঁছানোর এলাকা ম্যানেজার এখন শুধু সেখানেই আছেন। আপনার এলাকায় দাওয়াত চালু হলে পোস্ট দিতে পারবেন — আপনার নাম তালিকায় আছে, চালু হলে আমরাই জানাব।';
 }

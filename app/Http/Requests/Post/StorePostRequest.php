@@ -4,8 +4,10 @@ namespace App\Http\Requests\Post;
 
 use App\Enums\MealSlot;
 use App\Enums\TagType;
+use App\Models\Area;
 use App\Models\Tag;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -16,6 +18,15 @@ class StorePostRequest extends FormRequest
     public function authorize(): bool
     {
         return $this->user()?->can('publish-posts') ?? false;
+    }
+
+    /** F119: outside the areas where posts are open, say why before checking the form. */
+    protected function prepareForValidation(): void
+    {
+        $kitchen = $this->user()?->kitchen;
+        if ($kitchen && ! $kitchen->postsOpen()) {
+            throw new HttpResponseException(response()->json(['message' => Area::POSTS_CLOSED, 'errors' => ['kitchen' => [Area::POSTS_CLOSED]]], 422));
+        }
     }
 
     public function rules(): array

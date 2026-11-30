@@ -161,6 +161,14 @@ class Kitchen extends Model
         return $this->location !== null && $this->area_id !== null;
     }
 
+    /** F119: her area is one where posts are open (Badda for now). */
+    public function postsOpen(): bool
+    {
+        $ids = Area::postsOpenIds();
+
+        return $ids === null || in_array((int) $this->area_id, $ids, true);
+    }
+
     /** The number buyers reach: a shahidar's if the cook chose one, otherwise the cook's. */
     public function publicContactPhone(): string
     {
