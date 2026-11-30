@@ -20,6 +20,9 @@ export const E2E_ENV = {
     QUEUE_CONNECTION: 'sync',
     AI_DRIVER: 'none',
     SHARE_CARDS_ENABLED: 'false',
+    // Many dummy log-ins in one run.
+    OTP_PER_IP_PER_DAY: '1000',
+    OTP_GLOBAL_PER_HOUR: '10000',
 };
 
 export default defineConfig({

@@ -7,7 +7,7 @@
 //
 // Tests run in order and share state; each role has its own browser context.
 import { test, expect } from '@playwright/test';
-import { PHONES, acceptDialogs, adminLogin, answerYes, appLogin, expectFilamentNotification, filamentSearchSelect, lastSmsCode, modal } from './helpers.js';
+import { PHONES, php, acceptDialogs, adminLogin, answerYes, appLogin, expectFilamentNotification, filamentSearchSelect, lastSmsCode, modal } from './helpers.js';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -78,7 +78,9 @@ test('অ্যাডমিন: গৃহিণীর নাম দেখেন;
     await expect(m).toBeVisible(); // blocked without the "I called and verified" tick
 
     await m.locator('input[type=checkbox]').check();
+    await page.waitForLoadState('networkidle'); // Livewire syncs the tick before submit
     await m.getByRole('button', { name: 'নিশ্চিত করুন' }).click();
+    await expect(m).toBeHidden();
     await page.reload();
     await expect(page.getByText('অনুমোদিত', { exact: true }).first()).toBeVisible();
 });
@@ -121,6 +123,7 @@ test('ক্রেতা: লগইনে কোন খাবার বুক �
     await expect(page).toHaveURL(/\/p\/\d+\?order=1/);
     postPath = new URL(page.url()).pathname;
 
+    await page.getByRole('dialog').getByText('নিজে নেব', { exact: true }).click(); // delivery is the default when an area manager works here
     await page.getByPlaceholder('গৃহিণী জানবেন কার জন্য রাখছেন').fill(BUYER_NAME);
     await page.getByPlaceholder('যেমন: গেটে এসে ফোন দেবেন').fill(BUYER_NOTE);
     await page.getByRole('button', { name: 'বুক করুন' }).click();
@@ -238,32 +241,36 @@ test('এলাকা ম্যানেজার: ভুল কোডের এ
     await expect(page.getByText(/শেষ হয়েছে \(১\)/)).toBeVisible();
 });
 
-test('হিসাব: এলাকা ম্যানেজার গৃহিণীকে দরজায় টাকা দেন, গৃহিণী নিশ্চিত করেন, অ্যাডমিনে মেলে', async () => {
+test('হিসাব: ৳১৮৫ তোলা, গৃহিণীকে দরজায় ৳১৪৫, দাওয়াতকে ৳৪০ — গৃহিণী নিশ্চিত করেন, অ্যাডমিনে মেলে', async () => {
     const am = as.am;
     await expect(am.getByText('আজকের হিসাব')).toBeVisible();
-    await am.getByRole('button', { name: '৳১৫০ হাতে দিয়েছি' }).click();
+    // F121: ৳160 food → customer paid ৳185, cook gets ৳145, Dawat keeps ৳40.
+    await expect(am.getByText(/তুলেছেন\s*৳১৮৫/)).toBeVisible();
+    await am.getByRole('button', { name: '৳১৪৫ হাতে দিয়েছি' }).click();
     await answerYes(am);
-    await expect(am.getByText(/গৃহিণীদের দিয়েছেন\s*৳১৫০/)).toBeVisible();
+    await expect(am.getByText(/গৃহিণীদের দিয়েছেন\s*৳১৪৫/)).toBeVisible();
+    await expect(am.getByText(/দাওয়াতকে দেবেন\s*৳৪০/)).toBeVisible();
 
     const cook = as.cook;
     await cook.goto('/cook');
-    await expect(cook.getByText(/এলাকা ম্যানেজার জানিয়েছেন: ৳১৫০ দিয়েছেন/)).toBeVisible();
+    await expect(cook.getByText(/এলাকা ম্যানেজার জানিয়েছেন: ৳১৪৫ দিয়েছেন/)).toBeVisible();
     await cook.getByRole('button', { name: 'হ্যাঁ, পেয়েছি' }).click();
     await expect(cook.getByText('ধন্যবাদ — লেখা হলো আপনি পেয়েছেন।')).toBeVisible();
 
     const admin = as.admin;
     await admin.goto('/admin/money');
-    const amRow = admin.locator('tr').filter({ hasText: AM_NAME });
-    await expect(amRow).toContainText('৳১৬০'); // collected
-    await expect(amRow).toContainText('৳১৫০'); // given to cooks
-    await expect(amRow).toContainText('৳১০'); // still owed to Dawat
+    const amRow = admin.locator('tr').filter({ hasText: AM_NAME }).first();
+    await expect(amRow).toContainText('৳১৮৫'); // collected
+    await expect(amRow).toContainText('৳১৪৫'); // given to cooks
+    await expect(amRow).toContainText('৳৪০'); // still owed to Dawat
     await expect(admin.getByText('কারো পাওনা বাকি নেই।').first()).toBeVisible();
 });
 
 test('নিয়মিত গ্রাহক: পৌঁছানোর পর "কেমন লাগল? তারা দিন" পান', async () => {
     const page = as.regular;
     await page.goto('/login');
-    await appLogin(page, PHONES.regular, '/regular');
+    await appLogin(page, PHONES.regular); // F114: a regular customer lands on his own page
+    await expect(page).toHaveURL(/\/regular$/);
     await expect(page.getByText(/· পৌঁছেছে/)).toBeVisible();
     await expect(page.getByText('কেমন লাগল? তারা দিন')).toBeVisible();
 });
@@ -282,6 +289,9 @@ test('অতিথির খাবার: পোস্ট শেষ হলেও
     await expect(cook.getByText('ব্যবস্থা হয়েছে').first()).toBeVisible();
     await cook.reload();
     await expect(cook.getByText(/অতিথির খাবার — দুইজন মেহমান/)).toBeVisible(); // F64 fix: a real box
+    // F120/F121: delivery is per plate — 2 guest plates carry 2 × ৳25.
+    const box = await php(`return App\\Models\\Order::whereNotNull('guest_meal_id')->latest('id')->first(['plates','food_paisa','delivery_fee_paisa']);`);
+    expect(box).toEqual({ plates: 2, food_paisa: 32000, delivery_fee_paisa: 5000 });
 
     const am = as.am;
     await am.goto('/shahidar');
@@ -298,19 +308,16 @@ test('ক্রেতা: প্লেট শেষ হওয়া পোস্
     await expect(page.getByText('আপা, কাল কি খিচুড়ি হবে?')).toBeVisible();
 });
 
-// Known issues from the recheck (27 Nov). Marked test.fail(): they turn red
-// ("Expected to fail, but passed") once fixed — then delete the test.fail() line.
+// Fixed in F114 (were known issues in the 27 Nov recheck).
 
-test('জানা সমস্যা: "রেডি" জানানোর পরে আসা অতিথির বক্সকে এলাকা ম্যানেজার "রেডি নয়" দেখেন', async () => {
-    test.fail();
+test('F114: "রেডি" জানানোর পরে আসা অতিথির বক্সও এলাকা ম্যানেজারের কাছে রেডি', async () => {
     const am = as.am;
     await am.goto('/shahidar');
     await expect(am.getByText(/রাত · .*২ প্লেট/).first()).toBeVisible(); // list loaded
     await expect(am.getByText('গৃহিণী এখনো "রেডি" জানাননি।')).toHaveCount(0, { timeout: 3_000 });
 });
 
-test('জানা সমস্যা: ক্রেতার কমেন্টের খবর গৃহিণী পান না', async () => {
-    test.fail();
+test('F114: ক্রেতার কমেন্টের খবর গৃহিণী নোটিফিকেশনে পান', async () => {
     const cook = as.cook;
     await cook.goto('/notifications');
     await expect(cook.getByText('নোটিফিকেশন', { exact: true }).first()).toBeVisible(); // page loaded
