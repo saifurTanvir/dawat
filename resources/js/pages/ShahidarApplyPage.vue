@@ -126,7 +126,7 @@ const whatTheyDo = [
 
 const auth = useAuthStore();
 const opts = reactive({ gender: [], job: [], vehicle: [], needs_license: [], hours: [], slots: [], heard_from: [] });
-const perParcel = ref(15);
+const perParcel = ref(25);
 const STEPS = [20, 50, 100];
 const errors = ref({});
 const message = ref('');

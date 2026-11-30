@@ -15,6 +15,7 @@ use App\Models\MealChoice;
 use App\Models\Order;
 use App\Models\Pairing;
 use App\Models\Post;
+use App\Services\Money\CustomerPrice;
 use App\Services\Otp\OtpPurpose;
 use App\Services\Push\Push;
 use App\Services\Regular\OfficeDrops;
@@ -102,7 +103,8 @@ class BookingPlanner
     /** One customer's box from a post: booked, or held while they are asked about a higher price (F30). */
     private function bookOne(Pairing $p, Post $post): Order
     {
-        $limit = $p->customer->max_price_paisa;
+        // F121: the limit is in the price the customer sees, delivery inside.
+        $limit = CustomerPrice::cookCeiling($p->customer->max_price_paisa, $p->customer->area);
         $ask = $limit !== null && $post->price_paisa > $limit;
 
         return $this->createOrder($p, $post->meal_slot, $ask ? OrderStatus::Asking : OrderStatus::Booked, [
@@ -142,7 +144,7 @@ class BookingPlanner
                 $old->forceFill($fields + [
                     'status' => OrderStatus::Booked, 'cancelled_by' => null, 'cancel_reason' => null, 'ask_until' => null,
                     'plates' => $plates, 'shahidar_id' => $pairing->shahidar_id,
-                    'delivery_fee_paisa' => $pairing->customer->area->deliveryFeeFor((int) $plates),
+                    'delivery_fee_paisa' => CustomerPrice::delivery($pairing->customer->area) * $plates,
                     'delivery_code_hash' => Hash::make($code),
                     'delivery_code' => $code,
                 ])->save();
@@ -294,7 +296,7 @@ class BookingPlanner
                 'ask_until' => null,
                 'delivery_code_hash' => Hash::make($code),
                 'delivery_code' => $code,
-                'delivery_fee_paisa' => $order->customer->area->deliveryFeeFor((int) $order->plates),
+                'delivery_fee_paisa' => CustomerPrice::delivery($order->customer->area) * max(1, (int) $order->plates),
             ])->save();
 
             // F37: always queued: a free push goes out; the SMS only when ORDER_SMS_ENABLED.
@@ -376,7 +378,7 @@ class BookingPlanner
                     'shahidar_id' => $pairing->shahidar_id,
                     'pairing_id' => $pairing->id,
                     'plates' => $pairing->customer->plates,
-                    'delivery_fee_paisa' => $status === OrderStatus::Booked ? $pairing->customer->area->deliveryFeeFor((int) $pairing->customer->plates) : 0,
+                    'delivery_fee_paisa' => $status === OrderStatus::Booked ? CustomerPrice::delivery($pairing->customer->area) * max(1, (int) $pairing->customer->plates) : 0,
                     'status' => $status,
                     'delivery_code_hash' => $code !== '' ? Hash::make($code) : null,
                     'delivery_code' => $code !== '' ? $code : null,

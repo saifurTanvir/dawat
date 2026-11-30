@@ -13,6 +13,7 @@ use App\Models\Customer;
 use App\Models\CustomerPause;
 use App\Models\Order;
 use App\Services\Meta\MetaEvents;
+use App\Services\Money\CustomerPrice;
 use App\Services\Orders\Billing;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Regular\TodayMenu;
@@ -116,7 +117,8 @@ class RegularController extends Controller
         $posts = $menu->nearby($customer, MealSlot::from($data['meal_slot']), [
             'q' => $data['q'] ?? null,
             'tags' => $data['tags'] ?? [],
-            'max_paisa' => isset($data['max_taka']) ? $data['max_taka'] * 100 : null,
+            // F121: the customer's "up to ৳…" is in the price they see, delivery inside.
+            'max_paisa' => isset($data['max_taka']) ? CustomerPrice::cookCeiling($data['max_taka'] * 100, $customer->area) : null,
             'sort' => $data['sort'] ?? 'near',
         ]);
 

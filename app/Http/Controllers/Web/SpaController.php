@@ -6,6 +6,7 @@ use App\Enums\PostStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\Post;
+use App\Services\Money\CustomerPrice;
 use App\Support\Seo;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -79,7 +80,7 @@ class SpaController extends Controller
             return response()->view('spa', ['meta' => $this->defaults('noindex,follow')], 404);
         }
 
-        $price = '৳'.Order::banglaDigits((string) round($post->price_paisa / 100));
+        $price = '৳'.Order::banglaDigits((string) round(CustomerPrice::post($post) / 100));
         // A post lives for one meal; afterwards it stays reachable but leaves the index.
         $live = Post::visibleNow()->whereKey($post->id)->exists();
 

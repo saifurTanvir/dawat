@@ -18,7 +18,7 @@
                     <li class="rounded-[var(--radius-plate)] bg-plate p-4">
                         <a href="{{ url('/p/'.$post->id) }}" class="font-semibold text-ink underline-offset-2 hover:underline">{{ $post->title }}</a>
                         <p class="mt-1 text-sm text-muted">
-                            ৳{{ \App\Models\Order::banglaDigits((int) round($post->price_paisa / 100)) }} প্লেট
+                            ৳{{ \App\Models\Order::banglaDigits((int) round(\App\Services\Money\CustomerPrice::plate($post->price_paisa, $area) / 100)) }} প্লেট
                             · {{ $post->meal_slot->label() }}
                             · {{ $post->kitchen->display_name }}
                             · {{ \App\Models\Order::banglaDigits($post->plates_left) }} প্লেট বাকি
@@ -35,9 +35,8 @@
         <p class="mt-2 leading-relaxed">
             অফিসে বা বাসায় রোজ ঘরের রান্না চাইলে একবার অনুরোধ করুন। দাওয়াত টিম পাড়ার একজন গৃহিণী আর একজন এলাকা ম্যানেজার ঠিক করে দেবে,
             তারপর প্রতিদিন নিজে থেকেই বুক হবে।
-            @if ($area->delivery_fee_paisa > 0)
-                ডেলিভারি চার্জ ৳{{ \App\Models\Order::banglaDigits(intdiv($area->delivery_fee_paisa, 100)) }}।
-            @endif
+            {{-- F121: one price per plate, delivery inside; no separate charge is shown. --}}
+            আলাদা কোনো ডেলিভারি চার্জ নেই — যে দাম দেখবেন, সেটাই।
         </p>
         <a href="{{ url('/lunch') }}" class="btn-quiet -ml-4 mt-1">প্রতিদিনের লাঞ্চ কীভাবে চলে</a>
     </section>

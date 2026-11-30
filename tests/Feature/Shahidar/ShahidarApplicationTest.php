@@ -71,7 +71,7 @@ class ShahidarApplicationTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.income.min', 20000)
             ->assertJsonPath('data.income.max', 30000)
-            ->assertJsonPath('data.income.per_parcel', 15)
+            ->assertJsonPath('data.income.per_parcel', 25)
             ->assertJsonPath('data.gender.1.label', 'মহিলা');
     }
 

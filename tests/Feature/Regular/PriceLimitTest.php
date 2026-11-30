@@ -88,7 +88,7 @@ class PriceLimitTest extends TestCase
         $this->regular(180);
         $this->postAt(200);
 
-        Log::shouldHaveReceived('info')->withArgs(fn ($m) => str_contains($m, 'প্লেট ৳২০০ (আপনার সীমা ৳১৮০)') && str_contains($m, '৪৫ মিনিটের'));
+        Log::shouldHaveReceived('info')->withArgs(fn ($m) => str_contains($m, 'প্লেট ৳২২০ (আপনার সীমা ৳১৮০)') && str_contains($m, '৪৫ মিনিটের'));
     }
 
     public function test_customer_accepts_and_gets_a_delivery_code(): void
@@ -160,7 +160,8 @@ class PriceLimitTest extends TestCase
         $this->regular(null);
 
         $lunch = collect($this->actingAs($this->kitchen->user, 'sanctum')->getJson('/api/v1/my/bookings')->json('data.slots'))->firstWhere('meal_slot', 'lunch');
-        $this->assertSame(15000, $lunch['price_limit_paisa']);
+        // F121: limits are in the customer's price (delivery inside); the cook sees them in hers.
+        $this->assertSame(13000, $lunch['price_limit_paisa']);
         $this->assertSame(2, $lunch['limited_customers']);
 
         $this->actingAs($customer->user, 'sanctum')->putJson('/api/v1/regular', [

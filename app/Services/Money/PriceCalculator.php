@@ -41,24 +41,28 @@ class PriceCalculator
         return [
             'prices' => [8000, 10000, 10500, 11000, 12000],
             'rider' => $fixed(25),
+            // F121: the owner's final plan first; the others for comparing.
             'plans' => [
+                ['name' => 'চূড়ান্ত: গৃহিণী ১৫, কাস্টমার ২৫', 'cook' => $fixed(15), 'customer' => $fixed(25), 'round_to' => 0],
                 ['name' => '% মডেল: গৃহিণী ১০%, কাস্টমার +৩০', 'cook' => ['type' => 'percent', 'value' => 1000], 'customer' => $fixed(30), 'round_to' => 1000],
                 ['name' => 'ফ্ল্যাট: গৃহিণী ১৫, কাস্টমার ১৫', 'cook' => $fixed(15), 'customer' => $fixed(15), 'round_to' => 0],
                 ['name' => 'ফ্ল্যাট: গৃহিণী ১৫, কাস্টমার ২০', 'cook' => $fixed(15), 'customer' => $fixed(20), 'round_to' => 0],
-                ['name' => 'ফ্ল্যাট: গৃহিণী ১৫, কাস্টমার ২৫', 'cook' => $fixed(15), 'customer' => $fixed(25), 'round_to' => 0],
             ],
             'items' => [
                 ['name' => 'VAT', 'type' => 'percent', 'value' => 1500, 'base' => 'dawat', 'inclusive' => true],
                 ['name' => 'bKash / গেটওয়ে', 'type' => 'percent', 'value' => 150, 'base' => 'customer', 'inclusive' => false],
+                ['name' => 'স্টিকার', 'type' => 'fixed', 'value' => 6, 'base' => 'dawat', 'inclusive' => false],
                 ['name' => 'রিস্ক ফান্ড', 'type' => 'percent', 'value' => 1000, 'base' => 'left', 'inclusive' => false],
             ],
+            // Running costs only (owner, 30 Nov); salary, server, licence, bags and boxes are investment.
             'monthly' => [
-                ['name' => 'আমার বেতন', 'amount' => 4000000],
-                ['name' => '২ জন স্টাফ', 'amount' => 5000000],
-                ['name' => 'সার্ভার, SMS, মার্কেটিং', 'amount' => 4000000],
+                ['name' => 'AI', 'amount' => 280000],
+                ['name' => 'বিজ্ঞাপন (দিনে ৳১৫০ + ১৫% VAT)', 'amount' => 517500],
+                ['name' => 'SMS', 'amount' => 50000],
+                ['name' => 'মোবাইল', 'amount' => 50000],
             ],
-            'days' => 26,
-            'plates_per_day' => 100,
+            'days' => 22,
+            'plates_per_day' => 50,
         ];
     }
 

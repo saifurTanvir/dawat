@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\Pairing;
 use App\Models\Post;
 use App\Models\User;
+use App\Services\Money\CustomerPrice;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Otp\OtpPurpose;
 use App\Support\Roles;
@@ -87,7 +88,7 @@ class PlaceOrder
                         'title' => $post->title,
                         'plates' => $plates,
                         'food_paisa' => $post->price_paisa * $plates,
-                        'delivery_fee_paisa' => $receive === 'delivery' ? (int) $kitchen->area?->deliveryFeeFor($plates) : 0,
+                        'delivery_fee_paisa' => $receive === 'delivery' ? CustomerPrice::delivery($kitchen->area) * $plates : 0,
                         'status' => OrderStatus::Booked,
                         'delivery_code_hash' => Hash::make($code),
                         'delivery_code' => $code,

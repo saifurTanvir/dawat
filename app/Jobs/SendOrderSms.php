@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\Order;
+use App\Services\Money\CustomerPrice;
 use App\Services\Otp\OtpDeliveryFailedException;
 use App\Services\Otp\OtpPurpose;
 use App\Services\Otp\OtpSender;
@@ -50,7 +51,8 @@ class SendOrderSms implements ShouldQueue
                 'total' => Order::banglaDigits(intdiv($order->totalPaisa(), 100)),
                 'box' => $order->code(),
                 'kitchen' => $order->kitchen->display_name,
-                'price' => Order::banglaDigits(intdiv($order->food_paisa, max(1, $order->plates) * 100)),
+                // F121: the customer's price per plate, delivery inside (a held box has no delivery yet).
+                'price' => Order::banglaDigits(intdiv(CustomerPrice::plate(intdiv($order->food_paisa, max(1, $order->plates)), $order->customer?->area), 100)),
                 'limit' => Order::banglaDigits(intdiv((int) $order->customer?->max_price_paisa, 100)),
                 'receive' => $order->isSelfPickup() ? 'ক্রেতা নিজে নেবেন, তাঁকে ফোন করে জায়গা বলুন।' : 'এলাকা ম্যানেজার নিতে আসবেন।',
                 'minutes' => Order::banglaDigits((int) config('dawat.orders.ask_minutes', 45)),

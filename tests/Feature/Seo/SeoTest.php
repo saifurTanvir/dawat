@@ -58,7 +58,7 @@ class SeoTest extends TestCase
             ->assertOk()
             ->assertSee('<h1 class="mt-3 font-serif text-3xl font-bold">উত্তর বাড্ডায় ঘরের খাবার</h1>', false)
             ->assertSee('ভাত, মুরগির ঝোল, ডাল')
-            ->assertSee('৳১৫০')
+            ->assertSee('৳১৭৫') // F121: ৳150 + the area's ৳25 delivery, one price
             ->assertSee('রহিমা খালার রান্নাঘর')
             ->assertDontSee('গতকালের খিচুড়ি')
             ->assertDontSee('লুকানো পোস্ট')

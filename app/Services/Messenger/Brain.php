@@ -13,6 +13,7 @@ use App\Services\Ads\BaddaAds;
 use App\Services\Ai\AnthropicFoodAssistant;
 use App\Services\Ai\AssistantUnavailableException;
 use App\Services\Geo\FocusSplit;
+use App\Services\Money\CustomerPrice;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -201,11 +202,11 @@ class Brain
             ->where('published_at', '>', now()->subDays(14))
             ->whereNotIn('status', [PostStatus::Hidden])
             ->whereBetween('price_paisa', [6000, 25000])
-            ->latest('published_at')->limit(60)->get(['title', 'price_paisa'])
+            ->with('area:id,delivery_fee_paisa')->latest('published_at')->limit(60)->get(['title', 'price_paisa', 'area_id', 'kitchen_id'])
             ->filter(fn (Post $p) => self::isHomeLunch($p->title))
             ->unique(fn (Post $p) => mb_strtolower(trim($p->title)))
             ->take(4)
-            ->map(fn (Post $p) => trim($p->title).' — '.intdiv($p->price_paisa, 100).' taka')
+            ->map(fn (Post $p) => trim($p->title).' — '.intdiv(CustomerPrice::post($p), 100).' taka')
             ->implode('; ');
 
         return $menu !== '' ? $menu : self::LUNCH_FALLBACK;

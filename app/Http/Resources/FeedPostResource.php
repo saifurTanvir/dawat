@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use App\Actions\PlaceOrder;
 use App\Models\Post;
 use App\Models\User;
+use App\Services\Money\CustomerPrice;
 use App\Support\Geo\PublicDistance;
 use App\Support\Roles;
 use Illuminate\Http\Request;
@@ -36,11 +37,13 @@ class FeedPostResource extends JsonResource
     public function toArray(Request $request): array
     {
         $kitchen = $this->kitchen;
+        $delivery = self::areaHasShahidar($kitchen->area_id);
 
         return [
             'id' => $this->id,
             'title' => $this->title,
-            'price_paisa' => $this->price_paisa,
+            // F121: the price a customer pays for a delivered plate, delivery inside; no breakdown.
+            'price_paisa' => $delivery ? CustomerPrice::post($this->resource) : $this->price_paisa,
             'plates_total' => $this->plates_total,
             'plates_left' => $this->plates_left,
             'meal_slot' => $this->meal_slot->value,
@@ -68,8 +71,9 @@ class FeedPostResource extends JsonResource
             // F29: "নিতে চাই". Delivery only where the area has a shahidar.
             'order' => [
                 'enabled' => $kitchen->allow_order,
-                'delivery' => self::areaHasShahidar($kitchen->area_id),
-                'delivery_fee_paisa' => (int) ($kitchen->area?->delivery_fee_paisa ?? 0),
+                'delivery' => $delivery,
+                // Picking up from the cook herself: her own price.
+                'pickup_price_paisa' => $this->price_paisa,
                 'max_plates' => min(PlaceOrder::MAX_PLATES, $this->plates_left),
             ],
             'share_image_url' => $this->shareImageUrl(),

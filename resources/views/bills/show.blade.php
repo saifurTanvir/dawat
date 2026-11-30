@@ -55,11 +55,8 @@
         </table>
 
         <dl class="mt-4 space-y-1 border-t border-rule pt-3">
-            <div class="flex justify-between"><dt class="text-muted">খাবার ({{ $bn($bill->orders_count) }}টা বক্স)</dt><dd>{{ $tk($bill->food_paisa) }}</dd></div>
-            @if ($bill->delivery_paisa)
-                <div class="flex justify-between"><dt class="text-muted">ডেলিভারি</dt><dd>{{ $tk($bill->delivery_paisa) }}</dd></div>
-            @endif
-            <div class="flex justify-between text-lg font-semibold"><dt>মোট</dt><dd>{{ $tk($bill->total_paisa) }}</dd></div>
+            {{-- F121: one price, delivery inside — no separate delivery line for the customer. --}}
+            <div class="flex justify-between text-lg font-semibold"><dt>মোট ({{ $bn($bill->orders_count) }}টা বক্স)</dt><dd>{{ $tk($bill->total_paisa) }}</dd></div>
             @if ($bill->paid_paisa)
                 <div class="flex justify-between"><dt class="text-muted">পরিশোধ</dt><dd>{{ $tk($bill->paid_paisa) }}</dd></div>
             @endif

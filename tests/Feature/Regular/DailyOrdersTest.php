@@ -99,7 +99,8 @@ class DailyOrdersTest extends TestCase
         $first = $orders->firstWhere('customer_id', $a->id);
         $this->assertSame(OrderStatus::Booked, $first->status);
         $this->assertSame(30000, $first->food_paisa);
-        $this->assertSame(4000, $first->delivery_fee_paisa); // F120: ৳20 a plate, 2 plates
+        // F121: delivery is per plate (2 plates).
+        $this->assertSame(4000, $first->delivery_fee_paisa);
         $this->assertSame($this->shahidar->id, $first->shahidar_id);
         $this->assertSame('০৮-১', $orders->first()->code());
         $this->assertSame('০৮-২', $orders->last()->code());
