@@ -8,6 +8,7 @@ use App\Filament\Actions\PostForCookActions;
 use App\Filament\Actions\RemarkActions;
 use App\Filament\Actions\RemovalActions;
 use App\Models\Order;
+use App\Support\DhakaTime;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
@@ -71,6 +72,13 @@ class KitchensTable
                     ->query(fn ($query) => $query->where('status', KitchenStatus::Approved)->whereDoesntHave('pairings')),
                 Filter::make('regular_over')->label('একাধিক নিয়মিত গ্রাহক (সরাতে হবে)')
                     ->query(fn ($query) => $query->has('pairings', '>', 1)),
+                // F119: the four counts on "চালু আছে কি" open this list with one of these ticked.
+                Filter::make('joined_today')->label('আজ নিবন্ধন করেছেন')
+                    ->query(fn ($query) => $query->where('created_at', '>=', DhakaTime::startOfDay())),
+                Filter::make('no_pin')->label('পিন দেননি')
+                    ->query(fn ($query) => $query->whereNull('location')),
+                Filter::make('plates_known')->label('দিনে কত প্লেট জানা')
+                    ->query(fn ($query) => $query->whereNotNull('daily_plates')),
                 Filter::make('contact_waiting')
                     ->label('নম্বর অনুমোদনের অপেক্ষায়')
                     ->query(fn ($query) => $query->where('pending_contact_method', 'admin')),
