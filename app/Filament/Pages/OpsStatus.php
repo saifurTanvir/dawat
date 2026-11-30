@@ -55,7 +55,7 @@ class OpsStatus extends Page
             'kitchensTotal' => (clone $approved)->count(),
             'pinless' => (clone $approved)->whereNull('location')->count(),
             'platesKnown' => (clone $approved)->whereNotNull('daily_plates')->count(),
-            // F119: each count opens the kitchen list with the same filter ticked.
+            // F124: each count opens the kitchen list with the same filter ticked.
             'kitchenLinks' => [
                 'today' => self::kitchensUrl(['joined_today' => ['isActive' => true]]),
                 'total' => self::kitchensUrl(['status' => ['value' => KitchenStatus::Approved->value]]),

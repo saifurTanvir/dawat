@@ -121,7 +121,7 @@ class OpsStatusTest extends TestCase
             ->assertJsonPath('data.0.phone', $outside->user->phone);
     }
 
-    /** F119: each kitchen count opens the kitchen list with the same rows. */
+    /** F124: each kitchen count opens the kitchen list with the same rows. */
     public function test_kitchen_counts_open_the_matching_kitchen_list(): void
     {
         $this->actingAs(User::factory()->admin()->create());

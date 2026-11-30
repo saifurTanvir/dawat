@@ -13,6 +13,10 @@
             </li>
         </ol>
 
+        <p v-if="allFull" class="mt-4 rounded-xl bg-turmeric-soft p-3 text-sm" role="status">
+            আজ চার বেলার খাবারই পোস্ট করা হয়ে গেছে। কাল আবার পোস্ট দিন। বেশি রান্না হলে <RouterLink to="/cook/posts" class="font-semibold text-leaf underline">আমার পোস্ট</RouterLink>-এ গিয়ে প্লেট বাড়ান।
+        </p>
+
         <form class="mt-6" novalidate @submit.prevent="next">
             <!-- Step 1: photos -->
             <div v-show="step === 0">
@@ -87,10 +91,13 @@
                 <fieldset>
                     <legend class="mb-2 font-semibold">কোন বেলার খাবার</legend>
                     <div class="flex flex-wrap gap-2">
-                        <ChoiceChip v-for="slot in mealSlots" :key="slot.value" v-model="form.meal_slot" :value="slot.value" name="meal_slot">
-                            {{ slot.label }}
+                        <ChoiceChip v-for="slot in mealSlots" :key="slot.value" v-model="form.meal_slot" :value="slot.value" name="meal_slot" :disabled="fullSlots.includes(slot.value)">
+                            {{ slot.label }}<span v-if="fullSlots.includes(slot.value)" class="ml-1 text-xs">· আজ দেওয়া হয়েছে</span>
                         </ChoiceChip>
                     </div>
+                    <!-- F125: one meal from a cook per meal of the day -->
+                    <p v-if="fullSlots.length" class="mt-2 text-sm text-muted">{{ slotRule }}</p>
+                    <p v-if="err('meal_slot')" class="error-text" role="alert">{{ err('meal_slot') }}</p>
                 </fieldset>
 
                 <!-- F44: before posting, where the plates will go -->
@@ -216,6 +223,8 @@ const photos = ref([]); // { file, url }
 const tags = ref([]);
 const kitchenName = ref('');
 const fees = ref(null); // F56
+const fullSlots = ref([]); // F125: meals already posted as often as allowed today
+const postsPerSlot = ref(1);
 const bookings = ref({}); // meal_slot => plates still to be booked today (F26)
 const limits = ref({}); // meal_slot => { paisa, count } lowest price limit (F30)
 const aiAvailable = ref(false);
@@ -252,6 +261,10 @@ const tagGroups = computed(() =>
 const bookedPlates = computed(() => bookings.value[form.meal_slot] ?? 0);
 const priceLimit = computed(() => limits.value[form.meal_slot] ?? null);
 const overLimit = computed(() => priceLimit.value && form.price_taka * 100 > priceLimit.value.paisa);
+const slotRule = computed(() => (postsPerSlot.value > 1
+    ? `এক বেলায় সর্বোচ্চ ${bn(postsPerSlot.value)}টা খাবার নেওয়া হয়। বেশি রান্না হলে আগের পোস্টেই প্লেট বাড়িয়ে দিন।`
+    : 'এক বেলায় একটাই খাবার নেওয়া হয়। বেশি রান্না হলে আগের পোস্টেই প্লেট বাড়িয়ে দিন।'));
+const allFull = computed(() => fullSlots.value.length >= mealSlots.length);
 const slotLabel = computed(() => mealSlots.find((m) => m.value === form.meal_slot)?.label ?? '');
 const splitPreview = computed(() => {
     const booked = bookedPlates.value;
@@ -298,6 +311,15 @@ onMounted(async () => {
         api.get('/my/bookings').then(({ data: b }) => {
             bookings.value = Object.fromEntries(b.data.slots.map((x) => [x.meal_slot, x.waiting_plates]));
             limits.value = Object.fromEntries(b.data.slots.filter((x) => x.price_limit_paisa).map((x) => [x.meal_slot, { paisa: x.price_limit_paisa, count: x.limited_customers }]));
+            fullSlots.value = b.data.full_slots ?? [];
+            postsPerSlot.value = b.data.posts_per_slot ?? 1;
+            // The meal she would pick is done for today: move to the next one still open.
+            if (fullSlots.value.includes(form.meal_slot)) {
+                const order = mealSlots.map((m) => m.value);
+                const from = order.indexOf(form.meal_slot);
+                const open = [...order.slice(from + 1), ...order.slice(0, from)].find((v) => !fullSlots.value.includes(v));
+                if (open) form.meal_slot = open;
+            }
         }).catch(() => {});
         if (!k.data.can_post || k.data.posts_open === false) {
             router.replace({ name: 'cook' });
@@ -457,6 +479,8 @@ async function publish() {
     } catch (e) {
         errors.value = e.response?.data?.errors ?? {};
         error.value = errorMessage(e);
+        // F125: posted from another phone meanwhile; mark the meal as done.
+        if (errors.value.meal_slot && !fullSlots.value.includes(form.meal_slot)) fullSlots.value = [...fullSlots.value, form.meal_slot];
         const keys = Object.keys(errors.value).map((k) => k.split('.')[0]);
         const firstStep = Math.min(...keys.map((k) => fieldStep[k] ?? 3));
         if (Number.isFinite(firstStep)) step.value = firstStep;

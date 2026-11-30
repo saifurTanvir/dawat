@@ -72,7 +72,7 @@ class KitchensTable
                     ->query(fn ($query) => $query->where('status', KitchenStatus::Approved)->whereDoesntHave('pairings')),
                 Filter::make('regular_over')->label('একাধিক নিয়মিত গ্রাহক (সরাতে হবে)')
                     ->query(fn ($query) => $query->has('pairings', '>', 1)),
-                // F119: the four counts on "চালু আছে কি" open this list with one of these ticked.
+                // F124: the four counts on "চালু আছে কি" open this list with one of these ticked.
                 Filter::make('joined_today')->label('আজ নিবন্ধন করেছেন')
                     ->query(fn ($query) => $query->where('created_at', '>=', DhakaTime::startOfDay())),
                 Filter::make('no_pin')->label('পিন দেননি')
