@@ -13,9 +13,12 @@
             .os-stopped { background: #fee2e2; color: #991b1b; }
             .os-none { background: #f3f4f6; color: #6b7280; }
             .os-nums { display: grid; grid-template-columns: repeat(2, 1fr); gap: .4rem; margin-top: .75rem; text-align: center; }
-            .os-nums div { border-radius: .5rem; background: rgba(156,163,175,.12); padding: .45rem .25rem; }
+            .os-nums div, .os-nums a { border-radius: .5rem; background: rgba(156,163,175,.12); padding: .45rem .25rem; }
             .os-nums b { display: block; font-size: 1.35rem; }
             .os-nums span, .os-muted { font-size: .78rem; color: rgb(107 114 128); }
+            .os-link { display: block; color: inherit; text-decoration: none; }
+            .os-link:hover, .os-link:focus-visible { background: rgba(34,197,94,.16); outline: none; }
+            .os-link span { text-decoration: underline; text-underline-offset: 2px; }
             .os-note { margin-top: .6rem; font-size: .85rem; overflow-wrap: anywhere; }
             .os-list { width: 100%; font-size: .85rem; }
             .os-list td { padding: 6px 8px 6px 0; vertical-align: top; overflow-wrap: anywhere; border-top: 1px solid rgb(229 231 235); }
@@ -60,10 +63,10 @@
 
         <div class="os-cards">
             <div class="os-card"><div class="os-nums" style="margin:0">
-                <div><b>{{ $bn($kitchensToday) }}</b><span>আজ নতুন রান্নাঘর</span></div>
-                <div><b>{{ $bn($kitchensTotal) }}</b><span>মোট অনুমোদিত</span></div>
-                <div><b>{{ $bn($pinless) }}</b><span>পিন ছাড়া</span></div>
-                <div><b>{{ $bn($platesKnown) }}</b><span>প্লেট জানা</span></div>
+                <a class="os-link" href="{{ $kitchenLinks['today'] }}"><b>{{ $bn($kitchensToday) }}</b><span>আজ নতুন রান্নাঘর</span></a>
+                <a class="os-link" href="{{ $kitchenLinks['total'] }}"><b>{{ $bn($kitchensTotal) }}</b><span>মোট অনুমোদিত</span></a>
+                <a class="os-link" href="{{ $kitchenLinks['pinless'] }}"><b>{{ $bn($pinless) }}</b><span>পিন ছাড়া</span></a>
+                <a class="os-link" href="{{ $kitchenLinks['plates'] }}"><b>{{ $bn($platesKnown) }}</b><span>প্লেট জানা</span></a>
             </div></div>
         </div>
 

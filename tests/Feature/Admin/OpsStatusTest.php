@@ -2,11 +2,14 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Filament\Pages\OpsStatus;
+use App\Filament\Resources\Kitchens\Pages\ListKitchens;
 use App\Models\Kitchen;
 use App\Models\MessengerThread;
 use App\Models\OpsHeartbeat;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 /** F78: reply loops check in; the status page shows running / stopped. */
@@ -116,5 +119,35 @@ class OpsStatusTest extends TestCase
             ->assertJsonPath('data.0.id', $outside->id)
             ->assertJsonPath('data.0.reach', 'none')
             ->assertJsonPath('data.0.phone', $outside->user->phone);
+    }
+
+    /** F119: each kitchen count opens the kitchen list with the same rows. */
+    public function test_kitchen_counts_open_the_matching_kitchen_list(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+
+        $old = Kitchen::factory()->approved()->create(['created_at' => now()->subDays(3), 'daily_plates' => 4]);
+        $pinless = Kitchen::factory()->approved()->create(['created_at' => now()->subDays(2), 'location' => null]);
+        $newPending = Kitchen::factory()->create();
+        $newApprovedPinless = Kitchen::factory()->approved()->create(['location' => null, 'daily_plates' => 2]);
+
+        $page = $this->get('/admin/status')->assertOk();
+
+        $cases = [
+            'today' => [['joined_today' => ['isActive' => true]], [$newPending, $newApprovedPinless], [$old, $pinless]],
+            'total' => [['status' => ['value' => 'approved']], [$old, $pinless, $newApprovedPinless], [$newPending]],
+            'pinless' => [['status' => ['value' => 'approved'], 'no_pin' => ['isActive' => true]], [$pinless, $newApprovedPinless], [$old, $newPending]],
+            'plates' => [['status' => ['value' => 'approved'], 'plates_known' => ['isActive' => true]], [$old, $newApprovedPinless], [$pinless, $newPending]],
+        ];
+
+        foreach ($cases as [$filters, $shown, $hidden]) {
+            $page->assertSee(e(OpsStatus::kitchensUrl($filters)), false);
+
+            Livewire::withQueryParams(['filters' => $filters])
+                ->test(ListKitchens::class)
+                ->assertCanSeeTableRecords($shown)
+                ->assertCanNotSeeTableRecords($hidden)
+                ->assertCountTableRecords(count($shown));
+        }
     }
 }

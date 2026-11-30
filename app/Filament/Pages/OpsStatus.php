@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Enums\KitchenStatus;
+use App\Filament\Resources\Kitchens\KitchenResource;
 use App\Filament\Support\FeatureGate;
 use App\Models\Kitchen;
 use App\Models\OpsHeartbeat;
@@ -54,7 +55,20 @@ class OpsStatus extends Page
             'kitchensTotal' => (clone $approved)->count(),
             'pinless' => (clone $approved)->whereNull('location')->count(),
             'platesKnown' => (clone $approved)->whereNotNull('daily_plates')->count(),
+            // F119: each count opens the kitchen list with the same filter ticked.
+            'kitchenLinks' => [
+                'today' => self::kitchensUrl(['joined_today' => ['isActive' => true]]),
+                'total' => self::kitchensUrl(['status' => ['value' => KitchenStatus::Approved->value]]),
+                'pinless' => self::kitchensUrl(['status' => ['value' => KitchenStatus::Approved->value], 'no_pin' => ['isActive' => true]]),
+                'plates' => self::kitchensUrl(['status' => ['value' => KitchenStatus::Approved->value], 'plates_known' => ['isActive' => true]]),
+            ],
             'bn' => fn ($n) => Zones::bn($n),
         ];
+    }
+
+    /** @param  array<string, array<string, mixed>>  $filters */
+    public static function kitchensUrl(array $filters): string
+    {
+        return KitchenResource::getUrl('index', ['filters' => $filters]);
     }
 }
