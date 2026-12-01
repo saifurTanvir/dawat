@@ -59,7 +59,7 @@ class ReturnRoundTest extends TestCase
         $this->office->save();
 
         $make = function (string $name, float $lat, array $pay) use ($area, $admin) {
-            $k = Kitchen::factory()->approved()->at($lat, 90.4230)->create(['area_id' => $area->id, 'display_name' => $name] + $pay);
+            $k = Kitchen::factory()->approved()->at($lat, 90.4230)->create(['area_id' => $area->id, 'display_name' => $name, 'daily_plates' => 10] + $pay);
             $c = Customer::factory()->create(['area_id' => $area->id, 'company_id' => $this->office->id, 'status' => CustomerStatus::Waiting, 'meal_slots' => ['lunch'], 'plates' => 2, 'weekdays' => [0, 1, 2, 3, 4, 5, 6], 'billing' => 'each']);
             app(PairCustomer::class)($c, $k, $this->shahidar, $admin);
             $post = Post::factory()->create(['kitchen_id' => $k->id, 'meal_slot' => MealSlot::Lunch, 'plates_total' => 4, 'plates_left' => 4, 'price_paisa' => 12000]);

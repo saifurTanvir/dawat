@@ -11,6 +11,8 @@ use App\Filament\Actions\RemarkActions;
 use App\Filament\Actions\RemovalActions;
 use App\Filament\Actions\ViewAsAction;
 use App\Filament\Resources\Kitchens\KitchenResource;
+use App\Models\Kitchen;
+use App\Models\Order;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
@@ -36,11 +38,11 @@ class ViewKitchen extends ViewRecord
                 ->url(fn ($record) => 'tel:'.$record->user->phone)
                 ->visible(fn ($record) => filled($record->user?->phone)),
             Action::make('dailyPlates') // F77
-                ->label(fn ($record) => $record->daily_plates ? 'দিনে '.($record->daily_plates == 2 ? '২' : '১').' প্লেট' : 'দিনে কত প্লেট?')
+                ->label(fn ($record) => $record->daily_plates ? 'দিনে '.Order::banglaDigits((string) $record->daily_plates).' প্লেট' : 'দিনে কত প্লেট?')
                 ->icon(Heroicon::OutlinedSquares2x2)
                 ->color(fn ($record) => $record->daily_plates ? 'gray' : 'warning')
                 ->fillForm(fn ($record) => ['daily_plates' => $record->daily_plates])
-                ->schema([Select::make('daily_plates')->label('দিনে কত প্লেট দেবেন')->options([1 => '১ প্লেট', 2 => '২ প্লেট'])->required()])
+                ->schema([Select::make('daily_plates')->label('দিনে কত প্লেট দেবেন')->options(Kitchen::dailyPlateOptions())->required()])
                 ->modalSubmitActionLabel('রাখুন')
                 ->action(fn ($record, array $data) => $record->update(['daily_plates' => (int) $data['daily_plates']])),
             $moderation['approveContact'],

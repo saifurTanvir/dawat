@@ -184,7 +184,7 @@ class CustomerResource extends Resource
         return $schema->components(self::bookingFields());
     }
 
-    /** F55: free cooks only (one cook, one customer), nearest first; the suggested one is marked. */
+    /** F55/F129: only cooks with plates left for this customer, nearest first; the suggested one is marked. */
     public static function kitchenOptions(Customer $customer): array
     {
         $currentId = $customer->pairing?->kitchen_id;
@@ -267,7 +267,7 @@ class CustomerResource extends Resource
                     ->description(fn () => Str::after(app(PairingSuggester::class)->suggestionLine($record), 'প্ল্যাটফর্মের সাজেশন: '))
                     ->status(fn () => self::suggestion($record)['kitchen_id'] ? 'info' : 'warning'),
                 Select::make('kitchen_id')->label('গৃহিণী (রান্নাঘর)')->options(self::kitchenOptions($record))->required()->searchable()->live()
-                    ->helperText('শুধু অনুমোদিত আর খালি গৃহিণী — একজন গৃহিণী একজন গ্রাহকের সাথেই জোড়া হন। কাছের জন আগে।'),
+                    ->helperText('শুধু অনুমোদিত গৃহিণী, যাঁর এই গ্রাহকের বেলায় প্লেট খালি আছে ("দিনে কত প্লেট", না জানালে ১)। কাছের জন আগে।'),
                 // The suggested or chosen cook: call or WhatsApp her from here before pairing.
                 Placeholder::make('cook_contact')->label('গৃহিণীর সাথে কথা')->hiddenLabel()
                     ->visible(fn (Get $get) => filled($get('kitchen_id')))

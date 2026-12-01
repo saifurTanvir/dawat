@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Enums\CustomerStatus;
 use App\Models\Customer;
 use App\Models\Kitchen;
+use App\Models\Order;
 use App\Models\Pairing;
 use App\Models\User;
 use App\Services\Orders\BookingPlanner;
@@ -15,8 +16,8 @@ use Illuminate\Validation\ValidationException;
  * F25: ties a customer to one cook and one shahidar. Changing the cook (food not
  * liked) or the shahidar ends the old pairing with a reason and opens a new one.
  *
- * F55: one cook, one regular customer — a cook already paired with someone else
- * cannot be chosen. A shahidar can serve any number. What the platform suggested
+ * F55 → F129: a cook takes regular customers only up to the plates a day set for
+ * her (default 1, the admin can set more); a cook without room cannot be chosen. A shahidar can serve any number. What the platform suggested
  * is kept on the pairing ($suggestion: kitchen_id, distance_m, shahidar_id).
  */
 class PairCustomer
@@ -46,15 +47,12 @@ class PairCustomer
                 throw ValidationException::withMessages(['shahidar_id' => 'এই এলাকা ম্যানেজার গ্রাহকের এলাকায় কাজ করেন না।']);
             }
             $sameCook = $current && $current->kitchen_id === $kitchen->id;
-            // F55: one cook, one customer. The kitchen row is locked above, so two admins cannot both take her.
-            // F68: employees of one office may share a cook — the office counts as one customer.
-            $taken = $sameCook ? null : $kitchen->pairings()->with('customer.user')
-                ->when($customer->company_id, fn ($query) => $query->whereHas('customer', fn ($c) => $c->where(
-                    fn ($w) => $w->whereNull('company_id')->orWhere('company_id', '!=', $customer->company_id))))
-                ->first();
-            if ($taken) {
-                $who = $taken->customer?->user?->name ?: 'আরেকজন গ্রাহক';
-                throw ValidationException::withMessages(['kitchen_id' => "এই গৃহিণী আগে থেকেই {$who}-এর সাথে জোড়া। একজন গৃহিণী একজন গ্রাহকের সাথেই জোড়া হতে পারেন।"]);
+            // F129: only up to the plates a day set for her (default 1). The kitchen row is locked
+            // above, so two admins cannot both fill her last plate.
+            if (! $sameCook && ! $kitchen->isFreeForRegular($customer)) {
+                $bn = fn (int $n) => Order::banglaDigits((string) $n);
+                $booked = $kitchen->bookedPlates($customer);
+                throw ValidationException::withMessages(['kitchen_id' => "এই গৃহিণী প্রতি বেলায় {$bn($kitchen->platesPerDay())} প্লেট দেন, এর মধ্যে {$bn($booked)} প্লেট আগে থেকেই নিয়মিত গ্রাহকদের জন্য বুক করা। এই গ্রাহকের {$bn(max(1, (int) $customer->plates))} প্লেট লাগে — জায়গা নেই। দরকার হলে রান্নাঘরে \"দিনে কত প্লেট\" বাড়িয়ে নিন।"]);
             }
             if ($current && $sameCook && $current->shahidar_id === $shahidar->id) {
                 return $current;

@@ -7,6 +7,7 @@ use App\Filament\Actions\KitchenModerationActions;
 use App\Filament\Actions\PostForCookActions;
 use App\Filament\Actions\RemarkActions;
 use App\Filament\Actions\RemovalActions;
+use App\Models\Kitchen;
 use App\Models\Order;
 use App\Support\DhakaTime;
 use Filament\Actions\ActionGroup;
@@ -68,10 +69,13 @@ class KitchensTable
             ->filters([
                 SelectFilter::make('status')->label('অবস্থা')->options(KitchenStatus::class),
                 SelectFilter::make('area')->label('এলাকা')->relationship('area', 'name'),
-                Filter::make('regular_free')->label('নিয়মিত গ্রাহকের জন্য খালি')
-                    ->query(fn ($query) => $query->where('status', KitchenStatus::Approved)->whereDoesntHave('pairings')),
-                Filter::make('regular_over')->label('একাধিক নিয়মিত গ্রাহক (সরাতে হবে)')
-                    ->query(fn ($query) => $query->has('pairings', '>', 1)),
+                // F129: by plates a day, not by number of customers.
+                Filter::make('regular_free')->label('নিয়মিত গ্রাহকের জন্য প্লেট খালি আছে')
+                    ->query(fn ($query) => $query->where('status', KitchenStatus::Approved)
+                        ->whereRaw(Kitchen::hasAnyRoomSql())),
+                Filter::make('regular_over')->label('প্লেটের চেয়ে বেশি বুক (সরাতে হবে)')
+                    ->query(fn ($query) => $query
+                        ->whereRaw(Kitchen::overBookedSql())),
                 // F124: the four counts on "চালু আছে কি" open this list with one of these ticked.
                 Filter::make('joined_today')->label('আজ নিবন্ধন করেছেন')
                     ->query(fn ($query) => $query->where('created_at', '>=', DhakaTime::startOfDay())),

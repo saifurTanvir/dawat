@@ -25,7 +25,7 @@ class KitchenForm
                     ->schema([
                         TextInput::make('display_name')->label('নাম')->required()->maxLength(60),
                         Select::make('area_id')->label('এলাকা')->relationship('area', 'name'),
-                        Select::make('daily_plates')->label('দিনে কত প্লেট দেবেন (F77)')->options([1 => '১ প্লেট', 2 => '২ প্লেট'])->placeholder('এখনো জানাননি'),
+                        Select::make('daily_plates')->label('দিনে কত প্লেট দেবেন (F77)')->options(Kitchen::dailyPlateOptions())->placeholder('এখনো জানাননি'),
                         // F125: by default one meal from her per meal of the day; more only when the admin says so
                         Select::make('max_posts_per_slot')->label('এক বেলায় সর্বোচ্চ কয়টা খাবার')
                             ->options(collect(range(2, 5))->mapWithKeys(fn ($n) => [$n => Order::banglaDigits((string) $n).'টা'])->all())
