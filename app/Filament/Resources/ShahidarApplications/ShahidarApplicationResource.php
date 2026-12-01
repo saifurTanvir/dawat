@@ -7,6 +7,7 @@ use App\Filament\Resources\ShahidarApplications\Pages\ListShahidarApplications;
 use App\Filament\Resources\ShahidarApplications\Pages\ViewShahidarApplication;
 use App\Filament\Resources\Shahidars\ShahidarResource;
 use App\Filament\Support\FeatureGate;
+use App\Filament\Tables\PhoneColumn;
 use App\Models\Area;
 use App\Models\Order;
 use App\Models\ShahidarApplication;
@@ -94,7 +95,7 @@ class ShahidarApplicationResource extends Resource
                 TextColumn::make('created_at')->label('কবে')->since()->sortable(),
                 TextColumn::make('name')->label('নাম')->searchable()->weight('semibold')
                     ->description(fn (ShahidarApplication $record) => Options::label(Options::GENDER, $record->gender).($record->age ? ', '.$record->age.' বছর' : '')),
-                TextColumn::make('phone')->label('ফোন')->searchable()->copyable(),
+                PhoneColumn::make('phone'),
                 TextColumn::make('areas.name')->label('কাজের এলাকা')->badge()->color('success'),
                 TextColumn::make('vehicle')->label('যানবাহন')->formatStateUsing(fn ($state) => Options::label(Options::VEHICLE, $state)),
                 TextColumn::make('job')->label('এখন কী করেন')->formatStateUsing(fn ($state) => Options::label(Options::JOB, $state))->toggleable(),

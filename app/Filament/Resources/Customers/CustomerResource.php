@@ -17,6 +17,7 @@ use App\Filament\Resources\Customers\Pages\ViewCustomer;
 use App\Filament\Support\FeatureGate;
 use App\Filament\Support\LocationField;
 use App\Filament\Support\PhoneField;
+use App\Filament\Tables\PhoneColumn;
 use App\Jobs\SendCustomerWelcome;
 use App\Models\Area;
 use App\Models\Bill;
@@ -476,7 +477,7 @@ class CustomerResource extends Resource
             ->defaultSort('created_at', 'desc')
             ->columns([
                 TextColumn::make('user.name')->label('নাম')->searchable()->weight('semibold'),
-                TextColumn::make('user.phone')->label('ফোন')->searchable(),
+                PhoneColumn::make('user.phone'),
                 TextColumn::make('area.name')->label('এলাকা')->description(fn (Customer $record) => $record->company?->name),
                 TextColumn::make('status')->label('অবস্থা')->badge(),
                 TextColumn::make('pairing.kitchen.display_name')->label('গৃহিণী')->placeholder('—'),
