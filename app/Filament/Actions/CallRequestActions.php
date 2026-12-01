@@ -3,6 +3,7 @@
 namespace App\Filament\Actions;
 
 use App\Enums\CallRequestStatus;
+use App\Filament\Forms\VoiceInput;
 use App\Models\Area;
 use App\Models\CallRequest;
 use App\Models\Order;
@@ -51,8 +52,9 @@ final class CallRequestActions
             ->modalSubmitActionLabel('রাখুন')
             ->fillForm(fn (CallRequest $r) => ['status' => $r->status->value, ...self::onboardDefaults($r)])
             ->schema(fn (CallRequest $r) => [
-                Textarea::make('body')->label('কী কথা হলো')->rows(3)->maxLength(1000)
-                    ->placeholder('যেমন: বক্স কাল সকালে দেব বলেছি, শুক্রবার থেকে খাবার দেবেন'),
+                VoiceInput::target(Textarea::make('body')->label('কী কথা হলো')->rows(3)->maxLength(1000)
+                    ->placeholder('যেমন: বক্স কাল সকালে দেব বলেছি, শুক্রবার থেকে খাবার দেবেন')),
+                VoiceInput::button(),
                 // F69: one tick closes it — it leaves "যোগাযোগ করতে হবে".
                 Checkbox::make('close')->label('কথা শেষ — তালিকা থেকে সরিয়ে দিন')->live()
                     ->helperText('উপরের লেখাটাই থাকবে বন্ধ করার কারণ হিসেবে।'),
