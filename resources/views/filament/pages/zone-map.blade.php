@@ -7,7 +7,7 @@
         .dz tbody tr { border-top: 1px solid rgb(229 231 235); }
         .dz .muted { color: rgb(107 114 128); font-size: .75rem; }
         .dz-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; }
-        .dz-stat { border: 1px solid rgb(229 231 235); border-radius: .75rem; padding: .75rem 1rem; }
+        .dz-stat { display: block; border: 1px solid rgb(229 231 235); border-radius: .75rem; padding: .75rem 1rem; }
         .dz-stat b { display: block; font-size: 1.5rem; }
         .dz-badge { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: .75rem; font-weight: 600; }
         .dz-ready { background: #dcfce7; color: #166534; } .dz-some { background: #fef3c7; color: #92400e; } .dz-none { background: #f3f4f6; color: #6b7280; }
@@ -20,7 +20,8 @@
         .dark .dz-card, .dark .dz tbody tr { border-color: rgba(255,255,255,.1); }
         .dz-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: .5rem; }
         .dz-nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: .25rem; margin-top: .5rem; text-align: center; }
-        .dz-nums div { border-radius: .5rem; background: rgba(156,163,175,.12); padding: .35rem .25rem; }
+        .dz-nums div, .dz-nums a { border-radius: .5rem; background: rgba(156,163,175,.12); padding: .35rem .25rem; }
+        .dz-nums a { display: block; } .dz-nums a:hover { background: rgba(34,197,94,.18); }
         .dz-nums b { display: block; font-size: 1.05rem; }
         .dz-nums span { font-size: .7rem; color: rgb(107 114 128); }
         .dz-lz { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .75rem; }
@@ -30,8 +31,13 @@
         .dz-lz-bar { height: 6px; border-radius: 999px; background: rgba(156,163,175,.25); margin: .4rem 0 .6rem; overflow: hidden; }
         .dz-lz-bar i { display: block; height: 100%; background: #16a34a; }
         .dz-lz-nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: .25rem; text-align: center; }
-        .dz-lz-nums button { border-radius: .5rem; background: rgba(156,163,175,.12); padding: .35rem .25rem; cursor: pointer; }
-        .dz-lz-nums button.sel { background: #dcfce7; color: #166534; }
+        .dz-lz-nums a { display: block; border-radius: .5rem; background: rgba(156,163,175,.12); padding: .35rem .25rem; color: inherit; text-decoration: none; }
+        .dz-lz-nums a:hover, .dz-lz-nums a:focus-visible { background: rgba(34,197,94,.18); outline: none; }
+        .dz-lz-nums a span { text-decoration: underline; text-underline-offset: 2px; }
+        a.dz-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+        a.dz-stat { color: inherit; text-decoration: none; }
+        a.dz-stat:hover, a.dz-stat:focus-visible { background: rgba(34,197,94,.12); outline: none; }
+        a.dz-stat .muted { text-decoration: underline; text-underline-offset: 2px; }
         .dz-lz-nums b { display: block; font-size: 1.1rem; }
         .dz-lz-nums span { font-size: .7rem; color: rgb(107 114 128); }
         @media (max-width: 640px) {
@@ -46,29 +52,28 @@
         <div class="dz-stat"><span class="muted">মোট জোন (১ কিমি)</span><b>{{ $bn($totals['zones']) }}</b></div>
         <div class="dz-stat"><span class="muted">গৃহিণী আছে এমন জোন</span><b>{{ $bn($totals['zones_with_cooks']) }}</b></div>
         <div class="dz-stat"><span class="muted">৩+ গৃহিণী (কর্পোরেটের জন্য তৈরি)</span><b>{{ $bn($totals['zones_ready']) }}</b></div>
-        <div class="dz-stat"><span class="muted">গৃহিণী (অনুমোদিত / অপেক্ষায়)</span><b>{{ $bn($totals['cooks']) }} / {{ $bn($totals['pending']) }}</b></div>
-        <div class="dz-stat"><span class="muted">গ্রাহক</span><b>{{ $bn($totals['customers']) }}</b></div>
-        <div class="dz-stat"><span class="muted">এলাকা ম্যানেজার</span><b>{{ $bn($totals['shahidars']) }}</b></div>
+        <div class="dz-stat"><span class="muted">গৃহিণী (অনুমোদিত / অপেক্ষায়)</span><b><a class="dz-link" href="{{ \App\Filament\Resources\Kitchens\KitchenResource::getUrl('index', ['filters' => ['status' => ['value' => 'approved']]]) }}">{{ $bn($totals['cooks']) }}</a> / <a class="dz-link" href="{{ \App\Filament\Resources\Kitchens\KitchenResource::getUrl('index', ['filters' => ['status' => ['value' => 'pending']]]) }}">{{ $bn($totals['pending']) }}</a></b></div>
+        <a class="dz-stat" href="{{ \App\Filament\Resources\Customers\CustomerResource::getUrl('index', ['filters' => ['current' => ['isActive' => true]]]) }}"><span class="muted">গ্রাহক</span><b>{{ $bn($totals['customers']) }}</b></a>
+        <a class="dz-stat" href="{{ \App\Filament\Resources\Shahidars\ShahidarResource::getUrl('index') }}"><span class="muted">এলাকা ম্যানেজার</span><b>{{ $bn($totals['shahidars']) }}</b></a>
     </div>
 
 
     {{-- F84: zones we may start operations in. Counted by the cook's chosen area, so cooks without a pin count too. --}}
-    @php($whichLabel = ['all' => 'সব অনুমোদিত গৃহিণী', 'pin' => 'লোকেশন আছে', 'nopin' => 'লোকেশন নেই', 'pending' => 'অপেক্ষায়'])
-    <x-filament::section heading="অপারেশনের জোন" description="কয়েকটা পাশাপাশি এলাকা মিলে একটা জোন। শুরু করতে একটা জোনে ৭০–৮০ জন গৃহিণী লাগবে। সংখ্যায় চাপলে তালিকা খুলবে।">
+    <x-filament::section heading="অপারেশনের জোন" description="কয়েকটা পাশাপাশি এলাকা মিলে একটা জোন। শুরু করতে একটা জোনে ৭০–৮০ জন গৃহিণী লাগবে। যেকোনো সংখ্যায় চাপলে গৃহিণীদের তালিকা খুলবে, ঠিক ওই কয়জনকে দেখিয়ে — সেখান থেকেই অনুমোদন, ফোন, পিন লিংক।">
         <div class="dz-lz" data-launch-zones>
             @foreach ($launchZones as $lz)
-                <div class="dz-lz-card {{ $launchZone === $lz['key'] ? 'on' : '' }}">
+                <div class="dz-lz-card">
                     <div class="dz-card-head">
                         <div class="font-medium">{{ $lz['name'] }}</div>
                         @if ($lz['cooks'] >= \App\Services\Geo\LaunchZones::COOKS_GOAL) <span class="dz-badge dz-ready">শুরু করা যায়</span>
                         @else <span class="dz-badge dz-some">আরও {{ $bn(\App\Services\Geo\LaunchZones::COOKS_GOAL - $lz['cooks']) }} জন</span> @endif
                     </div>
-                    <div class="muted">অনুমোদিত গৃহিণী <b>{{ $bn($lz['cooks']) }} জন</b> · লক্ষ্য {{ $bn(\App\Services\Geo\LaunchZones::COOKS_GOAL) }} জন</div>
-                    <div class="muted">দিনে প্লেট <b>{{ $bn($lz['plates']) }}</b> <span title="যাঁদের বাসার লোকেশন আছে শুধু তাঁদের প্লেট; লোকেশন ছাড়া কাউকে গ্রাহক দেওয়া যায় না">(লোকেশন আছে এমন {{ $bn($lz['pinned']) }} জনের)</span></div>
+                    <div class="muted">অনুমোদিত গৃহিণী <a class="dz-link" href="{{ \App\Services\Geo\LaunchZones::kitchensUrl($lz['key'], 'all') }}"><b>{{ $bn($lz['cooks']) }} জন</b></a> · লক্ষ্য {{ $bn(\App\Services\Geo\LaunchZones::COOKS_GOAL) }} জন</div>
+                    <div class="muted">দিনে প্লেট <a class="dz-link" href="{{ \App\Services\Geo\LaunchZones::kitchensUrl($lz['key'], 'pin') }}"><b>{{ $bn($lz['plates']) }}</b></a> <span title="যাঁদের বাসার লোকেশন আছে শুধু তাঁদের প্লেট; লোকেশন ছাড়া কাউকে গ্রাহক দেওয়া যায় না">(লোকেশন আছে এমন {{ $bn($lz['pinned']) }} জনের)</span></div>
                     <div class="dz-lz-bar"><i style="width: {{ min(100, round($lz['cooks'] / \App\Services\Geo\LaunchZones::COOKS_GOAL * 100)) }}%"></i></div>
                     <div class="dz-lz-nums">
                         @foreach (['all' => [$lz['cooks'], 'গৃহিণী'], 'pin' => [$lz['pinned'], 'লোকেশন আছে'], 'nopin' => [$lz['pinless'], 'লোকেশন নেই'], 'pending' => [$lz['pending'], 'অপেক্ষায়']] as $which => [$n, $label])
-                            <button type="button" wire:click="openLaunchZone({{ $lz['key'] }}, '{{ $which }}')" class="{{ $launchZone === $lz['key'] && $launchWhich === $which ? 'sel' : '' }}"><b>{{ $bn($n) }}</b><span>{{ $label }}</span></button>
+                            <a href="{{ \App\Services\Geo\LaunchZones::kitchensUrl($lz['key'], $which) }}" title="গৃহিণীর তালিকায় দেখুন: {{ $lz['name'] }} — {{ $label }}"><b>{{ $bn($n) }}</b><span>{{ $label }}</span></a>
                         @endforeach
                     </div>
                     <details class="muted" style="margin-top:.5rem"><summary>কোন কোন এলাকা</summary>{{ implode(', ', $lz['areas']) }}</details>
@@ -76,32 +81,6 @@
             @endforeach
         </div>
 
-        @if ($launchZone !== null)
-            @php($open = $launchZones->firstWhere('key', $launchZone))
-            <div style="margin-top:1rem" data-launch-list>
-                <div class="font-medium" style="margin-bottom:.5rem">{{ $open['name'] ?? '' }} — {{ $whichLabel[$launchWhich] }} ({{ $bn($launchList->count()) }} জন)
-                    <button type="button" wire:click="openLaunchZone({{ $launchZone }}, '{{ $launchWhich }}')" class="muted" style="margin-left:.5rem">বন্ধ করুন ✕</button>
-                </div>
-                @if ($launchList->isEmpty())
-                    <p class="text-sm text-gray-500">কেউ নেই।</p>
-                @else
-                    <table class="dz w-full text-sm">
-                        <thead><tr class="text-gray-500"><th>রান্নাঘর</th><th>মোবাইল</th><th>এলাকা</th><th class="r">প্লেট</th><th>লোকেশন</th></tr></thead>
-                        <tbody>
-                            @foreach ($launchList as $k)
-                                <tr>
-                                    <td class="font-medium"><a href="{{ \App\Filament\Resources\Kitchens\KitchenResource::getUrl('view', ['record' => $k]) }}" class="text-primary-600">{{ $k->display_name }}</a><div class="muted">{{ $k->user?->name }}</div></td>
-                                    <td>{{ $k->user?->phone }}</td>
-                                    <td>{{ $k->area?->name }}</td>
-                                    <td class="r">{{ $k->daily_plates ? $bn($k->daily_plates) : '—' }}</td>
-                                    <td>@if ($k->location)<span class="dz-badge dz-ready">আছে</span>@else<span class="dz-badge dz-none">নেই</span>@endif</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                @endif
-            </div>
-        @endif
     </x-filament::section>
 
     @if ($showPinLinks)
@@ -182,9 +161,10 @@
                     <div class="dz-card">
                         <div class="font-medium">পিন ছাড়া</div>
                         <div class="muted">বাসার লোকেশন দেননি — কোন জোনে বলা যাচ্ছে না, প্লেটও গোনা হয় না</div>
+                        @php($areaUrl = fn (string $status) => \App\Filament\Resources\Kitchens\KitchenResource::getUrl('index', ['filters' => ['area' => ['value' => $a['id']], 'status' => ['value' => $status], 'no_pin' => ['isActive' => true]]]))
                         <div class="dz-nums">
-                            <div><b>{{ $bn($a['unpinned']['cooks']) }}</b><span>গৃহিণী</span></div>
-                            <div><b>{{ $bn($a['unpinned']['pending']) }}</b><span>অপেক্ষায়</span></div>
+                            <a class="dz-link" href="{{ $areaUrl('approved') }}" title="গৃহিণীর তালিকায় দেখুন"><b>{{ $bn($a['unpinned']['cooks']) }}</b><span>গৃহিণী</span></a>
+                            <a class="dz-link" href="{{ $areaUrl('pending') }}" title="গৃহিণীর তালিকায় দেখুন"><b>{{ $bn($a['unpinned']['pending']) }}</b><span>অপেক্ষায়</span></a>
                             <div><b>—</b><span>দিনে প্লেট</span></div>
                             <div><b>{{ $bn($a['unpinned']['customers']) }}</b><span>গ্রাহক</span></div>
                         </div>

@@ -4,6 +4,7 @@ namespace App\Services\Geo;
 
 use App\Enums\CustomerStatus;
 use App\Enums\KitchenStatus;
+use App\Filament\Resources\Kitchens\KitchenResource;
 use App\Models\Area;
 use App\Models\Customer;
 use App\Models\Kitchen;
@@ -57,6 +58,36 @@ class LaunchZones
                 'customers' => (int) ($customers[$name] ?? 0),
             ];
         });
+    }
+
+    /** F130: area ids of one zone (key = its place in GROUPS). @return list<int> */
+    public static function areaIds(int $key): array
+    {
+        $name = array_keys(self::GROUPS)[$key] ?? null;
+
+        return $name === null ? [] : Area::query()->whereIn('name', self::GROUPS[$name])->pluck('id')->all();
+    }
+
+    /** F130: zone filter options for the kitchen list ("z0" => name; not "0", which a form may treat as empty). */
+    public static function filterOptions(): array
+    {
+        return collect(array_keys(self::GROUPS))->mapWithKeys(fn (string $name, int $i) => ['z'.$i => $name])->all();
+    }
+
+    /**
+     * F130: the kitchen list, filtered to exactly the cooks a zone card counts.
+     * $which = all | pin | nopin | pending.
+     */
+    public static function kitchensUrl(int $key, string $which): string
+    {
+        $filters = ['zone' => ['value' => 'z'.$key]] + match ($which) {
+            'pending' => ['status' => ['value' => KitchenStatus::Pending->value]],
+            'pin' => ['status' => ['value' => KitchenStatus::Approved->value], 'has_pin' => ['isActive' => true]],
+            'nopin' => ['status' => ['value' => KitchenStatus::Approved->value], 'no_pin' => ['isActive' => true]],
+            default => ['status' => ['value' => KitchenStatus::Approved->value]],
+        };
+
+        return KitchenResource::getUrl('index', ['filters' => $filters]);
     }
 
     /** Approved cooks of one zone; $which = all | pin | nopin | pending. */

@@ -57,6 +57,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
@@ -488,6 +489,9 @@ class CustomerResource extends Resource
             ])
             ->filters([
                 SelectFilter::make('status')->label('অবস্থা')->options(CustomerStatus::class),
+                // F130: what the zones page counts as its customers.
+                Filter::make('current')->label('বন্ধ করেননি এমন')
+                    ->query(fn ($query) => $query->where('status', '!=', CustomerStatus::Stopped)),
                 SelectFilter::make('area_id')->label('এলাকা')->relationship('area', 'name'),
                 SelectFilter::make('company_id')->label('অফিস')->relationship('company', 'name'),
                 SelectFilter::make('billing')->label('টাকা দেন')->options(Customer::BILLING_LABELS),
