@@ -63,7 +63,7 @@ return [
         'speed_kmh' => (float) env('ROUND_SPEED_KMH', 15),
         // F134: road times from our own OSRM (deploy/setup-osrm.sh); "straight" turns it off.
         'router' => env('ROUND_ROUTER', 'osrm'),
-        'osrm_url' => env('OSRM_URL', 'http://127.0.0.1:5000'),
+        'osrm_url' => env('OSRM_URL', 'http://127.0.0.1:5055'),
         // Road times × this, to match how long rounds really take (see the plan-vs-actual page).
         'time_factor' => (float) env('ROUND_TIME_FACTOR', 1.0),
         'road_factor' => 1.4,

@@ -9,7 +9,7 @@
 #   * adds a 2 GB swap file if the server has none, so a busy moment cannot run it out of memory;
 #   * makes /var/www/dawat/shared/osrm, owned by the deploy user — the "Build road map" GitHub
 #     workflow copies the Dhaka road map there (the map is built on GitHub, not here);
-#   * runs OSRM in Docker on 127.0.0.1:5000 only (never open to the internet), capped at 900 MB,
+#   * runs OSRM in Docker on 127.0.0.1:5055 only (never open to the internet), capped at 900 MB,
 #     and restarts it by itself whenever a new map arrives.
 # Production and staging both use this one router.
 set -euo pipefail
@@ -31,7 +31,8 @@ systemctl enable --now docker >/dev/null
 
 log "Swap"
 if [ "$(swapon --noheadings | wc -l)" -eq 0 ]; then
-    fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile
+    fallocate -l 2G /swapfile 2>/dev/null || dd if=/dev/zero of=/swapfile bs=1M count=2048 status=none
+    chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile
     grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
     sysctl -q vm.swappiness=10 && echo 'vm.swappiness=10' > /etc/sysctl.d/90-dawat-swap.conf
     echo "added a 2 GB swap file"
@@ -43,6 +44,9 @@ log "Folder for the road map ($DIR)"
 install -d -o "$DEPLOY_USER" -g www-data -m 775 "$DIR"
 
 log "Router service"
+if ss -ltn 2>/dev/null | grep -q '127.0.0.1:5055 \|0.0.0.0:5055 \|\[::\]:5055 ' && ! docker ps --format '{{.Names}}' | grep -qx dawat-osrm; then
+    echo "Port 5055 is already used by something else on this server; tell Claude." >&2; exit 1
+fi
 docker pull -q "$IMAGE" >/dev/null
 cat > /etc/systemd/system/dawat-osrm.service <<UNIT
 [Unit]
@@ -55,7 +59,7 @@ ConditionPathExists=$DIR/current/dhaka.osrm.mldgr
 Restart=always
 RestartSec=10
 ExecStartPre=-/usr/bin/docker rm -f dawat-osrm
-ExecStart=/usr/bin/docker run --rm --name dawat-osrm --memory 900m -p 127.0.0.1:5000:5000 -v $DIR/current:/data:ro $IMAGE osrm-routed --algorithm mld --max-table-size 200 /data/dhaka.osrm
+ExecStart=/usr/bin/docker run --rm --name dawat-osrm --memory 900m -p 127.0.0.1:5055:5000 -v $DIR/current:/data:ro $IMAGE osrm-routed --algorithm mld --max-table-size 200 /data/dhaka.osrm
 ExecStop=/usr/bin/docker stop dawat-osrm
 
 [Install]
@@ -89,5 +93,12 @@ if [ -e "$DIR/current/dhaka.osrm.mldgr" ]; then
 else
     echo "No map yet: in GitHub run Actions → \"Build road map\" → Run workflow. The router starts when it arrives."
 fi
+
+log "Check"
+for i in $(seq 1 20); do
+    if curl -fsS "http://127.0.0.1:5055/table/v1/bike/90.4260,23.7850;90.4160,23.7810" >/dev/null 2>&1; then echo "router answers on 127.0.0.1:5055"; break; fi
+    [ -e "$DIR/current/dhaka.osrm.mldgr" ] || break
+    sleep 2
+done
 
 log "Done"
