@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Orders\Settlements;
 use App\Services\Push\Push;
+use App\Services\Routing\RoundLegs;
 use App\Services\Routing\RouteOrder;
 use App\Services\Routing\TravelTimes;
 use App\Support\ContactHours;
@@ -116,6 +117,7 @@ class OfficeRounds
         if (! $stop->started_at) {
             return; // picked up without a round: nothing to tell anyone
         }
+        app(RoundLegs::class)->record($stop->load('kitchen'));
         $stops = $this->arrange($drop, $this->fresh($drop, $shahidar), $kitchen->location, now());
         $this->tellNext($stops);
         $this->tellSoon($stops);
@@ -143,6 +145,7 @@ class OfficeRounds
             return $stop;
         });
 
+        app(RoundLegs::class)->record($stop->load('kitchen'));
         $paid = $stop->paid_paisa ? ' আর ৳'.Order::banglaDigits(number_format(intdiv($stop->paid_paisa, 100))) : '';
         Push::toUser($stop->kitchen->user, 'বক্স'.($paid ? ' আর টাকা' : '').' দিয়ে গেলেন — পেয়েছেন?',
             'এলাকা ম্যানেজার জানিয়েছেন '.Order::banglaDigits($stop->boxes).'টা বক্স'.$paid.' দিয়েছেন। অ্যাপে "হ্যাঁ, পেয়েছি" বা "পাইনি" চাপুন।',

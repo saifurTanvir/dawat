@@ -15,3 +15,4 @@ Homemade-food marketplace for Dhaka. Laravel 13 + MySQL 8 API (`/api/v1`), Vue 3
 - Enums in `app/Enums` carry Bangla labels (`label()`) and Filament badge colours.
 - Never commit secrets. Deploy credentials live in GitHub Actions secrets; production settings in `/var/www/dawat/shared/.env`.
 - Chat bots (Messenger now, WhatsApp later) know only what is in `bot_facts` (admin → "বটের জ্ঞান", `App\Models\BotFact::promptText()`). Whenever a feature changes what cooks, customers or shahidars are told, add or update its rows in a migration in the same commit, written in Bangla.
+- Office-round travel times come from `App\Services\Routing\TravelTimes` (our own OSRM on the server, `deploy/setup-osrm.sh` + the "Build road map" workflow; straight-line fallback). Never call paid map APIs (Google Routes etc.) — owner's decision, 1 Dec.

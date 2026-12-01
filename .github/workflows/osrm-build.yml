@@ -1,0 +1,92 @@
+name: Build road map
+
+# F134: builds the Dhaka road map for the office-round router (OSRM) from
+# OpenStreetMap — free — and copies it to the server, where dawat-osrm restarts
+# on it (deploy/setup-osrm.sh). Runs on the 3rd of every month, or by hand.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 21 3 * *' # 3rd, 03:17 Dhaka
+
+concurrency:
+  group: osrm-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 60
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      IMAGE: ghcr.io/project-osrm/osrm-backend:v5.27.1
+      # Dhaka with Uttara, Mirpur, Jatrabari, Bashundhara, Demra.
+      BBOX: 90.30,23.66,90.56,23.92
+    steps:
+      - name: Download Bangladesh from OpenStreetMap (Geofabrik)
+        run: |
+          mkdir -p map && cd map
+          curl -fsSL -o bangladesh.osm.pbf https://download.geofabrik.de/asia/bangladesh-latest.osm.pbf
+          du -h bangladesh.osm.pbf
+
+      - name: Cut out Dhaka
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          cd map && osmium extract -b "$BBOX" bangladesh.osm.pbf -o dhaka.osm.pbf --overwrite
+          du -h dhaka.osm.pbf
+
+      - name: Build the router data (bicycle / bike roads)
+        run: |
+          cd map
+          docker run --rm -v "$PWD:/data" "$IMAGE" osrm-extract -p /opt/bicycle.lua /data/dhaka.osm.pbf
+          docker run --rm -v "$PWD:/data" "$IMAGE" osrm-partition /data/dhaka.osrm
+          docker run --rm -v "$PWD:/data" "$IMAGE" osrm-customize /data/dhaka.osrm
+          rm -f bangladesh.osm.pbf
+          ls -la
+
+      - name: Check it answers (Uttar Badda → Gulshan 1)
+        run: |
+          docker run -d --name osrm -p 5000:5000 -v "$PWD/map:/data" "$IMAGE" osrm-routed --algorithm mld /data/dhaka.osrm
+          for i in $(seq 1 30); do curl -fsS "http://127.0.0.1:5000/table/v1/bike/90.4260,23.7850;90.4160,23.7810?annotations=duration" -o t.json && break; sleep 1; done
+          cat t.json; echo
+          python3 -c "import json; d=json.load(open('t.json')); assert d['code']=='Ok' and d['durations'][0][1] > 0, d"
+          docker rm -f osrm
+
+      - name: Pack
+        run: |
+          cd map && rm -f dhaka.osm.pbf
+          tar -czf ../dhaka-osrm.tar.gz dhaka.osrm*
+          du -h ../dhaka-osrm.tar.gz
+
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          key="$(printf '%s' "$DEPLOY_SSH_KEY" | tr -d '\r')"
+          case "$key" in
+            *"-----BEGIN"*) printf '%s\n' "$key" > ~/.ssh/deploy_key ;;
+            *) printf '%s' "$key" | tr -d ' \n' | base64 -d > ~/.ssh/deploy_key 2>/dev/null || true ;;
+          esac
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keygen -y -f ~/.ssh/deploy_key >/dev/null
+          if [ -n "$DEPLOY_KNOWN_HOSTS" ]; then printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts; else ssh-keyscan -p "$DEPLOY_PORT" -H "$DEPLOY_HOST" > ~/.ssh/known_hosts; fi
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Copy to the server and switch
+        run: |
+          SSH="ssh -i ~/.ssh/deploy_key -p $DEPLOY_PORT -o BatchMode=yes $DEPLOY_USER@$DEPLOY_HOST"
+          DIR=/var/www/dawat/shared/osrm
+          if ! $SSH "test -d $DIR"; then
+            echo "::error::$DIR is missing. Run deploy/setup-osrm.sh on the server once (as root), then run this workflow again."
+            exit 1
+          fi
+          stamp=$(date -u +%Y%m%d%H%M)
+          scp -i ~/.ssh/deploy_key -P "$DEPLOY_PORT" -o BatchMode=yes dhaka-osrm.tar.gz "$DEPLOY_USER@$DEPLOY_HOST:$DIR/incoming.tar.gz"
+          $SSH "set -e; cd $DIR; mkdir -p map-$stamp; tar -xzf incoming.tar.gz -C map-$stamp; rm incoming.tar.gz;
+                ln -sfn map-$stamp current.new; mv -T current.new current; date -u > READY;
+                ls -1d map-* | sort | head -n -2 | xargs -r rm -rf; ls -la"
+          echo "New map in place; the router restarts on it by itself."

@@ -14,6 +14,7 @@ use App\Models\Customer;
 use App\Models\Kitchen;
 use App\Models\OfficeDrop;
 use App\Models\Post;
+use App\Models\RoundLeg;
 use App\Models\RoundStop;
 use App\Models\User;
 use App\Services\Orders\BookingPlanner;
@@ -131,6 +132,13 @@ class OfficeRoundTest extends TestCase
         $done = $this->getJson($base)->assertOk()->json('data');
         $this->assertNull($done['next_id']); // now: the office
         $this->assertSame(3, $done['picked']);
+
+        // F134: each leg was written down — planned (straight line) and real, no coordinates.
+        $legs = RoundLeg::orderBy('id')->get();
+        $this->assertSame([$this->near->id, $this->next->id, $this->far->id], $legs->pluck('kitchen_id')->all());
+        $this->assertSame(['start', 'house', 'house'], $legs->pluck('from')->all());
+        $this->assertGreaterThan(0, $legs[2]->straight_s);
+        $this->assertSame(20 * 60, $legs[2]->actual_s);
     }
 
     public function test_a_cook_who_needs_ten_more_minutes_waits_her_turn_and_the_manager_hears(): void

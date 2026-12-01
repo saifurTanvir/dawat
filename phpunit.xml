@@ -37,5 +37,6 @@
         <env name="META_PIXEL_ID" value=""/>
         <env name="META_CAPI_TOKEN" value=""/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="ROUND_ROUTER" value="straight"/>
     </php>
 </phpunit>
