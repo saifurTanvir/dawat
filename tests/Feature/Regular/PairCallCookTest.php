@@ -19,7 +19,7 @@ class PairCallCookTest extends TestCase
 
         $this->assertStringContainsString('tel:+88'.$kitchen->user->phone, $html);
         $this->assertStringContainsString('tel:+8801811111111', $html); // her other number too
-        $this->assertStringContainsString('https://wa.me/88'.$kitchen->user->phone, $html);
+        $this->assertStringContainsString('send?phone=88'.$kitchen->user->phone, $html);
         $this->assertStringContainsString('শারমিনের রান্নাঘর', $html);
         $this->assertNull(CustomerResource::cookContact(null));
     }

@@ -14,6 +14,7 @@ use App\Models\ShahidarApplication;
 use App\Services\Shahidars\ShahidarApplications;
 use App\Support\PhoneNumber;
 use App\Support\ShahidarApplicationOptions as Options;
+use App\Support\WhatsApp;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
@@ -171,9 +172,9 @@ class ShahidarApplicationResource extends Resource
             ->label('হোয়াটসঅ্যাপ')
             ->icon(Heroicon::OutlinedChatBubbleLeftRight)
             ->color('success')
-            ->url(fn (ShahidarApplication $record) => 'https://wa.me/'.PhoneNumber::international($record->phone).'?text='.rawurlencode(
+            ->url(fn (ShahidarApplication $record) => WhatsApp::url($record->phone,
                 "আসসালামু আলাইকুম {$record->name}, দাওয়াত থেকে বলছি। আপনি এলাকা ম্যানেজার হিসেবে কাজ করতে আবেদন করেছেন — কথা বলার জন্য কখন সময় হবে?"
-            ), shouldOpenInNewTab: true);
+            ), shouldOpenInNewTab: WhatsApp::newTab());
     }
 
     public static function contactedAction(): Action

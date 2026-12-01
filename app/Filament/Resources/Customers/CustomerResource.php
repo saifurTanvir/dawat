@@ -35,6 +35,7 @@ use App\Support\Geo\Geocoder;
 use App\Support\Geo\MapLink;
 use App\Support\PhoneNumber;
 use App\Support\Roles;
+use App\Support\WhatsApp;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -416,7 +417,7 @@ class CustomerResource extends Resource
                 TextEntry::make('status')->label('অবস্থা')->badge(),
                 TextEntry::make('call_now')->label('কল করা যাবে?')->columnSpan(2)
                     ->state(fn (Customer $record) => ContactHours::adminLine($record->user, $record->todayOrders()->pluck('meal_slot')->all()))
-                    ->url(fn (Customer $record) => ContactHours::whatsappUrl($record->user->phone), shouldOpenInNewTab: true)
+                    ->url(fn (Customer $record) => ContactHours::whatsappUrl($record->user->phone), shouldOpenInNewTab: WhatsApp::newTab())
                     ->helperText('ক্লিক করলে হোয়াটসঅ্যাপ খুলবে — ফ্রি মেসেজ বা কল।'),
                 TextEntry::make('area.name')->label('এলাকা'),
                 TextEntry::make('address')->label('ঠিকানা')->columnSpan(2),

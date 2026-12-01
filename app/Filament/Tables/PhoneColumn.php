@@ -2,8 +2,7 @@
 
 namespace App\Filament\Tables;
 
-use App\Support\ContactHours;
-use App\Support\PhoneNumber;
+use App\Support\WhatsApp;
 use Filament\Actions\Action;
 use Filament\Tables\Columns\TextColumn;
 use Illuminate\Support\HtmlString;
@@ -41,8 +40,8 @@ class PhoneColumn
 
         return new HtmlString(
             '<div style="display:flex;flex-direction:column;gap:.75rem">'
-            .'<a href="tel:+'.e(PhoneNumber::international($phone)).'" style="'.$btn.';background:#15803d">📞 সরাসরি কল</a>'
-            .'<a href="'.e(ContactHours::whatsappUrl($phone)).'" target="_blank" rel="noopener" style="'.$btn.';background:#16a34a">💬 WhatsApp</a>'
+            .'<a href="tel:+'.e(WhatsApp::number($phone)).'" style="'.$btn.';background:#15803d">📞 সরাসরি কল</a>'
+            .'<a href="'.e(WhatsApp::url($phone)).'"'.WhatsApp::targetAttr().' style="'.$btn.';background:#16a34a">💬 WhatsApp</a>'
             .'</div>'
         );
     }

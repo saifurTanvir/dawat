@@ -7,6 +7,7 @@ use App\Filament\Resources\MessengerThreads\MessengerThreadResource;
 use App\Services\Ads\BaddaAds;
 use App\Services\Geo\FocusSplit;
 use App\Support\PhoneNumber;
+use App\Support\WhatsApp;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -130,7 +131,7 @@ class CallRequest extends Model
     /** Opens the chat in WhatsApp; the call button is right there. */
     public function whatsappUrl(): ?string
     {
-        return $this->phone ? 'https://wa.me/'.PhoneNumber::international($this->phone) : null;
+        return WhatsApp::url($this->phone);
     }
 
     /** F108: the Messenger chat on the admin page (to read and answer), for entries from Messenger. */

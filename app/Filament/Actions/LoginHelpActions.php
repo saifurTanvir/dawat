@@ -8,6 +8,7 @@ use App\Services\Otp\OtpDeliveryFailedException;
 use App\Services\Otp\OtpService;
 use App\Services\Otp\OtpThrottledException;
 use App\Support\Seo;
+use App\Support\WhatsApp;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -80,7 +81,7 @@ final class LoginHelpActions
                 }
                 $text = "দাওয়াতে ঢোকার কোড: {$code}\ndawat.cloud খুলে নম্বর {$user->phone} দিন, তারপর এই কোড। ৩০ মিনিট চালু থাকবে। — দাওয়াত টিম (".Seo::phoneBangla().')';
                 Notification::make()->title('কোড: '.$code)->body('নিচের বোতামে হোয়াটসঅ্যাপ খুলবে, মেসেজ লেখা আছে — শুধু পাঠান।')->persistent()->success()
-                    ->actions([Action::make('wa')->label('হোয়াটসঅ্যাপে খুলুন')->url(LoginHelp::whatsappUrl($user->phone, $text), shouldOpenInNewTab: true)->button()])
+                    ->actions([Action::make('wa')->label('হোয়াটসঅ্যাপে খুলুন')->url(LoginHelp::whatsappUrl($user->phone, $text), shouldOpenInNewTab: WhatsApp::newTab())->button()])
                     ->send();
             });
     }
@@ -106,7 +107,7 @@ final class LoginHelpActions
                 $text = "দাওয়াতে ঢুকতে এই লিংকে চাপুন (এক বারই কাজ করবে, ৩০ মিনিট):\n{$url}\n— দাওয়াত টিম";
                 Notification::make()->title('লগইন লিংক তৈরি হয়েছে')->body($url)->persistent()->success()
                     ->actions([
-                        Action::make('wa')->label('হোয়াটসঅ্যাপে পাঠান')->url(LoginHelp::whatsappUrl($user->phone, $text), shouldOpenInNewTab: true)->button(),
+                        Action::make('wa')->label('হোয়াটসঅ্যাপে পাঠান')->url(LoginHelp::whatsappUrl($user->phone, $text), shouldOpenInNewTab: WhatsApp::newTab())->button(),
                         Action::make('qr')->label('QR দেখান')->url(route('admin.login-qr', ['u' => $url]), shouldOpenInNewTab: true)->button()->color('gray'),
                     ])
                     ->send();

@@ -20,7 +20,7 @@ class PhoneColumnTest extends TestCase
         $html = (string) PhoneColumn::buttons('01712345678');
 
         $this->assertStringContainsString('href="tel:+8801712345678"', $html);
-        $this->assertStringContainsString('href="https://wa.me/8801712345678"', $html);
+        $this->assertStringContainsString('send?phone=8801712345678', $html);
         $this->assertStringContainsString('সরাসরি কল', $html);
         $this->assertNull(PhoneColumn::buttons(null));
     }
@@ -36,6 +36,6 @@ class PhoneColumnTest extends TestCase
 
         $html = (string) $page->instance()->getMountedAction()->getModalContent();
         $this->assertStringContainsString('tel:+8801712345678', $html);
-        $this->assertStringContainsString('https://wa.me/8801712345678', $html);
+        $this->assertStringContainsString('send?phone=8801712345678', $html);
     }
 }

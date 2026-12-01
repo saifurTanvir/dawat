@@ -41,8 +41,8 @@ class PinLinkTest extends TestCase
     {
         $link = PinLink::forKitchen($this->kitchen);
         $this->assertSame($link->id, PinLink::forKitchen($this->kitchen)->id, 'reuses a live link');
-        $this->assertStringContainsString('আধা থেকে ১ কিলোমিটারের মধ্যে', $link->message());
-        $this->assertStringContainsString($link->url(), $link->message());
+        // Owner, 1 Dec: one short line, a blank line, then the link on its own.
+        $this->assertSame("এই লিংকে চেপে আপনার বাসার লোকেশন দিন 🙏\n\n".$link->url(), $link->message());
 
         $this->get($link->url())->assertOk()
             ->assertSee('লোকেশন ছাড়া আপনাকে অনবোর্ড করা যাচ্ছে না')

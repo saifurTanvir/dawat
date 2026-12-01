@@ -82,7 +82,7 @@ class ContactHoursTest extends TestCase
         $this->assertFalse($row['customer']['contact']['ok_now']);
         $this->assertSame('সকাল ৯টা – রাত ৯টা', $row['customer']['contact']['hours']);
         $this->assertSame('whatsapp', $row['customer']['contact']['prefer']);
-        $this->assertStringStartsWith('https://wa.me/8801712345678?text=', $row['customer']['contact']['whatsapp_url']);
+        $this->assertStringStartsWith('https://api.whatsapp.com/send?phone=8801712345678&text=', $row['customer']['contact']['whatsapp_url']);
         $this->assertArrayHasKey('contact', $row['kitchen']);
         $this->assertStringNotContainsString('"lat"', json_encode($row));
         $this->assertStringNotContainsString('"location"', json_encode($row));
@@ -101,6 +101,6 @@ class ContactHoursTest extends TestCase
 
         Livewire::test(ViewCustomer::class, ['record' => $customer->id])
             ->assertSee('এখন কল নয়, হোয়াটসঅ্যাপে মেসেজ দিন')
-            ->assertSee('wa.me', false);
+            ->assertSee('api.whatsapp.com/send?phone=88', false);
     }
 }
