@@ -45,6 +45,16 @@ async function freshPost(token, opts) {
 
 // ======================================================================
 async function main() {
+    // Read-only look at the server: memory, CPUs, disk, docker (for OSRM). Changes nothing.
+    if (ONLY.includes('INFO')) {
+        const info = php(`$m = []; foreach (file('/proc/meminfo') as $l) { [$k, $v] = array_map('trim', explode(':', $l, 2)); if (in_array($k, ['MemTotal','MemAvailable','SwapTotal','SwapFree'])) $m[$k] = (int) round(((int) $v) / 1024) . ' MB'; }
+            $load = sys_getloadavg();
+            return ['mem' => $m, 'cpus' => (int) trim((string) @shell_exec('nproc')), 'load' => $load, 'disk_free_gb' => round(disk_free_space('/') / 1e9, 1), 'disk_total_gb' => round(disk_total_space('/') / 1e9, 1),
+                'docker' => is_executable('/usr/bin/docker'), 'os' => trim((string) @file_get_contents('/etc/os-release') ? explode("\n", file_get_contents('/etc/os-release'))[0] : ''),
+                'top_mem' => trim((string) @shell_exec('ps -eo rss,comm --sort=-rss | head -8'))];`);
+        console.log('__SERVER_INFO__' + JSON.stringify(info));
+        return;
+    }
     await openSite();
     await startBrowser();
     await photo();
