@@ -10,6 +10,7 @@ use App\Services\Otp\BulkSmsBdSender;
 use App\Services\Otp\LoggingOtpSender;
 use App\Services\Otp\LogOtpSender;
 use App\Services\Otp\OtpSender;
+use App\Services\Routing\OsrmTravel;
 use App\Services\Routing\StraightLineTravel;
 use App\Services\Routing\TravelTimes;
 use App\Services\ShareCards\BrowsershotRenderer;
@@ -29,8 +30,10 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->bind(ShareCardRenderer::class, BrowsershotRenderer::class);
 
-        // F132: travel times for office rounds; a road router (OSRM) when one is set up.
-        $this->app->bind(TravelTimes::class, StraightLineTravel::class);
+        // F132/F134: travel times for office rounds — our own road router (OSRM); straight lines when it is off or down.
+        $this->app->bind(TravelTimes::class, fn ($app) => config('dawat.rounds.router') === 'osrm'
+            ? $app->make(OsrmTravel::class)
+            : $app->make(StraightLineTravel::class));
 
         $this->app->bind(FoodAssistant::class, fn () => match (config('services.ai.driver')) {
             'anthropic' => new AnthropicFoodAssistant,
