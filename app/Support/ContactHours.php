@@ -96,7 +96,7 @@ final class ContactHours
             return null;
         }
 
-        return 'https://wa.me/'.PhoneNumber::international($phone).($text ? '?text='.rawurlencode($text) : '');
+        return WhatsApp::url($phone, $text);
     }
 
     /**

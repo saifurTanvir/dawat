@@ -8,6 +8,7 @@ use App\Models\CallRequest;
 use App\Models\Order;
 use App\Services\Admin\CallOnboarding;
 use App\Support\DhakaTime;
+use App\Support\WhatsApp;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
@@ -33,7 +34,7 @@ final class CallRequestActions
             Action::make('call')->label('মোবাইলে কল')->icon(Heroicon::OutlinedPhone)->color('success')
                 ->url(fn (CallRequest $r) => $r->telUrl())->visible(fn (CallRequest $r) => filled($r->phone)),
             Action::make('whatsapp')->label('WhatsApp')->icon(Heroicon::OutlinedChatBubbleOvalLeftEllipsis)->color('success')
-                ->url(fn (CallRequest $r) => $r->whatsappUrl(), shouldOpenInNewTab: true)->visible(fn (CallRequest $r) => filled($r->phone)),
+                ->url(fn (CallRequest $r) => $r->whatsappUrl(), shouldOpenInNewTab: WhatsApp::newTab())->visible(fn (CallRequest $r) => filled($r->phone)),
             // F108: no number yet — talk where they tapped the button.
             Action::make('messenger')->label('Messenger চ্যাট')->icon(Heroicon::OutlinedChatBubbleLeftRight)->color('info')
                 ->url(fn (CallRequest $r) => $r->messengerUrl(), shouldOpenInNewTab: true)->visible(fn (CallRequest $r) => filled($r->messenger_thread_id)),

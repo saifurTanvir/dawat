@@ -6,6 +6,7 @@ use App\Models\Kitchen;
 use App\Services\Feed\PostReach;
 use App\Services\Otp\LoginHelp;
 use App\Support\ContactHours;
+use App\Support\WhatsApp;
 use Filament\Infolists\Components\IconEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Infolists\Components\ViewEntry;
@@ -37,7 +38,7 @@ class KitchenInfolist
                             ->badge()->color(fn ($record) => $record->user?->phone_verified_at ? 'success' : 'warning'),
                         TextEntry::make('call_now')->label('কল করা যাবে?')
                             ->state(fn (Kitchen $record) => ContactHours::adminLine($record->user))
-                            ->url(fn (Kitchen $record) => ContactHours::whatsappUrl($record->user->phone), shouldOpenInNewTab: true)
+                            ->url(fn (Kitchen $record) => ContactHours::whatsappUrl($record->user->phone), shouldOpenInNewTab: WhatsApp::newTab())
                             ->helperText('ক্লিক করলে হোয়াটসঅ্যাপ খুলবে — ফ্রি মেসেজ বা কল।'),
                         TextEntry::make('area.name')->label('এলাকা')->placeholder('এখনো ঠিক করা হয়নি'),
                         TextEntry::make('location')

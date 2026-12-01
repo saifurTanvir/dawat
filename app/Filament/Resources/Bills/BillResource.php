@@ -9,7 +9,7 @@ use App\Filament\Support\FeatureGate;
 use App\Models\Bill;
 use App\Models\Order;
 use App\Services\Orders\Billing;
-use App\Support\PhoneNumber;
+use App\Support\WhatsApp;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
@@ -92,7 +92,7 @@ class BillResource extends Resource
             .($bill->paid_paisa > 0 ? ', বাকি ৳'.Order::banglaDigits((string) intdiv($bill->duePaisa(), 100)) : '')
             ."\nবিস্তারিত: ".$bill->publicUrl();
 
-        return 'https://wa.me/'.PhoneNumber::international($phone).'?text='.rawurlencode($text);
+        return WhatsApp::url($phone, $text);
     }
 
     public static function payAction(): Action
@@ -141,7 +141,7 @@ class BillResource extends Resource
             ->icon(Heroicon::OutlinedChatBubbleLeftRight)
             ->color('gray')
             ->visible(fn (Bill $record) => $record->status !== 'void' && self::whatsappUrl($record) !== null)
-            ->url(fn (Bill $record) => self::whatsappUrl($record), shouldOpenInNewTab: true);
+            ->url(fn (Bill $record) => self::whatsappUrl($record), shouldOpenInNewTab: WhatsApp::newTab());
     }
 
     public static function openAction(): Action

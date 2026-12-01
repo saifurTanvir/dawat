@@ -97,7 +97,7 @@
                                     <div class="muted">{{ $row['kitchen']->user?->name }} · {{ $row['kitchen']->user?->phone }} · {{ $row['kitchen']->area?->name ?? '—' }}</div>
                                     @if ($row['link']->submitted_at)<div class="muted">পিন দিয়েছেন — যাচাই বাকি</div>@endif
                                 </div>
-                                @if ($row['kitchen']->user?->phone)<a href="https://wa.me/{{ \App\Support\PhoneNumber::international($row['kitchen']->user->phone) }}?text={{ rawurlencode($row['link']->message()) }}" target="_blank" rel="noopener" class="dz-badge dz-ready">WhatsApp</a>@endif
+                                @if ($row['kitchen']->user?->phone)<a href="{{ \App\Support\WhatsApp::url($row['kitchen']->user->phone, $row['link']->message()) }}"{!! \App\Support\WhatsApp::targetAttr() !!} class="dz-badge dz-ready">WhatsApp</a>@endif
                             </div>
                         </div>
                     @endforeach
@@ -111,7 +111,7 @@
                                 <td>{{ $row['kitchen']->user?->phone }}</td>
                                 <td>{{ $row['kitchen']->area?->name ?? '—' }}</td>
                                 <td><a href="{{ $row['link']->url() }}" target="_blank" rel="noopener" class="muted">{{ \Illuminate\Support\Str::after($row['link']->url(), '://') }}</a>@if ($row['link']->submitted_at)<div class="muted">পিন দিয়েছেন — যাচাই বাকি</div>@endif</td>
-                                <td>@if ($row['kitchen']->user?->phone)<a href="https://wa.me/{{ \App\Support\PhoneNumber::international($row['kitchen']->user->phone) }}?text={{ rawurlencode($row['link']->message()) }}" target="_blank" rel="noopener" class="dz-badge dz-ready">WhatsApp</a>@endif</td>
+                                <td>@if ($row['kitchen']->user?->phone)<a href="{{ \App\Support\WhatsApp::url($row['kitchen']->user->phone, $row['link']->message()) }}"{!! \App\Support\WhatsApp::targetAttr() !!} class="dz-badge dz-ready">WhatsApp</a>@endif</td>
                             </tr>
                         @endforeach
                     </tbody>

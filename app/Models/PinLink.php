@@ -70,13 +70,9 @@ class PinLink extends Model
     }
 
     /** The message that goes with the link on WhatsApp/Messenger. */
+    /** Owner, 1 Dec: one short line, a blank line, then the link alone so WhatsApp makes it tappable. */
     public function message(): string
     {
-        $name = $this->kitchen?->user?->name;
-
-        return trim(($name ? $name.', ' : '').'আপনার বাসার লোকেশনটা দিন 🙏')."\n"
-            .'আপনার রান্নাঘর থেকে আধা থেকে ১ কিলোমিটারের মধ্যে যে গ্রাহক আছেন, শুধু তাঁদেরই আপনার সাথে জুড়ে দেওয়া হয়, আর আমাদের এলাকা ম্যানেজার আপনার বাসার গেট থেকে বক্স আনেন। '
-            .'বাসার লোকেশন না পেলে আপনাকে গ্রাহক দিতে পারব না, খাবারও আনতে পারব না — তাই এটা ছাড়া অনবোর্ড শেষ হয় না।'."\n"
-            .'লোকেশন কোনো গ্রাহক দেখবেন না। এই লিংকে চেপে ১ মিনিটে দিন:'."\n".$this->url();
+        return "এই লিংকে চেপে আপনার বাসার লোকেশন দিন 🙏\n\n".$this->url();
     }
 }

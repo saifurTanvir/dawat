@@ -43,7 +43,7 @@ class CallListTest extends TestCase
         $this->assertSame($this->admin->id, $r->created_by);
         $this->assertSame(CallRequestStatus::Pending, $r->status);
         $this->assertSame('tel:+88'.$phone, $r->telUrl());
-        $this->assertSame('https://wa.me/88'.$phone, $r->whatsappUrl());
+        $this->assertSame('https://api.whatsapp.com/send?phone=88'.$phone, $r->whatsappUrl());
 
         $this->assertTrue(CallList::canView());
         Livewire::test(CallList::class)->assertCanSeeTableRecords([$r])->assertSee('খাবার দেওয়ার আগে'); // F70: the reason is a few words

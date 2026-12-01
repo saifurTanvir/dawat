@@ -9,6 +9,7 @@ use App\Models\SmsLog;
 use App\Models\User;
 use App\Support\PhoneNumber;
 use App\Support\Roles;
+use App\Support\WhatsApp;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -62,7 +63,7 @@ class LoginHelp
 
     public static function whatsappUrl(string $phone, string $text): string
     {
-        return 'https://wa.me/'.PhoneNumber::international($phone).'?text='.rawurlencode($text);
+        return (string) WhatsApp::url($phone, $text);
     }
 
     /** A one-time sign-in link. Returns the full URL (the token is stored hashed). */

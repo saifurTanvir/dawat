@@ -80,7 +80,7 @@ class LoginHelpTest extends TestCase
     {
         Queue::fake();
         $this->postJson('/api/v1/auth/no-code', ['phone' => '01744444444'])->assertOk()
-            ->assertJsonPath('whatsapp_url', fn ($u) => str_starts_with($u, 'https://wa.me/8801685284290'));
+            ->assertJsonPath('whatsapp_url', fn ($u) => str_starts_with($u, 'https://api.whatsapp.com/send?phone=8801685284290'));
         $this->postJson('/api/v1/auth/no-code', ['phone' => '01744444444'])->assertOk();
 
         $this->assertSame(1, SmsLog::where('status', 'reported')->count());
