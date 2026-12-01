@@ -7,6 +7,7 @@ use App\Filament\Actions\KitchenModerationActions;
 use App\Filament\Actions\PostForCookActions;
 use App\Filament\Actions\RemarkActions;
 use App\Filament\Actions\RemovalActions;
+use App\Filament\Tables\PhoneColumn;
 use App\Models\Kitchen;
 use App\Models\Order;
 use App\Services\Geo\LaunchZones;
@@ -31,7 +32,7 @@ class KitchensTable
                 TextColumn::make('display_name')->label('রান্নাঘর')->searchable()->weight('semibold')
                     ->description(fn ($record) => $record->area?->name, position: 'below'),
                 TextColumn::make('status')->label('অবস্থা')->badge(),
-                TextColumn::make('user.phone')->label('ফোন')->searchable()->copyable(),
+                PhoneColumn::make('user.phone'),
                 TextColumn::make('area.name')->label('এলাকা')->placeholder('—')->visibleFrom('md'),
                 TextColumn::make('daily_plates')->label('দিনে প্লেট')->placeholder('—')->sortable(),
                 TextColumn::make('pending_contact_phone')

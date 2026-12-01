@@ -6,6 +6,7 @@ use App\Enums\UserStatus;
 use App\Filament\Actions\RemarkActions;
 use App\Filament\Actions\RemovalActions;
 use App\Filament\Actions\UserBlockActions;
+use App\Filament\Tables\PhoneColumn;
 use App\Support\Roles;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\ViewAction;
@@ -20,7 +21,7 @@ class UsersTable
         return $table
             ->defaultSort('created_at', 'desc')
             ->columns([
-                TextColumn::make('phone')->label('ফোন')->searchable()->copyable(),
+                PhoneColumn::make('phone'),
                 TextColumn::make('name')->label('নাম')->searchable()->placeholder('—'),
                 TextColumn::make('roles.name')->label('রোল')->badge()->color('gray'),
                 TextColumn::make('status')->label('অবস্থা')->badge(),

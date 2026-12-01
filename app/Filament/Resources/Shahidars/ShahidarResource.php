@@ -14,6 +14,7 @@ use App\Filament\Resources\Shahidars\Pages\ManageShahidars;
 use App\Filament\Resources\Shahidars\Pages\ViewShahidar;
 use App\Filament\Support\FeatureGate;
 use App\Filament\Support\PhoneField;
+use App\Filament\Tables\PhoneColumn;
 use App\Models\Area;
 use App\Models\User;
 use App\Support\ContactHours;
@@ -134,7 +135,7 @@ class ShahidarResource extends Resource
             ->recordUrl(fn (User $record) => self::getUrl('view', ['record' => $record]))
             ->columns([
                 TextColumn::make('name')->label('নাম')->searchable()->weight('semibold'),
-                TextColumn::make('phone')->label('ফোন')->searchable()->copyable(),
+                PhoneColumn::make('phone'),
                 TextColumn::make('shahidarAreas.name')->label('এলাকা')->badge()->color('success'),
                 TextColumn::make('status')->label('অবস্থা')->badge(),
                 // F63
