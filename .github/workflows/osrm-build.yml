@@ -33,7 +33,9 @@ jobs:
 
       - name: Cut out Dhaka
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          # Ubuntu's mirrors drop a connection now and then: try a few times.
+          for i in 1 2 3 4; do sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool && break; echo "apt failed, retry $i"; sleep 20; done
+          command -v osmium
           cd map && osmium extract -b "$BBOX" bangladesh.osm.pbf -o dhaka.osm.pbf --overwrite
           du -h dhaka.osm.pbf
 
