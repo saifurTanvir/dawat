@@ -2,6 +2,7 @@
 
 namespace App\Filament\Actions;
 
+use App\Filament\Forms\VoiceInput;
 use App\Models\Remark;
 use App\Models\User;
 use App\Services\Orders\BookingPlanner;
@@ -34,8 +35,9 @@ final class RemarkActions
             ->modalDescription('শুধু অ্যাডমিনরা দেখবেন।')
             ->modalSubmitActionLabel('রাখুন')
             ->schema(fn ($record) => [
-                Textarea::make('body')->label('নতুন রিমার্কস')->required()->maxLength(1000)->rows(3)
-                    ->placeholder('যেমন: OTP দিয়ে যাচাই করেননি, কাল সকালে আবার ফোন দিতে হবে'),
+                VoiceInput::target(Textarea::make('body')->label('নতুন রিমার্কস')->required()->maxLength(1000)->rows(3)
+                    ->placeholder('যেমন: OTP দিয়ে যাচাই করেননি, কাল সকালে আবার ফোন দিতে হবে')),
+                VoiceInput::button(),
                 // F69: this remark settles it — the open follow-ups leave the list.
                 Checkbox::make('close_open')
                     ->label(fn () => 'আগের ফলো-আপ বন্ধ করুন ('.self::openCount($userOf($record)).'টা খোলা)')
