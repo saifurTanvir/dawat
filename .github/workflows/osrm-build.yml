@@ -59,6 +59,8 @@ jobs:
       - name: Pack
         run: |
           cd map && rm -f dhaka.osm.pbf
+          # Docker wrote them as root, some only readable by root.
+          sudo chown -R "$(id -u):$(id -g)" . && chmod a+r dhaka.osrm*
           tar -czf ../dhaka-osrm.tar.gz dhaka.osrm*
           du -h ../dhaka-osrm.tar.gz
 
