@@ -35,6 +35,11 @@ class CallRequest extends Model
 
     public const TAG_TALK = 'কথা বলতে চান (ক্লিক)';
 
+    /** F128 (owner, 1 Dec): campaigns the call list can be filtered by. */
+    public const CAMPAIGNS = [
+        'office_trial' => 'অফিসে প্রথম লাঞ্চ — ২০ অফিস (বাড্ডা)',
+    ];
+
     protected $guarded = ['id'];
 
     protected function casts(): array
@@ -58,10 +63,37 @@ class CallRequest extends Model
             $request->in_badda = in_array($request->tag, [self::TAG_BADDA_CUSTOMER, self::TAG_TALK_BADDA], true)
                 || ($kitchenArea && in_array($kitchenArea, app(FocusSplit::class)->focusAreaIds()))
                 || (bool) preg_match(BaddaAds::BADDA_WORDS, (string) $request->reason);
+            // F128: someone from a campaign's ad — by their Messenger chat or a WhatsApp number noted from it.
+            if (! $request->campaign) {
+                $request->campaign = self::campaignFor($request);
+            }
+            if ($request->campaign) {
+                $request->in_badda = true;
+            }
             if ($request->isDirty('phone') || ! $request->user_id) {
                 $request->user_id = $request->phone ? User::where('phone', $request->phone)->value('id') : null;
             }
         });
+    }
+
+    /** The campaign an entry belongs to, from where the person came. */
+    public static function campaignFor(CallRequest $request): ?string
+    {
+        foreach (BaddaAds::ADS as $key => $ad) {
+            $campaign = $ad['campaign'] ?? null;
+            if (! $campaign) {
+                continue;
+            }
+            $thread = $request->messenger_thread_id ? MessengerThread::find($request->messenger_thread_id) : null;
+            if ($thread && BaddaAds::adKeyOf($thread) === $key) {
+                return $campaign;
+            }
+            if ($request->phone && AdLead::query()->where('ad', $key)->where('channel', 'whatsapp')->where('phone', $request->phone)->exists()) {
+                return $campaign;
+            }
+        }
+
+        return null;
     }
 
     public function user(): BelongsTo
