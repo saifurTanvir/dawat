@@ -44,7 +44,8 @@ class RemarksTest extends TestCase
         $this->assertSame($kitchen->user_id, $remark->user_id);
         $this->assertSame($this->admin->id, $remark->created_by);
 
-        Livewire::test(ListKitchens::class)->assertSee('OTP দিয়ে যাচাই করেননি');
+        // Owner, 1 Dec: the list shows the follow-up day, not the remark.
+        Livewire::test(ListKitchens::class)->assertSee('15 Nov')->assertDontSee('OTP দিয়ে যাচাই করেননি');
 
         // Not due yet today; due tomorrow.
         $this->assertFalse(FollowUps::canView());
