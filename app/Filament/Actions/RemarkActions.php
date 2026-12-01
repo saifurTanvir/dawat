@@ -15,7 +15,6 @@ use Filament\Forms\Components\ViewField;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
-use Illuminate\Support\Str;
 
 /**
  * F63: admins' remarks on anyone — cooks, customers, shahidars — with an
@@ -96,25 +95,32 @@ final class RemarkActions
         return $user ? ($user->name ?: ($user->kitchen?->display_name ?: $user->phone)) : '';
     }
 
-    /** The latest remark in a list, with its follow-up day. $path is "latestRemark" or "user.latestRemark". */
+    /**
+     * Owner, 1 Dec: a list shows only the latest remark's follow-up day — the
+     * remark itself is read from the "রিমার্কস" button, so rows stay short.
+     * $path is "latestRemark" or "user.latestRemark".
+     */
     public static function column(string $path = 'latestRemark'): TextColumn
     {
-        return TextColumn::make($path.'.body')
-            ->label('রিমার্কস')
+        return TextColumn::make($path.'.follow_up_on')
+            ->label('ফলো-আপ')
             ->placeholder('—')
-            ->limit(40)
-            ->tooltip(fn ($state) => Str::length((string) $state) > 40 ? $state : null)
-            ->wrap()
-            ->description(function ($record) use ($path) {
+            ->badge()
+            ->state(function ($record) use ($path) {
                 $remark = data_get($record, $path);
                 if (! $remark?->follow_up_on) {
                     return null;
                 }
-                if ($remark->done_at) {
-                    return 'ফলো-আপ বন্ধ'.($remark->done_note ? ': '.Str::limit($remark->done_note, 30) : '');
+
+                return $remark->done_at ? 'বন্ধ' : $remark->follow_up_on->format('j M');
+            })
+            ->color(function ($record) use ($path) {
+                $remark = data_get($record, $path);
+                if (! $remark?->follow_up_on || $remark->done_at) {
+                    return 'gray';
                 }
 
-                return 'ফলো-আপ: '.$remark->follow_up_on->format('j M').($remark->follow_up_on->toDateString() <= BookingPlanner::today() ? ' (আজ/বাকি)' : '');
+                return $remark->follow_up_on->toDateString() <= BookingPlanner::today() ? 'danger' : 'info';
             })
             ->toggleable();
     }
