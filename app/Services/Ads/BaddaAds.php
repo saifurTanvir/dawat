@@ -31,6 +31,8 @@ class BaddaAds
         'office' => [
             'label' => 'অফিস লাঞ্চ ট্রায়াল', 'ad_id' => '120252793433270371',
             'greeting' => null, 'shared' => false, 'kind' => 'customer', 'since' => '2026-11-30 23:15:00',
+            'campaign' => 'office_trial', // F128: its people get their own filter on "যোগাযোগ করতে হবে"
+
             'questions' => ['অফিসে প্রথম লাঞ্চ কীভাবে পাব?', 'আমাদের অফিসে কি দেন?', 'দাম কত?'],
             'post' => 'বাড্ডায় অফিস করেন?',
         ],
@@ -269,6 +271,11 @@ class BaddaAds
             $lead->replied_at = now();
         }
         $lead->save();
+        // F128: someone from the office-lunch ad already on the call list joins its campaign.
+        if ($campaign = self::ADS[$ad]['campaign'] ?? null) {
+            CallRequest::query()->where('phone', $phone)->whereNull('campaign')->get()
+                ->each(fn (CallRequest $r) => $r->update(['campaign' => $campaign]));
+        }
 
         return $lead;
     }
@@ -289,6 +296,14 @@ class BaddaAds
     /** Which kind of ad a chat came from (any area) — tells the bot who it is talking to. */
     public static function kindOf(MessengerThread $thread): ?string
     {
+        $key = self::adKeyOf($thread);
+
+        return $key ? (self::ADS[$key]['kind'] ?? $key) : null; // the office-lunch ad talks to customers
+    }
+
+    /** F128: which ad (key) a chat came from, any area — by the ad id, or the questions the person tapped. */
+    public static function adKeyOf(MessengerThread $thread): ?string
+    {
         $adId = (string) (($thread->facts ?? [])['ad_id'] ?? '');
         $asked = $thread->messages()->where('direction', 'in')->latest('id')->limit(30)->pluck('text')->map(fn ($t) => trim((string) $t));
         foreach (self::ADS as $key => $ad) {
@@ -296,7 +311,7 @@ class BaddaAds
                 continue;
             }
             if (($adId !== '' && $adId === $ad['ad_id']) || $asked->intersect($ad['questions'])->isNotEmpty()) {
-                return $ad['kind'] ?? $key; // the office-lunch ad talks to customers
+                return $key;
             }
         }
 

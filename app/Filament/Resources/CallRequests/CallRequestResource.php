@@ -75,6 +75,7 @@ class CallRequestResource extends Resource
             Textarea::make('reason')->label('কেন কথা বলতে চান')->required()->maxLength(1000)->rows(3)
                 ->placeholder('যেমন: খাবার দেওয়ার আগে কয়েকটা প্রশ্ন আছে')->columnSpanFull(),
             Select::make('source')->label('কোথা থেকে')->options(CallRequest::SOURCES)->default('whatsapp')->required(),
+            Select::make('campaign')->label('ক্যাম্পেইন')->options(CallRequest::CAMPAIGNS)->placeholder('কোনো ক্যাম্পেইন নয়'),
         ]);
     }
 
@@ -105,12 +106,18 @@ class CallRequestResource extends Resource
                         CallRequest::TAG_TALK => 'info',
                         default => 'gray',
                     }),
+                TextColumn::make('campaign')->label('ক্যাম্পেইন')->badge()->color('warning')->placeholder('—')
+                    ->formatStateUsing(fn (?string $state) => CallRequest::CAMPAIGNS[$state] ?? $state),
                 CallRequestActions::reasonColumn(),
                 CallRequestActions::talksColumn(),
                 TextColumn::make('status')->label('অবস্থা')->badge(),
                 TextColumn::make('created_at')->label('কবে')->since()->sortable(),
             ])
             ->filters([
+                // F128 (owner, 1 Dec): the office-lunch trial's people first — this filter is on when the page opens.
+                SelectFilter::make('campaign')->label('ক্যাম্পেইন')
+                    ->options(CallRequest::CAMPAIGNS)->default('office_trial')
+                    ->query(fn (Builder $query, array $data) => filled($data['value'] ?? null) ? $query->where('campaign', $data['value']) : $query),
                 SelectFilter::make('status')->label('অবস্থা')->options(CallRequestStatus::options())
                     ->query(fn (Builder $query, array $data) => match ($data['value'] ?? null) {
                         null, '' => $query,

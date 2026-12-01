@@ -35,6 +35,7 @@ class CallListController extends Controller
                 'phone' => $r->phone,
                 'source' => $r->source,
                 'tag' => $r->tag,
+                'campaign' => $r->campaign,
                 'status' => $r->status->value,
                 'reason' => $r->reason,
                 'notes' => collect($r->notes ?? [])->map(fn ($n) => ($n['at'] ?? '').' '.($n['body'] ?? ''))->values(),
