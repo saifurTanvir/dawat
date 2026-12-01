@@ -10,6 +10,8 @@ use App\Services\Otp\BulkSmsBdSender;
 use App\Services\Otp\LoggingOtpSender;
 use App\Services\Otp\LogOtpSender;
 use App\Services\Otp\OtpSender;
+use App\Services\Routing\StraightLineTravel;
+use App\Services\Routing\TravelTimes;
 use App\Services\ShareCards\BrowsershotRenderer;
 use App\Services\ShareCards\ShareCardRenderer;
 use Filament\Support\Facades\FilamentTimezone;
@@ -26,6 +28,9 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(ShareCardRenderer::class, BrowsershotRenderer::class);
+
+        // F132: travel times for office rounds; a road router (OSRM) when one is set up.
+        $this->app->bind(TravelTimes::class, StraightLineTravel::class);
 
         $this->app->bind(FoodAssistant::class, fn () => match (config('services.ai.driver')) {
             'anthropic' => new AnthropicFoodAssistant,
