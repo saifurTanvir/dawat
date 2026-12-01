@@ -74,36 +74,39 @@ class OfficeDropTest extends TestCase
         return $post;
     }
 
-    public function test_one_cook_can_feed_several_employees_of_one_office_but_not_strangers(): void
+    public function test_one_cook_can_feed_several_employees_of_one_office_up_to_her_plates(): void
     {
-        $cook = Kitchen::factory()->approved()->create(['area_id' => $this->area->id]);
+        // F129: the office shares her only as far as her plates go.
+        $cook = Kitchen::factory()->approved()->create(['area_id' => $this->area->id, 'daily_plates' => 2]);
         $this->employee('আনিস', $cook);
         $this->employee('বীথি', $cook);
         $this->assertSame(2, $cook->pairings()->count());
 
-        // Still one cook, one customer for everyone else.
-        $stranger = Customer::factory()->create(['area_id' => $this->area->id, 'status' => CustomerStatus::Waiting]);
+        $third = Customer::factory()->create(['area_id' => $this->area->id, 'company_id' => $this->office->id, 'status' => CustomerStatus::Waiting]);
+        $this->assertNotContains($cook->id, app(PairingSuggester::class)->freeCooks($third)->pluck('kitchen.id'));
         $this->expectException(ValidationException::class);
-        app(PairCustomer::class)($stranger, $cook, $this->shahidar, $this->admin);
+        app(PairCustomer::class)($third, $cook, $this->shahidar, $this->admin);
     }
 
-    public function test_the_offices_own_cook_is_suggested_first(): void
+    public function test_the_offices_own_cook_is_suggested_first_while_she_has_room(): void
     {
-        $cook = Kitchen::factory()->approved()->create(['area_id' => $this->area->id]);
+        $cook = Kitchen::factory()->approved()->create(['area_id' => $this->area->id, 'daily_plates' => 2]);
         Kitchen::factory()->approved()->create(['area_id' => $this->area->id]);
         $this->employee('আনিস', $cook);
         $next = Customer::factory()->create(['area_id' => $this->area->id, 'company_id' => $this->office->id, 'status' => CustomerStatus::Waiting]);
 
         $this->assertSame($cook->id, app(PairingSuggester::class)->suggestCook($next)['kitchen']->id);
-        $loner = Customer::factory()->create(['area_id' => $this->area->id, 'status' => CustomerStatus::Waiting]);
-        $this->assertNotContains($cook->id, app(PairingSuggester::class)->freeCooks($loner)->pluck('kitchen.id'));
+
+        // Full at her default of one plate: not suggested, even to the same office.
+        $cook->update(['daily_plates' => 1]);
+        $this->assertNotContains($cook->id, app(PairingSuggester::class)->freeCooks($next)->pluck('kitchen.id'));
     }
 
     public function test_boxes_join_one_drop_and_the_contact_gets_one_code(): void
     {
         Queue::fake();
-        $a = Kitchen::factory()->approved()->create(['area_id' => $this->area->id]);
-        $b = Kitchen::factory()->approved()->create(['area_id' => $this->area->id]);
+        $a = Kitchen::factory()->approved()->create(['area_id' => $this->area->id, 'daily_plates' => 10]);
+        $b = Kitchen::factory()->approved()->create(['area_id' => $this->area->id, 'daily_plates' => 10]);
         $this->employee('আনিস', $a);
         $this->employee('বীথি', $a);
         $this->employee('চন্দন', $b);
@@ -126,8 +129,8 @@ class OfficeDropTest extends TestCase
 
     public function test_pickup_per_cook_with_one_bag_sticker_then_one_code_hands_it_all_over(): void
     {
-        $a = Kitchen::factory()->approved()->create(['area_id' => $this->area->id]);
-        $b = Kitchen::factory()->approved()->create(['area_id' => $this->area->id]);
+        $a = Kitchen::factory()->approved()->create(['area_id' => $this->area->id, 'daily_plates' => 10]);
+        $b = Kitchen::factory()->approved()->create(['area_id' => $this->area->id, 'daily_plates' => 10]);
         $this->employee('আনিস', $a);
         $this->employee('বীথি', $a);
         $this->employee('চন্দন', $b);
@@ -153,7 +156,7 @@ class OfficeDropTest extends TestCase
 
     public function test_the_contact_scans_the_bag_and_takes_the_drop(): void
     {
-        $a = Kitchen::factory()->approved()->create(['area_id' => $this->area->id]);
+        $a = Kitchen::factory()->approved()->create(['area_id' => $this->area->id, 'daily_plates' => 10]);
         $this->employee('আনিস', $a);
         $this->employee('বীথি', $a);
         $this->cookPosts($a);
@@ -175,7 +178,7 @@ class OfficeDropTest extends TestCase
 
     public function test_other_shahidars_cannot_touch_the_drop_and_regular_customers_are_unaffected(): void
     {
-        $a = Kitchen::factory()->approved()->create(['area_id' => $this->area->id]);
+        $a = Kitchen::factory()->approved()->create(['area_id' => $this->area->id, 'daily_plates' => 10]);
         $this->employee('আনিস', $a);
         $this->cookPosts($a);
         $drop = OfficeDrop::first();
@@ -183,7 +186,7 @@ class OfficeDropTest extends TestCase
         $other->assignRole(Roles::SHAHIDAR);
         $this->actingAs($other, 'sanctum')->postJson("/api/v1/shahidar/drops/{$drop->id}/pickup", ['kitchen_id' => $a->id])->assertNotFound();
 
-        $solo = Kitchen::factory()->approved()->create(['area_id' => $this->area->id]);
+        $solo = Kitchen::factory()->approved()->create(['area_id' => $this->area->id, 'daily_plates' => 10]);
         $home = Customer::factory()->create(['area_id' => $this->area->id, 'status' => CustomerStatus::Waiting, 'meal_slots' => ['lunch'], 'weekdays' => [0, 1, 2, 3, 4, 5, 6]]);
         app(PairCustomer::class)($home, $solo, $this->shahidar, $this->admin);
         $this->cookPosts($solo);

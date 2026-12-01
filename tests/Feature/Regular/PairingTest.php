@@ -80,7 +80,8 @@ class PairingTest extends TestCase
             app(PairCustomer::class)($this->customer(), $kitchen, $this->shahidar, $this->admin);
             $this->fail('A cook with a customer must be refused');
         } catch (ValidationException $e) {
-            $this->assertStringContainsString($first->user->name, $e->errors()['kitchen_id'][0]);
+            $this->assertStringContainsString('জায়গা নেই', $e->errors()['kitchen_id'][0]);
+            $this->assertStringNotContainsString($first->user->name, $e->errors()['kitchen_id'][0]);
         }
 
         // The same customer may still change only their shahidar.
@@ -152,7 +153,7 @@ class PairingTest extends TestCase
     public function test_admin_creates_and_pairs_a_customer(): void
     {
         $this->actingAs($this->admin);
-        $kitchen = $this->cook();
+        $kitchen = $this->cook(['daily_plates' => 2]); // F129: the customer takes 2 plates
 
         Livewire::test(ListCustomers::class)
             ->callAction(CreateAction::class, [
@@ -245,5 +246,57 @@ class PairingTest extends TestCase
         Livewire::test(ViewCustomer::class, ['record' => $customer->id])
             ->callAction('pin', ['where' => 'আমার বাসা'])
             ->assertHasActionErrors(['where']);
+    }
+
+    /** F129 (owner, 1 Dec): a cook is suggested only while her booked plates are below the plates set for her. */
+    public function test_a_cook_is_suggested_only_while_she_has_plates_left(): void
+    {
+        $cook = $this->cook(['display_name' => 'রহিমার রান্না']); // not answered = 1 plate a meal
+        $ids = fn (Customer $c) => app(PairingSuggester::class)->freeCooks($c)->pluck('kitchen.id')->all();
+
+        $first = $this->customer();
+        $this->assertContains($cook->id, $ids($first));
+        app(PairCustomer::class)($first, $cook, $this->shahidar, $this->admin);
+
+        // Full: gone from the suggestions, and the pick list, for the next customer.
+        $next = $this->customer();
+        $this->assertNotContains($cook->id, $ids($next));
+        $this->assertArrayNotHasKey($cook->id, CustomerResource::kitchenOptions($next));
+        // Her own customer still sees her.
+        $this->assertContains($cook->id, $ids($first));
+
+        // The admin gives her 2 plates a meal: she is back, until the second plate is booked too.
+        $cook->update(['daily_plates' => 2]);
+        $this->assertContains($cook->id, $ids($next));
+        app(PairCustomer::class)($next, $cook, $this->shahidar, $this->admin);
+        $this->assertNotContains($cook->id, $ids($this->customer()));
+        $this->assertSame([], PairingSuggester::overloadedCookIds()->all());
+
+        // Lowering her plates below what is booked marks her as over-booked.
+        $cook->update(['daily_plates' => 1]);
+        $this->assertSame([$cook->id], PairingSuggester::overloadedCookIds()->values()->all());
+    }
+
+    public function test_a_customer_needing_more_plates_than_are_left_is_not_offered_her(): void
+    {
+        $cook = $this->cook(['daily_plates' => 2]);
+        app(PairCustomer::class)($this->customer(), $cook, $this->shahidar, $this->admin); // 1 of 2 booked
+
+        $two = Customer::factory()->create(['area_id' => $this->area->id, 'plates' => 2]);
+        $this->assertNotContains($cook->id, app(PairingSuggester::class)->freeCooks($two)->pluck('kitchen.id'));
+        $this->expectException(ValidationException::class);
+        app(PairCustomer::class)($two, $cook, $this->shahidar, $this->admin);
+    }
+
+    public function test_plates_are_counted_per_meal(): void
+    {
+        $cook = $this->cook();
+        app(PairCustomer::class)(Customer::factory()->create(['area_id' => $this->area->id, 'meal_slots' => ['lunch']]), $cook, $this->shahidar, $this->admin);
+
+        // Lunch is full, dinner is free.
+        $dinner = Customer::factory()->create(['area_id' => $this->area->id, 'meal_slots' => ['dinner']]);
+        $both = Customer::factory()->create(['area_id' => $this->area->id, 'meal_slots' => ['lunch', 'dinner']]);
+        $this->assertContains($cook->id, app(PairingSuggester::class)->freeCooks($dinner)->pluck('kitchen.id'));
+        $this->assertNotContains($cook->id, app(PairingSuggester::class)->freeCooks($both)->pluck('kitchen.id'));
     }
 }

@@ -6,7 +6,6 @@ use App\Enums\KitchenStatus;
 use App\Models\Customer;
 use App\Models\Kitchen;
 use App\Models\Order;
-use App\Models\Pairing;
 use App\Models\User;
 use App\Support\Roles;
 use Illuminate\Support\Collection;
@@ -14,8 +13,9 @@ use Illuminate\Support\Collection;
 /**
  * F55: which cook and shahidar to pair a regular customer with.
  *
- * A cook is "free" when she is approved and has no regular customer (one cook,
- * one customer). Free cooks are ranked nearest first, from the customer's home
+ * A cook is "free" when she is approved and, in each meal the customer takes, the
+ * plates already promised to her regular customers plus theirs fit in the plates
+ * set for her (F129: default 1, the admin can set more). Free cooks are ranked nearest first, from the customer's home
  * pin, or from the middle of their area when there is no pin. Admin-only:
  * distances are shown rounded and no coordinates leave the server.
  */
@@ -44,12 +44,9 @@ class PairingSuggester
 
         return Kitchen::query()
             ->where('status', KitchenStatus::Approved)
-            // Their current cook stays listed even if she has others from before F55.
+            // F129: only cooks with room for this customer's plates; their current cook stays listed.
             ->where(fn ($query) => $query
-                ->whereDoesntHave('pairings', fn ($query) => $query->where('customer_id', '!=', $customer->id)
-                    // F68: a cook already feeding the same office stays free for its employees.
-                    ->when($customer->company_id, fn ($query) => $query->whereHas('customer', fn ($c) => $c->where(
-                        fn ($w) => $w->whereNull('company_id')->orWhere('company_id', '!=', $customer->company_id)))))
+                ->whereRaw(Kitchen::hasRoomSql($customer))
                 ->when($currentId, fn ($query) => $query->orWhereKey($currentId)))
             ->with('area')
             ->withCount(['pairings as office_load' => fn ($query) => $customer->company_id
@@ -110,7 +107,7 @@ class PairingSuggester
     {
         $cook = $this->suggestCook($customer);
         if (! $cook) {
-            return 'এখন কোনো খালি গৃহিণী নেই — সব অনুমোদিত গৃহিণী কোনো না কোনো গ্রাহকের সাথে জোড়া।';
+            return 'এখন কোনো খালি গৃহিণী নেই — সব অনুমোদিত গৃহিণীর দিনের প্লেট আগে থেকেই বুক করা।';
         }
         [, $approx] = $this->origin($customer);
         $line = 'প্ল্যাটফর্মের সাজেশন: '.$cook['kitchen']->display_name.' ('.($cook['kitchen']->area?->name ?? 'এলাকা নেই').'), '.self::distanceText($cook['distance_m']).' দূরে';
@@ -121,11 +118,9 @@ class PairingSuggester
         return $line.'।';
     }
 
-    /** F55: cooks who still have more than one regular customer from before the rule, id => count. */
+    /** F129: cooks with more plates booked in some meal than she gives, id => id. */
     public static function overloadedCookIds(): Collection
     {
-        return Pairing::query()->whereNull('ended_at')
-            ->selectRaw('kitchen_id, COUNT(*) as n')->groupBy('kitchen_id')->havingRaw('COUNT(*) > 1')
-            ->pluck('n', 'kitchen_id');
+        return Kitchen::query()->whereRaw(Kitchen::overBookedSql())->pluck('id', 'id');
     }
 }

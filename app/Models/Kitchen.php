@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Casts\AsGeoPoint;
 use App\Enums\KitchenStatus;
+use App\Enums\MealSlot;
 use App\Support\Geo\LocationFuzzer;
 use Carbon\CarbonInterface;
 use Database\Factories\KitchenFactory;
@@ -150,13 +151,81 @@ class Kitchen extends Model
         return $this->hasMany(Settlement::class)->where('kind', 'cook');
     }
 
+    /** F129: plates she gives regular customers each meal ("দিনে কত প্লেট দেবেন"); not answered = 1. */
+    public const DEFAULT_DAILY_PLATES = 1;
+
+    /** F129: what the admin can set; the cook herself picks 1 or 2. @return array<int, string> */
+    public static function dailyPlateOptions(): array
+    {
+        return collect(range(1, 10))->mapWithKeys(fn (int $n) => [$n => Order::banglaDigits((string) $n).' প্লেট'])->all();
+    }
+
+    public function platesPerDay(): int
+    {
+        return max(1, (int) ($this->daily_plates ?: self::DEFAULT_DAILY_PLATES));
+    }
+
     /**
-     * F55: one cook, one regular customer. True while nobody is paired with her
-     * (or only $customer, who may keep her).
+     * F129: plates of one meal (lunch, dinner…) already promised to her regular
+     * customers, as SQL. $exceptCustomerId is left out, so a customer who already
+     * has her can keep her.
+     */
+    public static function bookedPlatesSql(string $slot, ?int $exceptCustomerId = null): string
+    {
+        $slot = MealSlot::from($slot)->value; // only the four known values reach the SQL
+
+        return "(SELECT COALESCE(SUM(c.plates), 0) FROM pairings p JOIN customers c ON c.id = p.customer_id
+            WHERE p.kitchen_id = kitchens.id AND p.ended_at IS NULL AND JSON_CONTAINS(c.meal_slots, '\"{$slot}\"')"
+            .($exceptCustomerId ? ' AND p.customer_id <> '.(int) $exceptCustomerId : '').')';
+    }
+
+    /** SQL: her plates a day, as the cook or the admin set them (not answered = 1). */
+    public static function capSql(): string
+    {
+        return 'GREATEST(COALESCE(kitchens.daily_plates, '.self::DEFAULT_DAILY_PLATES.'), 1)';
+    }
+
+    /** SQL: in every meal this customer takes, their plates still fit. */
+    public static function hasRoomSql(Customer $customer): string
+    {
+        return collect($customer->meal_slots ?: [MealSlot::Lunch->value])
+            ->map(fn (string $slot) => self::bookedPlatesSql($slot, $customer->id).' + '.max(1, (int) $customer->plates).' <= '.self::capSql())
+            ->implode(' AND ');
+    }
+
+    /** SQL: some meal has more plates booked than she gives. */
+    public static function overBookedSql(): string
+    {
+        return '('.collect(MealSlot::cases())->map(fn (MealSlot $m) => self::bookedPlatesSql($m->value).' > '.self::capSql())->implode(' OR ').')';
+    }
+
+    /** SQL: every meal still has at least one plate free. */
+    public static function hasAnyRoomSql(): string
+    {
+        return '('.collect(MealSlot::cases())->map(fn (MealSlot $m) => self::bookedPlatesSql($m->value).' < '.self::capSql())->implode(' AND ').')';
+    }
+
+    /** Plates already booked in the fullest of this customer's meals (others than them). */
+    public function bookedPlates(Customer $customer): int
+    {
+        return (int) collect($customer->meal_slots ?: [MealSlot::Lunch->value])
+            ->map(fn (string $slot) => (int) static::query()->whereKey($this->id)
+                ->selectRaw(self::bookedPlatesSql($slot, $customer->id).' as booked')->value('booked'))
+            ->max();
+    }
+
+    /**
+     * F55 → F129 (owner, 1 Dec): a cook takes regular customers only up to the plates
+     * set for her per meal (default 1, the admin can set more). With $customer: is
+     * there room for them in each of their meals (they keep her if they have her)?
      */
     public function isFreeForRegular(?Customer $customer = null): bool
     {
-        return ! $this->pairings()->when($customer, fn ($query) => $query->where('customer_id', '!=', $customer->id))->exists();
+        if (! $customer) {
+            return static::query()->whereKey($this->id)->whereRaw(self::hasAnyRoomSql())->exists();
+        }
+
+        return static::query()->whereKey($this->id)->whereRaw(self::hasRoomSql($customer))->exists();
     }
 
     public function isApproved(): bool

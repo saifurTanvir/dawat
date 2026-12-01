@@ -64,7 +64,7 @@ class BoxLabelsTest extends TestCase
 
     public function test_print_makes_one_named_sticker_per_box_once_and_the_sheet_shows_them(): void
     {
-        $k = Kitchen::factory()->approved()->create(['area_id' => $this->area->id]);
+        $k = Kitchen::factory()->approved()->create(['area_id' => $this->area->id, 'daily_plates' => 10]);
         $this->customer('রহিম উদ্দিন', $k, null, '01711112222');
         $this->cookPosts($k);
 
@@ -89,8 +89,8 @@ class BoxLabelsTest extends TestCase
 
     public function test_pickup_scan_accepts_the_right_printed_sticker_and_names_a_wrong_one(): void
     {
-        $k = Kitchen::factory()->approved()->create(['area_id' => $this->area->id]);
-        $k2 = Kitchen::factory()->approved()->create(['area_id' => $this->area->id]);
+        $k = Kitchen::factory()->approved()->create(['area_id' => $this->area->id, 'daily_plates' => 10]);
+        $k2 = Kitchen::factory()->approved()->create(['area_id' => $this->area->id, 'daily_plates' => 10]);
         $rahim = $this->customer('রহিম', $k);
         $selim = $this->customer('সেলিম', $k2);
         $this->cookPosts($k);
@@ -115,7 +115,7 @@ class BoxLabelsTest extends TestCase
         Queue::fake();
         $contact = User::factory()->create();
         $office = Company::create(['name' => 'ABC', 'address' => 'লেভেল ৫', 'area_id' => $this->area->id, 'contact_user_id' => $contact->id, 'drop_note' => 'রিসেপশনে']);
-        $k = Kitchen::factory()->approved()->create(['area_id' => $this->area->id]);
+        $k = Kitchen::factory()->approved()->create(['area_id' => $this->area->id, 'daily_plates' => 10]);
         $names = ['আনিস', 'বীথি', 'চন্দন', 'দীপা', 'এহসান', 'ফারুক', 'গীতা'];
         foreach ($names as $n) {
             $this->customer($n, $k, $office);
@@ -149,8 +149,8 @@ class BoxLabelsTest extends TestCase
     public function test_a_later_box_keeps_earlier_spots_and_takes_the_next_one(): void
     {
         $office = Company::create(['name' => 'ABC', 'address' => 'লেভেল ৫', 'area_id' => $this->area->id]);
-        $k = Kitchen::factory()->approved()->create(['area_id' => $this->area->id]);
-        $k2 = Kitchen::factory()->approved()->create(['area_id' => $this->area->id]);
+        $k = Kitchen::factory()->approved()->create(['area_id' => $this->area->id, 'daily_plates' => 10]);
+        $k2 = Kitchen::factory()->approved()->create(['area_id' => $this->area->id, 'daily_plates' => 10]);
         $this->customer('জামিল', $k, $office);
         $this->cookPosts($k);
         $this->actingAs($this->shahidar, 'sanctum')->postJson('/api/v1/shahidar/stickers/print')->assertOk();
