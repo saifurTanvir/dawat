@@ -67,6 +67,10 @@
                 <a v-if="next.map_url" :href="next.map_url" target="_blank" rel="noopener" class="btn-primary mt-3 flex items-center justify-center gap-2">
                     <span aria-hidden="true">🗺️</span> পথ দেখান
                 </a>
+                <!-- F132: the next few houses in order, in one Google Maps route -->
+                <a v-if="round.route_url && round.route_count > 1" :href="round.route_url" target="_blank" rel="noopener" class="btn-quiet mt-2 flex items-center justify-center gap-2 border-2 border-rule font-semibold">
+                    <span aria-hidden="true">🧭</span> পরের {{ bn(round.route_count) }}টা বাসা একসাথে ম্যাপে
+                </a>
                 <div class="mt-3 flex items-center justify-between gap-3 rounded-lg bg-steel/50 px-3 py-2 text-sm">
                     <span>{{ next.phone }}</span>
                     <CallButtons :phone="next.phone" :contact="next.contact" />

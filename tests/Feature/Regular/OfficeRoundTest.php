@@ -61,7 +61,7 @@ class OfficeRoundTest extends TestCase
 
         $this->near = $this->cook('রিনার রান্না', 23.7810, 90.4200);
         $this->next = $this->cook('সুমার রান্নাঘর', 23.7850, 90.4230);
-        $this->far = $this->cook('দূরের রান্না', 23.8700, 90.4250); // ~10 km: about an hour away
+        $this->far = $this->cook('দূরের রান্না', 23.6950, 90.4300); // ~10 km past the office: about an hour away
     }
 
     private function cook(string $name, float $lat, float $lng): Kitchen
@@ -97,6 +97,13 @@ class OfficeRoundTest extends TestCase
         $this->assertStringContainsString('destination=23.781000,90.420000', collect($plan['stops'])->firstWhere('kitchen_id', $this->near->id)['map_url']);
         $this->assertStringContainsString('destination=23.780000,90.425000', $plan['office']['map_url']);
         $this->assertSame([], $this->told($this->near));
+        // F132: all three houses in round order, then the office, in one Google Maps link.
+        $this->assertSame(3, $plan['route_count']);
+        $order = collect($plan['stops'])->sortBy('position')->pluck('kitchen_id')->all();
+        $pin = fn (Kitchen $k) => sprintf('%.6f,%.6f', $k->location->lat, $k->location->lng);
+        $byId = collect([$this->near, $this->next, $this->far])->keyBy('id');
+        $this->assertSame('https://www.google.com/maps/dir/?api=1&destination=23.780000,90.425000&waypoints='
+            .rawurlencode(implode('|', array_map(fn ($id) => $pin($byId[$id]), $order))), $plan['route_url']);
 
         // "রওনা দিচ্ছি" next to the first cook's house.
         $r = $this->postJson("{$base}/start", ['lat' => 23.7805, 'lng' => 90.4195])->assertOk()->json('data');

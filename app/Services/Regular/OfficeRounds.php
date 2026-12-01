@@ -12,6 +12,8 @@ use App\Models\User;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Orders\Settlements;
 use App\Services\Push\Push;
+use App\Services\Routing\RouteOrder;
+use App\Services\Routing\TravelTimes;
 use App\Support\ContactHours;
 use App\Support\Geo\GeoPoint;
 use Carbon\CarbonInterface;
@@ -21,9 +23,9 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * F95: an office round. The area manager collects one office's boxes house
- * by house, following the map, then hands them over at the office. The next
- * house is always the one he can reach soonest (a cook who said "10 more
- * minutes" waits her turn); every cook hears about 30 minutes before he
+ * by house, following the map, then hands them over at the office. F132: the
+ * houses go in the order that gets him to the office soonest over the whole
+ * round (a cook who said "10 more minutes" is counted waiting); every cook hears about 30 minutes before he
  * comes, and again when he leaves the house before hers. App notification
  * first; an SMS when she has none turned on.
  *
@@ -245,6 +247,8 @@ class OfficeRounds
             'total' => $stops->count(),
             'picked' => $stops->whereNotNull('picked_at')->count(),
             'next_id' => $open->first()?->id,
+            // F132: the next few houses (and the office when they are the last) in order, in one Google Maps link.
+            ...$this->routeLink($open, $kind === self::PICKUP ? $company->location : null),
             'office' => [
                 'name' => $company->name,
                 'address' => $company->address,
@@ -340,6 +344,42 @@ class OfficeRounds
         ];
     }
 
+    /**
+     * F132: Google Maps directions through the next houses in round order, from
+     * where the phone is. Google Maps on a phone takes at most 3 stops on the way,
+     * so it covers up to 4 houses (the office comes last once it fits). Stops at
+     * the first house without a pin: that one is found by its own link.
+     *
+     * @return array{route_url: ?string, route_count: int}
+     */
+    private function routeLink(Collection $open, ?GeoPoint $office): array
+    {
+        $pins = [];
+        foreach ($open->sortBy('position') as $s) {
+            if (! $s->kitchen->location || count($pins) === self::ROUTE_MAX) {
+                break;
+            }
+            $pins[] = $s->kitchen->location;
+        }
+        $houses = count($pins);
+        if ($houses === $open->count() && $office && $houses < self::ROUTE_MAX) {
+            $pins[] = $office;
+        }
+        if (count($pins) < 2) {
+            return ['route_url' => null, 'route_count' => 0];
+        }
+        $fmt = fn (GeoPoint $p) => sprintf('%.6f,%.6f', $p->lat, $p->lng);
+        $dest = array_pop($pins);
+
+        return [
+            'route_url' => 'https://www.google.com/maps/dir/?api=1&destination='.$fmt($dest).'&waypoints='.rawurlencode(implode('|', array_map($fmt, $pins))),
+            'route_count' => $houses,
+        ];
+    }
+
+    /** Houses (or office) one Google Maps link can hold on a phone: 3 on the way + the destination. */
+    public const ROUTE_MAX = 4;
+
     /** Google Maps directions to the pin, or a search for the address when there is no pin. */
     public static function mapUrl(?GeoPoint $point, ?string $address): ?string
     {
@@ -371,19 +411,20 @@ class OfficeRounds
     }
 
     /**
-     * Puts the open stops in order and times them: from where he is, always the
-     * house he can be at soonest (counting a cook who asked for 10 more minutes),
-     * "later" ones last, houses without a pin after those with one.
+     * Puts the open stops in order and times them. F132: the order is the best
+     * for the whole round (RouteOrder), ending at the office on a pickup round —
+     * not just "the nearest next". "Later" houses go after the rest, a cook
+     * already told "he is coming to you now" stays next, houses without a pin go
+     * after those with one. Travel times come from TravelTimes (road router, or
+     * straight line × road factor).
      */
     private function arrange(OfficeDrop $drop, Collection $stops, ?GeoPoint $from = null, ?CarbonInterface $at = null): Collection
     {
         $stops->loadMissing(['kitchen.user', 'kitchen.area', 'drop']);
         $office = $drop->company?->location;
+        $toOffice = $stops->first()?->kind !== self::RETURN && $office;
         $at = ($at ?? now())->copy();
-        // Travelling: he cannot be anywhere sooner than now.
-        $t = $at->lt(now()) ? now()->copy() : $at;
-        $leftAt = $at;
-        $pos = $from;
+        $service = (int) config('dawat.rounds.stop_minutes', 5) * 60;
         $open = $stops->whereNull('picked_at')->values();
         $done = $stops->whereNotNull('picked_at')->sortBy('picked_at')->values();
         $i = $done->count();
@@ -391,27 +432,70 @@ class OfficeRounds
             $stop->position = $k + 1;
         }
 
-        while ($open->isNotEmpty()) {
-            $best = $open->sortBy(function (RoundStop $s) use ($pos, $leftAt, $office) {
-                // By the time he could be there, not clamped to now: otherwise every house ties once time has passed.
-                $arrive = $leftAt->copy()->addSeconds($this->travelSeconds($pos, $s->kitchen->location));
-                $ready = $s->cook_ready_at && $s->cook_ready_at->gt($arrive) ? $s->cook_ready_at : $arrive;
-                // The cook already told "he is coming to you now" stays next — unless she asked for more time.
-                $promised = $s->next_sent_at && ! ($s->cook_ready_at && $s->cook_ready_at->gt($arrive)) ? 0 : 1;
-                // Without a known start, the house farthest from the office first, to end near it.
-                $far = $pos === null && $office && $s->kitchen->location ? -$office->distanceTo($s->kitchen->location) : 0;
+        // One travel-time table for every point of the round: where he is, the office, each house.
+        $points = [];
+        if ($from) {
+            $points['from'] = $from;
+        }
+        if ($office) {
+            $points['office'] = $office;
+        }
+        foreach ($open as $s) {
+            if ($s->kitchen->location) {
+                $points['k'.$s->id] = $s->kitchen->location;
+            }
+        }
+        $index = array_flip(array_keys($points));
+        $table = $points ? app(TravelTimes::class)->matrix(array_values($points)) : [];
+        $secs = fn (?string $a, ?string $b) => $a !== null && $b !== null && isset($index[$a], $index[$b])
+            ? $table[$index[$a]][$index[$b]]
+            : 10 * 60; // unknown: about ten minutes
+        $key = fn (RoundStop $s) => $s->kitchen->location ? 'k'.$s->id : null;
 
-                return sprintf('%03d|%d|%d|%012d|%012d|%08d', $s->later, $promised, $s->kitchen->location ? 0 : 1, $ready->getTimestamp(), (int) ($far + 1e9), $s->kitchen_id);
-            })->first();
-            $arrive = $leftAt->copy()->addSeconds($this->travelSeconds($pos, $best->kitchen->location));
-            $arrive = $arrive->lt($t) ? $t->copy() : $arrive;
+        // The order: by "later", then the promised house, then the best route through the pinned ones, then the pinless.
+        $sequence = [];
+        $pos = $from ? 'from' : null;
+        $t = $at->getTimestamp();
+        $step = function (RoundStop $s) use (&$t, &$pos, &$sequence, $secs, $key, $service) {
+            $sequence[] = $s;
+            $t = max($t + ($pos === null ? 0 : $secs($pos, $key($s))), $s->cook_ready_at?->getTimestamp() ?? 0) + $service;
+            $pos = $key($s) ?? $pos;
+        };
+        foreach ($open->groupBy('later')->sortKeys() as $group) {
+            $promised = $group->filter(fn (RoundStop $s) => $s->next_sent_at && ! ($s->cook_ready_at && $s->cook_ready_at->isFuture()))->sortBy('kitchen_id');
+            $rest = $group->reject(fn (RoundStop $s) => $promised->contains('id', $s->id));
+            $pinned = $rest->filter(fn (RoundStop $s) => (bool) $s->kitchen->location)->values();
+            $promised->each($step);
+            if ($pinned->isNotEmpty()) {
+                $keysP = $pinned->map($key)->all();
+                $order = RouteOrder::best(
+                    array_map(fn ($a) => array_map(fn ($b) => $secs($a, $b), $keysP), $keysP),
+                    array_map(fn ($b) => $pos === null ? null : $secs($pos, $b), $keysP),
+                    array_map(fn ($a) => $toOffice ? $secs($a, 'office') : null, $keysP),
+                    $pinned->map(fn (RoundStop $s) => $s->cook_ready_at?->getTimestamp() ?? 0)->all(),
+                    $t,
+                    $service,
+                );
+                foreach ($order as $o) {
+                    $step($pinned[$o]);
+                }
+            }
+            $rest->reject(fn (RoundStop $s) => (bool) $s->kitchen->location)->sortBy('kitchen_id')->each($step);
+        }
+
+        // Times: travelling, he cannot be anywhere sooner than now.
+        $leftAt = $at;
+        $tNow = $at->lt(now()) ? now()->copy() : $at;
+        $pos = $from ? 'from' : null;
+        foreach ($sequence as $best) {
+            $arrive = $leftAt->copy()->addSeconds($secs($pos, $key($best)));
+            $arrive = $arrive->lt($tNow) ? $tNow->copy() : $arrive;
             $eta = $best->cook_ready_at && $best->cook_ready_at->gt($arrive) ? $best->cook_ready_at->copy() : $arrive;
             $best->position = ++$i;
             $best->eta_at = $eta;
-            $leftAt = $eta->copy()->addMinutes((int) config('dawat.rounds.stop_minutes', 5));
-            $t = $leftAt;
-            $pos = $best->kitchen->location ?? $pos;
-            $open = $open->reject(fn (RoundStop $s) => $s->id === $best->id)->values();
+            $leftAt = $eta->copy()->addSeconds($service);
+            $tNow = $leftAt;
+            $pos = $key($best) ?? $pos;
         }
 
         foreach ($stops as $stop) {
@@ -421,16 +505,6 @@ class OfficeRounds
         }
 
         return $stops->sortBy('position')->values();
-    }
-
-    private function travelSeconds(?GeoPoint $from, ?GeoPoint $to): int
-    {
-        if (! $from || ! $to) {
-            return 10 * 60; // unknown: about ten minutes
-        }
-        $metresPerSecond = max(1.0, (float) config('dawat.rounds.speed_kmh', 15)) * 1000 / 3600;
-
-        return (int) round($from->distanceTo($to) * (float) config('dawat.rounds.road_factor', 1.4) / $metresPerSecond);
     }
 
     /** The first open house: "he is on his way to you now". */
