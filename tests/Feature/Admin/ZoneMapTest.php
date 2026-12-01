@@ -4,6 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Enums\KitchenStatus;
 use App\Filament\Pages\ZoneMap;
+use App\Filament\Resources\Kitchens\Pages\ListKitchens;
 use App\Models\Area;
 use App\Models\Customer;
 use App\Models\Kitchen;
@@ -111,13 +112,21 @@ class ZoneMapTest extends TestCase
         $mirpur = app(LaunchZones::class)->summary()->firstWhere('name', 'মিরপুর');
         $this->assertSame(['cooks' => 2, 'pending' => 1, 'pinned' => 1, 'pinless' => 1, 'plates' => 2], array_intersect_key($mirpur, array_flip(['cooks', 'pending', 'pinned', 'pinless', 'plates'])));
 
+        // F130: each number opens the kitchen list showing exactly those cooks.
         $this->actingAs(User::factory()->admin()->create());
-        Livewire::test(ZoneMap::class)
-            ->assertSee('অপারেশনের জোন')->assertSee('মিরপুর')
-            ->assertDontSee('পিনছাড়া রান্নাঘর')
-            ->call('openLaunchZone', $mirpur['key'], 'nopin')
-            ->assertSee('পিনছাড়া রান্নাঘর')->assertDontSee('পিনওয়ালা রান্নাঘর')
-            ->call('openLaunchZone', $mirpur['key'], 'nopin')
-            ->assertDontSee('পিনছাড়া রান্নাঘর');
+        $page = $this->get('/admin/zones')->assertOk()->assertSee('অপারেশনের জোন')->assertSee('মিরপুর');
+        $expect = ['all' => [$pinned, $pinless], 'pin' => [$pinned], 'nopin' => [$pinless], 'pending' => [Kitchen::where('status', KitchenStatus::Pending)->first()]];
+        foreach ($expect as $which => $shown) {
+            $url = LaunchZones::kitchensUrl($mirpur['key'], $which);
+            $page->assertSee(e($url), false);
+            parse_str(parse_url($url, PHP_URL_QUERY), $query);
+            Livewire::withQueryParams($query)->test(ListKitchens::class)
+                ->assertCanSeeTableRecords($shown)
+                ->assertCountTableRecords(count($shown));
+        }
+        // Another zone's cook is not in Mirpur's list.
+        $other = Kitchen::factory()->approved()->create(['area_id' => Area::factory()->create(['name' => 'খিলগাঁও'])->id, 'location' => null]);
+        parse_str(parse_url(LaunchZones::kitchensUrl($mirpur['key'], 'nopin'), PHP_URL_QUERY), $query);
+        Livewire::withQueryParams($query)->test(ListKitchens::class)->assertCanNotSeeTableRecords([$other]);
     }
 }

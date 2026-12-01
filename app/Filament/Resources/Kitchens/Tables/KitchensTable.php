@@ -9,6 +9,7 @@ use App\Filament\Actions\RemarkActions;
 use App\Filament\Actions\RemovalActions;
 use App\Models\Kitchen;
 use App\Models\Order;
+use App\Services\Geo\LaunchZones;
 use App\Support\DhakaTime;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
@@ -69,6 +70,11 @@ class KitchensTable
             ->filters([
                 SelectFilter::make('status')->label('অবস্থা')->options(KitchenStatus::class),
                 SelectFilter::make('area')->label('এলাকা')->relationship('area', 'name'),
+                // F130: the "অপারেশনের জোন" cards on the zones page open this list with a zone set.
+                SelectFilter::make('zone')->label('অপারেশনের জোন')->options(LaunchZones::filterOptions())
+                    ->query(fn ($query, array $data) => filled($data['value'] ?? null)
+                        ? $query->whereIn('area_id', LaunchZones::areaIds((int) ltrim($data['value'], 'z')))
+                        : $query),
                 // F129: by plates a day, not by number of customers.
                 Filter::make('regular_free')->label('নিয়মিত গ্রাহকের জন্য প্লেট খালি আছে')
                     ->query(fn ($query) => $query->where('status', KitchenStatus::Approved)
@@ -79,6 +85,8 @@ class KitchensTable
                 // F124: the four counts on "চালু আছে কি" open this list with one of these ticked.
                 Filter::make('joined_today')->label('আজ নিবন্ধন করেছেন')
                     ->query(fn ($query) => $query->where('created_at', '>=', DhakaTime::startOfDay())),
+                Filter::make('has_pin')->label('পিন দিয়েছেন')
+                    ->query(fn ($query) => $query->whereNotNull('location')),
                 Filter::make('no_pin')->label('পিন দেননি')
                     ->query(fn ($query) => $query->whereNull('location')),
                 Filter::make('plates_known')->label('দিনে কত প্লেট জানা')
