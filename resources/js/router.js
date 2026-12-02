@@ -37,43 +37,43 @@ const routes = [
         component: () => import('./pages/LoginPage.vue'),
         meta: { guestOnly: true },
     },
+    // Simple cook journey (owner, 3 Dec; staging first): three pages only. Pin, phone and
+    // plates are set by the admin; the old posting, sales and setup pages lead here.
     {
         path: '/cook',
         name: 'cook',
+        component: () => import('./pages/CookTodayPage.vue'),
+        meta: { requiresAuth: true },
+    },
+    {
+        path: '/cook/money',
+        name: 'cook-money',
+        component: () => import('./pages/CookMoneyPage.vue'),
+        meta: { requiresAuth: true },
+    },
+    {
+        path: '/cook/paid',
+        name: 'cook-paid',
+        component: () => import('./pages/CookPaidPage.vue'),
+        meta: { requiresAuth: true },
+    },
+    {
+        // Sign-up for someone who is not a cook yet.
+        path: '/cook/join',
+        name: 'cook-join',
         component: () => import('./pages/CookPage.vue'),
         meta: { requiresAuth: true },
     },
-    {
-        path: '/cook/setup',
-        name: 'cook-setup',
-        component: () => import('./pages/KitchenSetupPage.vue'),
-        meta: { requiresAuth: true },
-    },
-    {
-        path: '/cook/new',
-        name: 'new-post',
-        component: () => import('./pages/NewPostPage.vue'),
-        meta: { requiresAuth: true },
-    },
-    {
-        // F47
-        path: '/cook/sales',
-        name: 'sales',
-        component: () => import('./pages/SalesPage.vue'),
-        meta: { requiresAuth: true },
-    },
+    { path: '/cook/setup', name: 'cook-setup', redirect: '/cook' },
+    { path: '/cook/new', name: 'new-post', redirect: '/cook' },
+    { path: '/cook/sales', name: 'sales', redirect: '/cook/money' },
     {
         path: '/history',
         name: 'history',
         component: () => import('./pages/HistoryPage.vue'),
         meta: { requiresAuth: true },
     },
-    {
-        path: '/cook/posts',
-        name: 'my-posts',
-        component: () => import('./pages/MyPostsPage.vue'),
-        meta: { requiresAuth: true },
-    },
+    { path: '/cook/posts', name: 'my-posts', redirect: '/cook' },
     {
         path: '/regular',
         name: 'regular',

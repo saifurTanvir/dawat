@@ -29,6 +29,10 @@ Schedule::command('menus:announce')->everyFiveMinutes()->withoutOverlapping();
 
 // F95: on office rounds, cooks hear about 30 minutes before the area manager comes.
 Schedule::command('rounds:tick')->everyMinute()->withoutOverlapping();
+// Simple cook journey: days off after midnight, menu reminder at 9, unsent menus posted at 10.
+Schedule::command('cook-days apply')->dailyAt('00:01')->timezone('Asia/Dhaka')->withoutOverlapping();
+Schedule::command('cook-days remind')->dailyAt('09:00')->timezone('Asia/Dhaka')->withoutOverlapping();
+Schedule::command('cook-days close')->dailyAt('10:00')->timezone('Asia/Dhaka')->withoutOverlapping();
 
 // F64: the cook has 5 minutes to answer a guest-meal request.
 Schedule::command('guests:follow-up')->everyMinute()->withoutOverlapping();

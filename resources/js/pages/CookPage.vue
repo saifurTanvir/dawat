@@ -190,8 +190,10 @@ import { api, errorMessage } from '@/lib/api';
 import { bn, placeOf } from '@/lib/bn';
 import { clockText, taka } from '@/lib/format';
 import { useAuthStore } from '@/stores/auth';
+import { useRouter } from 'vue-router';
 
 const auth = useAuthStore();
+const router = useRouter();
 const kitchen = ref(null);
 const notices = ref(null); // F61: today's dish, told to the regular customer
 const loading = ref(true);
@@ -306,13 +308,9 @@ onMounted(async () => {
         return;
     }
     try {
-        const { data } = await api.get('/kitchen');
-        kitchen.value = data.data;
-        if (kitchen.value.status === 'approved') {
-            loadBookings();
-            // F61
-            api.get('/my/menu-notices').then(({ data: n }) => (notices.value = n.data)).catch(() => {});
-        }
+        await api.get('/kitchen');
+        // Simple cook journey: a cook who already signed up uses the three pages.
+        router.replace('/cook');
     } catch (e) {
         if (e.response?.status !== 404) {
             error.value = errorMessage(e);
@@ -330,6 +328,7 @@ async function register() {
         kitchen.value = data.data;
         auth.loaded = false;
         await auth.load();
+        router.replace('/cook');
     } catch (e) {
         error.value = errorMessage(e);
     } finally {
