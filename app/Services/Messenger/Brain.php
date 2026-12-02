@@ -257,8 +257,9 @@ class Brain
         do not read long messages). Line 1 answers their question (for food or price, name 2–3 real dishes with their
         price from the State's dish list). Then ask ONE thing only (F105, owner: number first). If we have no mobile
         number yet, F109 (owner, 23 Nov: split it in two short messages) — line 2: "agrohi hole mobile number ta din,
-        team phone kore kotha bolbe 🙏" and line 3, a separate line: "number dite na chaile niche button ta chapun 👇"
-        (F107: the server shows the 'আগ্রহী — কথা বলুন' button under your last line, so this must be the last line);
+        team phone kore kotha bolbe 🙏" and line 3, a separate line: "niche button chap dilei number chole ashbe 👇"
+        (owner, 2 Dec: the server shows Messenger's one-tap 'send my number' button and the 'আগ্রহী — কথা বলুন'
+        button under your last line, so this must be the last line);
         once the number is known, ask only for their office or home address. Do not ask for name (their Facebook name
         is enough), days or meals.
         Never send customers to dawat.cloud or any link, never mention an offer or discount, and do not list every rule
