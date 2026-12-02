@@ -29,21 +29,29 @@ export async function phone(token, { width = 390, height = 844 } = {}) {
     return p;
 }
 export async function open(p, path, waitFor) {
-    await p.goto(BASE + path, { waitUntil: 'networkidle', timeout: 45000 });
+    // The app keeps a connection open (notifications), so "network idle" never comes.
+    await p.goto(BASE + path, { waitUntil: 'domcontentloaded', timeout: 45000 });
     if (waitFor) await p.waitForSelector(waitFor, { timeout: 20000 });
-    await p.waitForTimeout(400);
+    else await p.waitForTimeout(3000);
+    await p.waitForTimeout(500);
     return (await p.locator('body').innerText()).replace(/\s+/g, ' ');
 }
 export async function shot(p, name) {
     await p.screenshot({ path: `shots/${name}.jpg`, quality: 70, type: 'jpeg', fullPage: true });
 }
-export async function close(p) { await p.context().close(); }
+export async function close(p) { if (p) await p.context().close(); }
 export async function adminPage() {
     const p = await phone(undefined, { width: 1280, height: 900 });
-    await p.goto(BASE + '/admin/login', { waitUntil: 'networkidle' });
-    await p.fill('input[type=email]', 'admin@dawat.test');
-    await p.fill('input[type=password]', '123456');
-    await p.click('button[type=submit]');
-    await p.waitForURL(/\/admin(\/)?$/, { timeout: 30000 });
+    await p.goto(BASE + '/admin/login', { waitUntil: 'domcontentloaded' }); await p.waitForSelector('input[type=email]', { timeout: 30000 });
+    await p.waitForTimeout(2500); // let Livewire wire the form first
+    await p.locator('input[type=email]').first().pressSequentially('admin@dawat.test', { delay: 20 });
+    await p.locator('input[type=password]').first().pressSequentially('123456', { delay: 20 });
+    await p.locator('input[type=password]').first().press('Enter');
+    await p.waitForTimeout(8000);
+    if (p.url().includes('/login')) {
+        const txt = (await p.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 300);
+        await shot(p, 'admin-login');
+        throw new Error('অ্যাডমিন লগইন হয়নি: ' + txt);
+    }
     return p;
 }
