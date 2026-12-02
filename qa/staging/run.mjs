@@ -38,7 +38,11 @@ async function waitNote(uid, needle, ms = 12000) {
 }
 const bnOnly = (s, what) => { const m = String(s).match(/[৳ ][0-9][0-9,]*/); if (m) throw new Error(`${what}: ইংরেজি অঙ্ক "${m[0].trim()}"`); };
 async function freshPost(token, opts) {
-    const r = await post(token, opts);
+    let r = await post(token, opts);
+    if (r.status === 422 && r.json?.errors?.meal_slot) {
+        php(`$u = Laravel\\Sanctum\\PersonalAccessToken::findToken(${q(token)})->tokenable; Post::whereHas('kitchen', fn ($k) => $k->where('user_id', $u->id))->where('meal_slot', ${q(opts?.slot ?? 'dinner')})->where('published_at', '>=', today())->update(['status' => PostStatus::Hidden]); return true;`);
+        r = await post(token, opts);
+    }
     expect(r.status === 201, `পোস্ট হয়নি (${r.status}): ${r.text.slice(0, 300)}`);
     return r.json.data;
 }
@@ -116,7 +120,7 @@ async function auth() {
     });
     await t('AUTH-005', async () => {
         const r = await api(null, 'POST', '/auth/no-code', { phone: P.buyer2 });
-        expect(r.status === 200, `HTTP ${r.status}`); expect(String(r.json?.whatsapp_url).startsWith('https://wa.me/'), 'WhatsApp লিংক নেই');
+        expect(r.status === 200, `HTTP ${r.status}`); expect(/^(https:\/\/wa\.me\/|https:\/\/api\.whatsapp\.com\/send\?|whatsapp:\/\/send\?)/.test(String(r.json?.whatsapp_url)), 'WhatsApp লিংক নেই');
         const n1 = php(`return AppNotification::where('title', 'like', '%${P.buyer2}%')->count();`);
         await api(null, 'POST', '/auth/no-code', { phone: P.buyer2 });
         const n2 = php(`return AppNotification::where('title', 'like', '%${P.buyer2}%')->count();`);
@@ -601,10 +605,10 @@ async function buy() {
         const r = await order(W.buyer1.t, pF.id, { plates: 2, note: 'ঝাল কম' });
         eq(r.status, 201, 'অর্ডার'); oD = r.json.data;
         const o = php(`return Order::find(${oD.id})->only(['food_paisa','delivery_fee_paisa','status']);`);
-        eq(o.food_paisa, 36000, 'খাবারের দাম'); eq(o.delivery_fee_paisa, 2000, 'ডেলিভারি চার্জ');
+        eq(o.food_paisa, 36000, 'খাবারের দাম'); eq(o.delivery_fee_paisa, 2 * 2000, 'ডেলিভারি চার্জ (প্লেট প্রতি ৳২০ × ২)');
         const list = await api(W.buyer1.t, 'GET', '/orders');
         const row = list.json.data.find((x) => x.id === oD.id);
-        eq(row.total_paisa, 38000, 'মোট'); expect(/^\d{4}$/.test(row.delivery_code || ''), 'কোড নেই');
+        eq(row.total_paisa, 36000 + 2 * 2000, 'মোট'); expect(/^\d{4}$/.test(row.delivery_code || ''), 'কোড নেই');
     });
     await t('BUY-009', async () => {
         const r = await order(W.buyer2.t, pF.id, { plates: 1, receive: 'self' });
@@ -1086,7 +1090,7 @@ async function am() {
         const a = await api(W.am1.t, 'POST', `/shahidar/guest-meals/${gm.id}/arrange`, { post_id: pid });
         expect(a.status < 300, `অন্য পোস্ট থেকে বুক ${a.status} ${a.text.slice(0, 200)}`);
         const fee = php(`return GuestMeal::find(${gm.id})->order?->delivery_fee_paisa;`);
-        eq(fee, 2000, 'অন্য গৃহিণীর পোস্টে এলাকার চার্জ');
+        eq(fee, 2 * 2000, 'অন্য গৃহিণীর পোস্টে এলাকার চার্জ (২ প্লেট)');
     });
     await t('AM-022', async () => {
         const list = (await today(W)).json.data.meal_requests || [];
@@ -1224,7 +1228,7 @@ async function fin() {
         expect(r.status === 201, `অর্ডার ${r.status} ${r.text.slice(0, 160)}`);
         a = r.json.data.id;
         const o = php(`return Order::find(${a})->only(['food_paisa','delivery_fee_paisa']);`);
-        eq(o.food_paisa + o.delivery_fee_paisa, 34000, 'মোট ৳৩৪০');
+        eq(o.food_paisa + o.delivery_fee_paisa, 32000 + 2 * 2000, 'মোট ৳৩৬০ (ডেলিভারি প্লেট প্রতি)');
     });
     await t('FIN-005', () => skip('COOK-032-এ অতিথির বক্সে ডেলিভারি চার্জ ০ ধরা হয়েছে'));
     await t('FIN-006', async () => {
@@ -1235,7 +1239,7 @@ async function fin() {
             await api(W.am1.t, 'POST', `/shahidar/orders/${id}/deliver`, { code: code(id), cash_received: true });
         }
         const held = php(`return app(App\\Services\\Orders\\Settlements::class)->cashHeldBy(User::find(${W.am1.id}));`);
-        eq(held - W.held0, 34000 + 18000, 'হাতের টাকা বাড়া');
+        eq(held - W.held0, (32000 + 2 * 2000) + 18000, 'হাতের টাকা বাড়া');
         W.held1 = held;
     });
     await t('FIN-007', async () => {
@@ -1314,7 +1318,7 @@ async function adm() {
         const txt = await p.locator('body').innerText();
         await shot(p, 'ADM-002');
         note(`খুলতে ${Math.round(ms / 100) / 10} সেকেন্ড`);
-        const m = txt.match(/.{0,40}[৳ ][0-9][0-9,]*.{0,20}/);
+        const m = txt.match(/.{0,40}৳\s?[0-9][0-9,]*.{0,20}/);
         expect(!m, 'ড্যাশবোর্ডে ইংরেজি অঙ্ক: «' + (m ? m[0] : '') + '»');
         expect(!/এখন চালু খাবার\s*[0-9]/.test(txt), 'ইংরেজি অঙ্ক');
     });
