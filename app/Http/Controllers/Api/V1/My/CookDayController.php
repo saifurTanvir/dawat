@@ -1,0 +1,93 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1\My;
+
+use App\Enums\MealSlot;
+use App\Http\Controllers\Controller;
+use App\Models\Kitchen;
+use App\Models\Order;
+use App\Services\Kitchens\CookDay;
+use App\Services\Money\CookLedger;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+/** The simple cook journey's three pages: আজকের কাজ, টাকার হিসাব, পাওয়া টাকা. */
+class CookDayController extends Controller
+{
+    public function __construct(private readonly CookDay $day, private readonly CookLedger $ledger) {}
+
+    /** GET /api/v1/my/day */
+    public function show(Request $request): JsonResponse
+    {
+        return response()->json(['data' => $this->day->page($this->kitchen($request))]);
+    }
+
+    /** PUT /api/v1/my/day/tomorrow {serving} */
+    public function tomorrow(Request $request): JsonResponse
+    {
+        $kitchen = $this->kitchen($request);
+        $data = $request->validate(['serving' => ['required', 'boolean']]);
+        $this->day->setTomorrow($kitchen, (bool) $data['serving'], $request->user());
+
+        return response()->json([
+            'data' => $this->day->page($kitchen),
+            'message' => $data['serving'] ? 'ঠিক আছে, কাল আপনি খাবার দিচ্ছেন।' : 'ঠিক আছে, কাল আপনি খাবার দিচ্ছেন না। রাত ১২টার পর গ্রাহকদের জানানো হবে।',
+        ]);
+    }
+
+    /** POST /api/v1/my/day/menu {meal_slot, text} */
+    public function menu(Request $request): JsonResponse
+    {
+        $kitchen = $this->kitchen($request);
+        $data = $request->validate([
+            'meal_slot' => ['required', Rule::in(array_map(fn (MealSlot $s) => $s->value, CookDay::SLOTS))],
+            'text' => ['required', 'string', 'min:2', 'max:100'],
+        ]);
+        $slot = MealSlot::from($data['meal_slot']);
+        $this->day->sendMenu($kitchen, $slot, $data['text'], $request->user());
+
+        return response()->json(['data' => $this->day->page($kitchen), 'message' => 'পাঠানো হয়েছে। গ্রাহক দেখতে পাচ্ছেন আজ '.$slot->of().' কী রান্না।']);
+    }
+
+    /** POST /api/v1/my/day/ready {meal_slot} */
+    public function ready(Request $request): JsonResponse
+    {
+        $kitchen = $this->kitchen($request);
+        $data = $request->validate(['meal_slot' => ['required', Rule::in(array_map(fn (MealSlot $s) => $s->value, CookDay::SLOTS))]]);
+        $n = $this->day->ready($kitchen, MealSlot::from($data['meal_slot']));
+
+        return response()->json(['data' => $this->day->page($kitchen), 'message' => 'এলাকা ম্যানেজারকে জানানো হয়েছে খাবার তৈরি ('.Order::banglaDigits((string) $n).'টা বক্স)। উনি এসে নিয়ে যাবেন।']);
+    }
+
+    /** GET /api/v1/my/money */
+    public function money(Request $request): JsonResponse
+    {
+        $kitchen = $this->kitchen($request);
+
+        return response()->json(['data' => ['due' => $this->ledger->due($kitchen), 'paid' => $this->ledger->paid($kitchen)]]);
+    }
+
+    /** POST /api/v1/my/money/{order}/received */
+    public function received(Request $request, Order $order): JsonResponse
+    {
+        $kitchen = $this->kitchen($request);
+        $this->ledger->receive($kitchen, $order, $request->user());
+
+        return response()->json(['data' => ['due' => $this->ledger->due($kitchen), 'paid' => $this->ledger->paid($kitchen)], 'message' => 'লেখা হলো: টাকা বুঝে পেয়েছেন। ভুল হলে ১০ মিনিটের মধ্যে "পাওয়া টাকা"-তে গিয়ে ফেরাতে পারবেন।']);
+    }
+
+    /** POST /api/v1/my/money/{order}/undo */
+    public function undo(Request $request, Order $order): JsonResponse
+    {
+        $kitchen = $this->kitchen($request);
+        $this->ledger->undo($kitchen, $order, $request->user());
+
+        return response()->json(['data' => ['due' => $this->ledger->due($kitchen), 'paid' => $this->ledger->paid($kitchen)], 'message' => 'ফেরানো হলো — আবার "টাকার হিসাব"-এ আছে।']);
+    }
+
+    private function kitchen(Request $request): Kitchen
+    {
+        return $request->user()->kitchen ?? abort(404, 'আপনি এখনো রাঁধুনি হিসেবে নিবন্ধন করেননি।');
+    }
+}

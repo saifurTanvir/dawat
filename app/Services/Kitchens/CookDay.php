@@ -1,0 +1,323 @@
+<?php
+
+namespace App\Services\Kitchens;
+
+use App\Actions\PublishPost;
+use App\Enums\KitchenStatus;
+use App\Enums\MealSlot;
+use App\Enums\OrderStatus;
+use App\Enums\PostStatus;
+use App\Models\Kitchen;
+use App\Models\KitchenServeDay;
+use App\Models\Order;
+use App\Models\Pairing;
+use App\Models\Post;
+use App\Models\RoundStop;
+use App\Models\User;
+use App\Services\Orders\BookingPlanner;
+use App\Services\Posts\PostForCook;
+use App\Services\Push\Push;
+use App\Services\Regular\OfficeRounds;
+use App\Support\BnDate;
+use App\Support\ContactHours;
+use App\Support\DhakaTime;
+use App\Support\Roles;
+use Carbon\Carbon;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * The simple cook journey (owner, 3 Dec), page 1 "আজকের কাজ":
+ *
+ * - "কাল খাবার দেবেন?" — she can change it from 3pm to midnight the day before;
+ *   a day she did not answer carries her last answer (first time: yes). Just
+ *   after midnight a day she said no is applied: her regular customers are told
+ *   and the area manager finds someone else (BookingPlanner::cookOff).
+ * - For each meal with regular customers that day (lunch and dinner for now) she
+ *   writes what she is cooking and sends it by 10am. Sending posts it for her
+ *   (customers see it like any post and their boxes are booked). If she has not
+ *   sent it by 10am, it is posted as "আজকের ঘরের খাবার" so the food still goes.
+ * - "খাবার তৈরি" (lunch 10am–2pm, dinner 5pm–9pm) tells the area manager, and
+ *   marks her ready on today's office round.
+ *
+ * Her price is not typed: the admin sets it on the kitchen (regular_price_paisa);
+ * if empty, her last price for that meal is used.
+ */
+class CookDay
+{
+    /** Meals on this page for now. */
+    public const SLOTS = [MealSlot::Lunch, MealSlot::Dinner];
+
+    public const TOGGLE_FROM = '15:00';
+
+    public const MENU_UNTIL = '10:00';
+
+    public const READY = ['lunch' => ['10:00', '14:00'], 'dinner' => ['17:00', '21:00']];
+
+    public const AUTO_TITLE = 'আজকের ঘরের খাবার';
+
+    public function __construct(private readonly BookingPlanner $planner) {}
+
+    public static function now(): Carbon
+    {
+        return now(DhakaTime::TZ);
+    }
+
+    /** Is she cooking on this day? Her answer for the day, else her last answer before it, else yes. */
+    public static function serving(Kitchen $kitchen, string $date): bool
+    {
+        $row = KitchenServeDay::where('kitchen_id', $kitchen->id)->whereDate('date', '<=', $date)->orderByDesc('date')->first();
+
+        return $row?->serving ?? true;
+    }
+
+    /** 3pm to midnight: tomorrow's answer can be changed. */
+    public static function toggleOpen(?CarbonInterface $at = null): bool
+    {
+        return ($at ?? self::now())->format('H:i') >= self::TOGGLE_FROM;
+    }
+
+    public function setTomorrow(Kitchen $kitchen, bool $serving, ?User $by): void
+    {
+        if (! self::toggleOpen()) {
+            throw ValidationException::withMessages(['serving' => 'কালকের খাবারের কথা আজ বিকেল ৩টা থেকে রাত ১২টার মধ্যে বদলানো যায়।']);
+        }
+        KitchenServeDay::updateOrCreate(
+            ['kitchen_id' => $kitchen->id, 'date' => self::now()->addDay()->toDateString()],
+            ['serving' => $serving, 'set_by' => $by?->id],
+        );
+    }
+
+    /** Everything page 1 shows. */
+    public function page(Kitchen $kitchen): array
+    {
+        $now = self::now();
+        $today = $now->toDateString();
+        $tomorrow = $now->copy()->addDay()->toDateString();
+        $servingToday = self::serving($kitchen, $today);
+        $servingTomorrow = self::serving($kitchen, $tomorrow);
+        $hasCustomers = Pairing::open()->where('kitchen_id', $kitchen->id)->exists();
+
+        return [
+            'has_customers' => $hasCustomers,
+            'today' => [
+                'date' => $today,
+                'label' => 'আজ '.self::dayName($today),
+                'serving' => $servingToday,
+                'slots' => $servingToday ? $this->slots($kitchen, $now) : [],
+            ],
+            'tomorrow' => [
+                'date' => $tomorrow,
+                'label' => 'কাল '.self::dayName($tomorrow),
+                'serving' => $servingTomorrow,
+                'editable' => self::toggleOpen($now),
+                'opens' => ContactHours::clock(self::TOGGLE_FROM),
+                'customers' => collect(self::SLOTS)->mapWithKeys(fn (MealSlot $s) => [$s->value => [
+                    'label' => $s->label(),
+                    'people' => $this->planner->expected($kitchen, $s, $tomorrow)->count(),
+                ]])->all(),
+            ],
+            'menu_until' => ContactHours::clock(self::MENU_UNTIL),
+        ];
+    }
+
+    /** Today's meals with regular customers. */
+    private function slots(Kitchen $kitchen, Carbon $now): array
+    {
+        $clock = $now->format('H:i');
+
+        return collect(self::SLOTS)->map(function (MealSlot $slot) use ($kitchen, $clock) {
+            $waiting = $this->planner->expected($kitchen, $slot);
+            $boxes = $this->todayOrders($kitchen, $slot)->where('status', '!=', OrderStatus::Cancelled);
+            if ($waiting->isEmpty() && $boxes->isEmpty()) {
+                return null;
+            }
+            $post = self::todayPost($kitchen, $slot);
+            [$from, $to] = self::READY[$slot->value];
+            $collect = $boxes->filter(fn (Order $o) => in_array($o->status, [OrderStatus::Booked, OrderStatus::Asking], true) && ! $o->isSelfPickup() && $o->shahidar_id);
+            $readyAt = $boxes->whereNotNull('ready_at')->max('ready_at');
+
+            return [
+                'meal_slot' => $slot->value,
+                'label' => $slot->label(),
+                'people' => $waiting->count() + $boxes->whereNotNull('customer_id')->unique('customer_id')->count(),
+                'plates' => (int) $waiting->sum(fn (Pairing $p) => $p->customer->plates) + (int) $boxes->sum('plates'),
+                'menu' => $post && $post->title !== self::AUTO_TITLE ? $post->title : null,
+                'auto_posted' => $post?->title === self::AUTO_TITLE,
+                'can_send' => $clock < self::MENU_UNTIL,
+                'ready_from' => ContactHours::clock($from),
+                'ready_to' => ContactHours::clock($to),
+                'ready_open' => $clock >= $from && $clock < $to,
+                'can_ready' => $collect->isNotEmpty() && $readyAt === null,
+                'ready_at' => $readyAt ? Carbon::parse($readyAt)->toIso8601String() : null,
+            ];
+        })->filter()->values()->all();
+    }
+
+    /** "আজ কী রান্না করবেন": posts it for her, or changes the dish on what she already sent. */
+    public function sendMenu(Kitchen $kitchen, MealSlot $slot, string $text, ?User $by): Post
+    {
+        $text = trim(preg_replace('/\s+/u', ' ', $text));
+        if (self::now()->format('H:i') >= self::MENU_UNTIL) {
+            throw ValidationException::withMessages(['text' => 'আজকের রান্নার কথা সকাল ১০টার মধ্যে পাঠাতে হয়। আজ আর বদলানো যাবে না।']);
+        }
+        if (! self::serving($kitchen, BookingPlanner::today())) {
+            throw ValidationException::withMessages(['text' => 'আজ আপনি খাবার দিচ্ছেন না।']);
+        }
+
+        if ($post = self::todayPost($kitchen, $slot)) {
+            $post->update(['title' => $text]);
+
+            return $post;
+        }
+
+        $plates = (int) $this->planner->expected($kitchen, $slot)->sum(fn (Pairing $p) => $p->customer->plates);
+        if ($plates < 1) {
+            throw ValidationException::withMessages(['text' => 'আজ '.$slot->of().' আপনার কোনো গ্রাহক নেই।']);
+        }
+
+        return $this->post($kitchen, $slot, $text, $plates, $by);
+    }
+
+    /** "খাবার তৈরি": tells the area manager and marks her ready on today's office round. */
+    public function ready(Kitchen $kitchen, MealSlot $slot): int
+    {
+        [$from, $to] = self::READY[$slot->value] ?? [null, null];
+        $clock = self::now()->format('H:i');
+        if (! $from || $clock < $from || $clock >= $to) {
+            throw ValidationException::withMessages(['meal_slot' => $slot->label().'র "খাবার তৈরি" জানানো যায় '.ContactHours::clock($from).' থেকে '.ContactHours::clock($to).'-এর মধ্যে।']);
+        }
+        $n = app(CookActions::class)->ready($kitchen, $slot, null);
+
+        RoundStop::where('kitchen_id', $kitchen->id)->where('kind', OfficeRounds::PICKUP)->whereNull('picked_at')
+            ->whereHas('drop', fn ($d) => $d->whereDate('service_date', BookingPlanner::today())->where('meal_slot', $slot->value))
+            ->get()->each(fn (RoundStop $s) => app(OfficeRounds::class)->reply($s, 'ready'));
+
+        return $n;
+    }
+
+    /**
+     * Just after midnight: a cook who said "no" for today — her regular customers
+     * are told and the area manager finds someone else.
+     *
+     * @return int customers told
+     */
+    public function applyDaysOff(): int
+    {
+        $today = BookingPlanner::today();
+        $told = 0;
+        Kitchen::whereIn('id', Pairing::open()->select('kitchen_id'))->get()
+            ->reject(fn (Kitchen $k) => self::serving($k, $today))
+            ->each(function (Kitchen $k) use (&$told) {
+                foreach (MealSlot::cases() as $slot) {
+                    $told += $this->planner->cookOff($k, $slot)->count();
+                }
+            });
+
+        return $told;
+    }
+
+    /** 9am: "আজ কী রান্না করবেন?" to cooks who have not sent it yet. */
+    public function remind(): int
+    {
+        $n = 0;
+        foreach ($this->servingToday() as $k) {
+            $slots = collect(self::SLOTS)->filter(fn (MealSlot $s) => ! self::todayPost($k, $s) && $this->planner->expected($k, $s)->isNotEmpty());
+            if ($slots->isEmpty()) {
+                continue;
+            }
+            $what = $slots->map(fn (MealSlot $s) => $s->label())->implode(' আর ');
+            Push::toUser($k->user_id, "আজ {$what}ে কী রান্না করবেন?", 'সকাল ১০টার মধ্যে অ্যাপে লিখে পাঠান — গ্রাহক দেখে খুশি হবেন।', '/cook', 'cook-menu-'.BookingPlanner::today());
+            $n++;
+        }
+
+        return $n;
+    }
+
+    /** 10am: meals still without a post are posted as "আজকের ঘরের খাবার" so the boxes are booked. */
+    public function closeMenus(): int
+    {
+        $n = 0;
+        foreach ($this->servingToday() as $k) {
+            foreach (self::SLOTS as $slot) {
+                $plates = (int) $this->planner->expected($k, $slot)->sum(fn (Pairing $p) => $p->customer->plates);
+                if ($plates < 1 || self::todayPost($k, $slot) || PostForCook::offToday($k->id, $slot)) {
+                    continue;
+                }
+                try {
+                    $this->post($k, $slot, self::AUTO_TITLE, $plates, null);
+                    $n++;
+                } catch (ValidationException $e) {
+                    report($e);
+                }
+            }
+        }
+
+        return $n;
+    }
+
+    /** Her price per plate: the admin's price for her, else her last price for this meal. */
+    public static function price(Kitchen $kitchen, MealSlot $slot): ?int
+    {
+        return $kitchen->regular_price_paisa
+            ?: Post::where('kitchen_id', $kitchen->id)->where('meal_slot', $slot->value)->latest('id')->value('price_paisa')
+            ?: Post::where('kitchen_id', $kitchen->id)->latest('id')->value('price_paisa');
+    }
+
+    public static function todayPost(Kitchen $kitchen, MealSlot $slot): ?Post
+    {
+        return Post::where('kitchen_id', $kitchen->id)->where('meal_slot', $slot->value)
+            ->where('status', '!=', PostStatus::Hidden)
+            ->where('published_at', '>=', DhakaTime::startOfDay())->latest('id')->first();
+    }
+
+    public static function dayName(string $date): string
+    {
+        $d = Carbon::parse($date, DhakaTime::TZ);
+
+        return ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার', 'শনিবার'][$d->dayOfWeek].', '.BnDate::day($d);
+    }
+
+    private function post(Kitchen $kitchen, MealSlot $slot, string $title, int $plates, ?User $by): Post
+    {
+        $price = self::price($kitchen, $slot);
+        if (! $price) {
+            User::role(Roles::ADMIN)->pluck('id')->each(fn ($id) => Push::toUser($id, "{$kitchen->display_name}-এর দাম ঠিক করা নেই",
+                'রান্নাঘরে "নিয়মিত খাবারের দাম" দিন, না হলে ওনার খাবার পোস্ট হবে না।', '/admin/kitchens/'.$kitchen->id.'/edit', 'kitchen-price-'.$kitchen->id));
+            throw ValidationException::withMessages(['text' => 'আপনার খাবারের দাম এখনো ঠিক করা হয়নি। দাওয়াত টিমকে জানানো হয়েছে — ঠিক হলেই পাঠাতে পারবেন।']);
+        }
+
+        if ($kitchen->status !== KitchenStatus::Approved || ! $kitchen->isSetUp()) {
+            throw ValidationException::withMessages(['text' => 'আপনার রান্নাঘর এখনো পুরো চালু হয়নি। দাওয়াত টিম ঠিক করে দেবে।']);
+        }
+        $post = app(PublishPost::class)->handle($kitchen, [
+            'title' => $title,
+            'price_taka' => intdiv($price, 100),
+            'plates_total' => $plates,
+            'meal_slot' => $slot->value,
+            'available_hours' => 3,
+        ], [], $by ? 'cook' : 'auto', $by);
+        if (! $by) {
+            Push::toUser($kitchen->user_id, 'আজ '.$slot->of().' রান্নার কথা আসেনি',
+                'সকাল ১০টার মধ্যে না আসায় "'.self::AUTO_TITLE.'" নামে গ্রাহককে জানানো হয়েছে। খাবার যথারীতি যাবে।', '/cook', 'cook-auto-'.$post->id);
+        }
+
+        return $post;
+    }
+
+    /** @return Collection<int, Order> */
+    private function todayOrders(Kitchen $kitchen, MealSlot $slot): Collection
+    {
+        return Order::where('kitchen_id', $kitchen->id)->whereDate('service_date', BookingPlanner::today())->where('meal_slot', $slot->value)->get();
+    }
+
+    /** @return Collection<int, Kitchen> */
+    private function servingToday(): Collection
+    {
+        $today = BookingPlanner::today();
+
+        return Kitchen::whereIn('id', Pairing::open()->select('kitchen_id'))->with('user')->get()
+            ->filter(fn (Kitchen $k) => self::serving($k, $today));
+    }
+}

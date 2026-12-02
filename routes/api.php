@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\V1\ImpersonationController;
 use App\Http\Controllers\Api\V1\KitchenContactController;
 use App\Http\Controllers\Api\V1\KitchenController;
 use App\Http\Controllers\Api\V1\MeController;
+use App\Http\Controllers\Api\V1\My\CookDayController;
 use App\Http\Controllers\Api\V1\My\MyBookingController;
 use App\Http\Controllers\Api\V1\My\MyMenuController;
 use App\Http\Controllers\Api\V1\My\MyMenuNoticeController;
@@ -135,6 +136,14 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
 
         // F26: the cook's regular bookings today
+        // Simple cook journey (staging first): আজকের কাজ, টাকার হিসাব, পাওয়া টাকা.
+        Route::get('/my/day', [CookDayController::class, 'show'])->name('my.day');
+        Route::put('/my/day/tomorrow', [CookDayController::class, 'tomorrow'])->name('my.day.tomorrow');
+        Route::post('/my/day/menu', [CookDayController::class, 'menu'])->middleware(['can:publish-posts', 'throttle:comments'])->name('my.day.menu');
+        Route::post('/my/day/ready', [CookDayController::class, 'ready'])->middleware(['can:publish-posts', 'throttle:comments'])->name('my.day.ready');
+        Route::get('/my/money', [CookDayController::class, 'money'])->name('my.money');
+        Route::post('/my/money/{order}/received', [CookDayController::class, 'received'])->middleware('throttle:comments')->name('my.money.received');
+        Route::post('/my/money/{order}/undo', [CookDayController::class, 'undo'])->middleware('throttle:comments')->name('my.money.undo');
         Route::get('/my/bookings', [MyBookingController::class, 'index'])->name('my.bookings.index');
         Route::post('/my/bookings/ready', [MyBookingController::class, 'ready'])->middleware('can:publish-posts')->name('my.bookings.ready');
         Route::post('/my/bookings/off', [MyBookingController::class, 'off'])->middleware('can:publish-posts')->name('my.bookings.off');

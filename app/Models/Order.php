@@ -73,6 +73,12 @@ class Order extends Model
         return $this->belongsTo(Bill::class);
     }
 
+    /** Simple cook journey: the payout this box was paid to the cook in. */
+    public function cookSettlement(): BelongsTo
+    {
+        return $this->belongsTo(Settlement::class, 'cook_settlement_id');
+    }
+
     public function post(): BelongsTo
     {
         return $this->belongsTo(Post::class);
