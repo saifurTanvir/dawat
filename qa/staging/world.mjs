@@ -51,7 +51,7 @@ export function buildWorld() {
         }
         foreach (['buyer1', 'buyer2', 'buyer3', 'buyer4', 'buyer5'] as $i => $key) {
             $ph = '0174000000' . ($i + 1);
-            $u = qa_user($ph, 'ক্রেতা ' . ($i + 1) . ' (QA)', Roles::BUYER);
+            $u = qa_user($ph, ['ক্রেতা এক', 'ক্রেতা দুই', 'ক্রেতা তিন', 'ক্রেতা চার', 'ক্রেতা পাঁচ'][$i] . ' (QA)', Roles::BUYER);
             $out[$key] = ['id' => $u->id, 't' => qa_token($u)];
         }
         return $out;
@@ -73,4 +73,23 @@ export function regular(W, key, phone, name, cookKey, extra = {}) {
     `);
     W[key] = r;
     return r;
+}
+
+/** A fresh approved cook with a pin, nobody paired: every test that pairs gets its own. */
+export function newCook(label = 'QA') {
+    return php(`$n = qa_seq(); [$u, $k] = qa_cook('0172' . str_pad((string) (5000 + $n), 7, '0', STR_PAD_LEFT), ${q(label)} . ' ' . $n . ' (QA)', ${q(label)} . ' রান্নাঘর ' . $n, 23.7872 + $n / 20000, 90.4268 - $n / 20000);
+        return ['id' => $u->id, 'k' => $k->id, 't' => qa_token($u), 'name' => $k->display_name, 'phone' => $u->phone];`);
+}
+/** A fresh buyer with a name. */
+export function newBuyer(label = 'ক্রেতা') {
+    return php(`$n = qa_seq(); $u = qa_user('0174' . str_pad((string) (5000 + $n), 7, '0', STR_PAD_LEFT), ${q(label)} . ' (QA)', Roles::BUYER); return ['id' => $u->id, 't' => qa_token($u), 'phone' => $u->phone];`);
+}
+/** A fresh regular customer paired with a fresh (or given) cook. */
+export function newReg(W, label, extra = {}, cook = null) {
+    const c = cook || newCook(label + 'র গৃহিণী');
+    const key = 'c' + c.k;
+    W[key] = c;
+    const phone = php(`return '0173' . str_pad((string) (5000 + qa_seq()), 7, '0', STR_PAD_LEFT);`);
+    const r = regular(W, 'r' + c.k + '_' + phone.slice(-3), phone, label + ' (QA)', key, extra);
+    return { ...r, phone, cook: c };
 }
