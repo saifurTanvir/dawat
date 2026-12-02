@@ -459,8 +459,12 @@ async function cook() {
         regular(W, 'regOffDay', '01730000021', 'রান্না-নেই গ্রাহক (QA)', 'cookE');
         const r = await api(W.cookE.t, 'POST', '/my/bookings/off', { meal_slot: 'dinner' });
         expect(r.status < 300, `HTTP ${r.status} ${r.text.slice(0, 200)}`);
-        await sleep(1500);
-        const n = JSON.stringify(notes(W.regOffDay.uid, 3)) + JSON.stringify(sms('01730000021'));
+        // The notice goes out in the background: look for up to 15 s.
+        let n = '';
+        for (let i = 0; i < 15 && !n.includes('রান্না'); i++) {
+            await sleep(1000);
+            n = JSON.stringify(notes(W.regOffDay.uid, 3)) + JSON.stringify(sms('01730000021'));
+        }
         has(n, 'রান্না', 'গ্রাহক খবর পাননি');
     });
     await t('COOK-031', async () => {
