@@ -6,6 +6,7 @@ use App\Filament\Pages\Dashboard;
 use App\Filament\Support\LetterAvatars;
 use App\Http\Controllers\Admin\QrCodeController;
 use App\Http\Controllers\Admin\StickerSheetController;
+use Filament\Forms\Components\Select;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -13,6 +14,7 @@ use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -24,6 +26,16 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
 {
+    /** Field and filter names that pick an area or a zone. */
+    public const AREA_PICKERS = ['area', 'area_id', 'area_ids', 'zone', 'reachAreas', 'reach_area_ids'];
+
+    public function boot(): void
+    {
+        // F137: every area / zone dropdown in the admin can be filtered by typing a few letters.
+        Select::configureUsing(fn (Select $select) => in_array($select->getName(), self::AREA_PICKERS, true) ? $select->searchable() : null);
+        SelectFilter::configureUsing(fn (SelectFilter $filter) => in_array($filter->getName(), self::AREA_PICKERS, true) ? $filter->searchable() : null);
+    }
+
     public function panel(Panel $panel): Panel
     {
         return $panel
