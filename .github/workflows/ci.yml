@@ -1,9 +1,14 @@
 name: CI
 
+# Runs on pull requests (that is what is checked before merging) and on main /
+# develop (the deploy waits for it). Not on every branch push: a branch with a
+# PR was tested twice for nothing, and GitHub minutes are limited once the repo
+# is private. Run it by hand from the Actions tab for a branch without a PR.
 on:
   push:
-    branches: ['**']
+    branches: [main, develop]
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
