@@ -117,10 +117,7 @@
 
             <div>
                 <label for="r-area" class="mb-1 block font-semibold">এলাকা</label>
-                <select id="r-area" v-model.number="form.area_id" class="field">
-                    <option :value="null" disabled>বেছে নিন</option>
-                    <option v-for="a in areas" :key="a.id" :value="a.id">{{ a.name }}</option>
-                </select>
+                <AreaPicker id="r-area" v-model="form.area_id" :areas="areas" placeholder="বেছে নিন" />
                 <p v-if="err('area_id')" class="error-text">{{ err('area_id') }}</p>
             </div>
 
@@ -230,6 +227,7 @@
 </template>
 
 <script setup>
+import AreaPicker from '@/components/AreaPicker.vue';
 import { ask } from '@/lib/ask';
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import BoxSteps from '@/components/BoxSteps.vue';
