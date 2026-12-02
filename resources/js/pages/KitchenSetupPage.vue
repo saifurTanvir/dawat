@@ -23,12 +23,7 @@
             <fieldset>
                 <legend class="font-semibold">এলাকা</legend>
                 <p class="mt-1 text-sm text-muted">ক্রেতারা এলাকা বেছে খাবার খোঁজেন। পিন দিলে কাছের এলাকা নিজে থেকে বাছাই হবে।</p>
-                <select v-model="areaId" class="field mt-2" aria-label="এলাকা">
-                    <option :value="null" disabled>এলাকা বেছে নিন</option>
-                    <option v-for="area in areas" :key="area.id" :value="area.id">
-                        {{ area.name }}<template v-if="area.distance_m != null"> ({{ distanceText(area.distance_m) }})</template>
-                    </option>
-                </select>
+                <AreaPicker id="k-area" v-model="areaId" :areas="areas" class="mt-2" />
                 <p v-if="fieldError('area_id')" class="error-text" role="alert">{{ fieldError('area_id') }}</p>
             </fieldset>
 
@@ -58,12 +53,12 @@
 </template>
 
 <script setup>
+import AreaPicker from '@/components/AreaPicker.vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import ContactNumberCard from '@/components/ContactNumberCard.vue';
 import MapPicker from '@/components/MapPicker.vue';
 import { api, errorMessage } from '@/lib/api';
-import { distanceText } from '@/lib/format';
 
 const router = useRouter();
 

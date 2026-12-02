@@ -44,10 +44,7 @@
             <p v-if="locateError" class="error-text" role="alert">{{ locateError }}</p>
 
             <label for="area" class="mt-6 mb-2 block font-semibold">অথবা এলাকা বেছে নিন</label>
-            <select id="area" class="field" :value="feed.areaSlug ?? ''" @change="pickArea($event.target.value)">
-                <option value="" disabled>এলাকা</option>
-                <option v-for="a in areas" :key="a.slug" :value="a.slug">{{ a.name }}</option>
-            </select>
+            <AreaPicker id="area" :model-value="feed.areaSlug ?? null" :areas="areas" value-key="slug" placeholder="এলাকা" @update:model-value="pickArea" />
         </div>
 
         <template v-else>
@@ -180,6 +177,7 @@
 </template>
 
 <script setup>
+import AreaPicker from '@/components/AreaPicker.vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import ChoiceChip from '@/components/ChoiceChip.vue';
