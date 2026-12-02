@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Areas;
 
 use App\Filament\Resources\Areas\Pages\ManageAreas;
+use App\Filament\Resources\Kitchens\KitchenResource;
 use App\Filament\Support\FeatureGate;
 use App\Filament\Support\FeeFields;
 use App\Models\Area;
@@ -81,7 +82,10 @@ class AreaResource extends Resource
                 TextColumn::make('name')->label('নাম')->searchable()->weight('semibold'),
                 TextColumn::make('slug')->label('লিংক'),
                 TextColumn::make('radius_m')->label('ব্যাসার্ধ')->suffix(' মি'),
-                TextColumn::make('kitchens_count')->label('রান্নাঘর')->counts('kitchens'),
+                TextColumn::make('kitchens_count')->label('রান্নাঘর')->counts('kitchens')
+                    // Owner, 3 Dec: tap the number to see that area's kitchens.
+                    ->color('primary')->weight('bold')
+                    ->url(fn (Area $record) => KitchenResource::getUrl('index', ['filters' => ['area' => ['value' => $record->getKey()]]])),
                 TextColumn::make('shahidars.name')->label('এলাকা ম্যানেজার')->badge()->color('success')->placeholder('—'),
                 IconColumn::make('is_active')->label('চালু')->boolean(),
                 // F111: tap to add or remove an area from the customer form's list
