@@ -157,9 +157,11 @@ class Graph
         $message = ['text' => mb_substr($text, 0, 1900), 'metadata' => self::METADATA];
         if ($quickReplies) {
             // F107: tap-to-answer buttons under the message (title at most 20 characters).
-            $message['quick_replies'] = collect($quickReplies)->map(fn ($title, $payload) => [
-                'content_type' => 'text', 'title' => mb_substr($title, 0, 20), 'payload' => $payload,
-            ])->values()->all();
+            // Owner, 2 Dec: Agent::PHONE_PAYLOAD is Messenger's own one-tap "send my phone number" button.
+            $message['quick_replies'] = collect($quickReplies)->map(fn ($title, $payload) => $payload === Agent::PHONE_PAYLOAD
+                ? ['content_type' => 'user_phone_number']
+                : ['content_type' => 'text', 'title' => mb_substr($title, 0, 20), 'payload' => $payload],
+            )->values()->all();
         }
 
         return $this->post(['recipient' => ['id' => $psid], 'messaging_type' => 'RESPONSE', 'message' => $message]);

@@ -712,7 +712,9 @@ class MessengerBotTest extends TestCase
         $withButtons = collect(Http::recorded())->map(fn ($pair) => $pair[0])
             ->filter(fn (Request $r) => str_contains($r->url(), '/me/messages') && isset($r['message']['quick_replies']));
         $this->assertCount(1, $withButtons); // only under the last line
-        $this->assertSame(Agent::TALK_BUTTON, $withButtons->first()['message']['quick_replies'][0]['title']);
+        // Owner, 2 Dec: first Messenger's one-tap "send my number", then the talk button.
+        $this->assertSame('user_phone_number', $withButtons->first()['message']['quick_replies'][0]['content_type']);
+        $this->assertSame(Agent::TALK_BUTTON, $withButtons->first()['message']['quick_replies'][1]['title']);
 
         $this->hook([$this->text('PT', Agent::TALK_BUTTON, 'mid.t2')]);
         $this->fake([]);

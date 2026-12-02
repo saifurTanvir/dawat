@@ -333,6 +333,12 @@ class Agent
 
     public const TALK_PAYLOAD = 'CUSTOMER_TALK';
 
+    /**
+     * Owner, 2 Dec: the office-lunch ad's people came to Messenger and nobody gave a number. Messenger's own
+     * "share my phone number" button sends the number from their Facebook profile with one tap.
+     */
+    public const PHONE_PAYLOAD = '__USER_PHONE_NUMBER__';
+
     /** F103: whether the bot asks cooks for their home pin at all. */
     public static function asksPins(): bool
     {
@@ -551,7 +557,7 @@ class Agent
             return [];
         }
 
-        return [self::TALK_PAYLOAD => self::TALK_BUTTON];
+        return [self::PHONE_PAYLOAD => 'নম্বর দিন', self::TALK_PAYLOAD => self::TALK_BUTTON];
     }
 
     private function callList(MessengerThread $thread, ?string $reason): void
