@@ -50,6 +50,53 @@ async function freshPost(token, opts) {
 // ======================================================================
 async function main() {
     // Read-only look at the server: memory, CPUs, disk, docker (for OSRM). Changes nothing.
+    // F141 demo (staging only, no reset): the test cook 01800000001 gets a price, two
+    // regular customers, a few delivered boxes (late Nov paid, Dec due). Changes nothing else.
+    if (ONLY.includes('DEMO141')) {
+        const out = php(`
+            $area = qa_area(); $area->update(['for_customers' => true]);
+            $cook = User::where('phone', '01800000001')->firstOrFail();
+            $k = Kitchen::where('user_id', $cook->id)->firstOrFail();
+            $k->update(['regular_price_paisa' => 12000]);
+            $am = qa_user('01711000001', 'করিম (QA)', Roles::SHAHIDAR); $am->shahidarAreas()->syncWithoutDetaching([$area->id]);
+            $made = [];
+            foreach ([['01730000101', 'নিয়মিত গ্রাহক এক', 'lunch'], ['01730000102', 'নিয়মিত গ্রাহক দুই', 'dinner']] as [$ph, $n, $slot]) {
+                $c = App\\Models\\Customer::whereHas('user', fn ($q) => $q->where('phone', $ph))->first();
+                if (! $c) {
+                    $c = App\\Filament\\Resources\\Customers\\CustomerResource::createCustomer(['phone' => $ph, 'name' => $n, 'area_id' => $area->id,
+                        'address' => 'বাসা ৫, রোড ২, উত্তর বাড্ডা', 'meal_slots' => [$slot], 'plates' => 1, 'weekdays' => [0, 1, 2, 3, 4, 5, 6],
+                        'billing' => 'each', 'welcome_sms' => false]);
+                    $c->location = GeoPoint::make(23.7870, 90.4270); $c->save();
+                    $c->user->forceFill(['phone_verified_at' => now()])->save();
+                }
+                if (! App\\Models\\Pairing::open()->where('customer_id', $c->id)->exists()) {
+                    app(App\\Actions\\PairCustomer::class)($c, $k, $am, qa_admin());
+                }
+                $made[] = $c->id;
+            }
+            $day = app(App\\Services\\Kitchens\\CookDay::class);
+            $dishes = ['ভাত, ডাল, মুরগির ঝোল', 'খিচুড়ি, ডিম ভুনা', 'ভাত, রুই মাছ, সবজি', 'পোলাও, গরুর মাংস', 'ভাত, শুঁটকি ভর্তা, ডাল'];
+            $boxes = 0;
+            foreach (['2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02'] as $i => $d) {
+                foreach (['lunch', 'dinner'] as $slot) {
+                    if (Order::where('kitchen_id', $k->id)->whereDate('service_date', $d)->where('meal_slot', $slot)->exists()) continue;
+                    Carbon\\Carbon::setTestNow(Carbon\\Carbon::parse($d . ' 08:30', 'Asia/Dhaka'));
+                    $day->sendMenu($k, App\\Enums\\MealSlot::from($slot), $dishes[$i], $cook);
+                    $boxes += Order::where('kitchen_id', $k->id)->whereDate('service_date', $d)->where('meal_slot', $slot)
+                        ->update(['status' => App\\Enums\\OrderStatus::Delivered]);
+                }
+            }
+            Carbon\\Carbon::setTestNow(Carbon\\Carbon::parse('2026-11-30 21:00', 'Asia/Dhaka'));
+            $ledger = app(App\\Services\\Money\\CookLedger::class);
+            $paid = 0;
+            foreach (Order::where('kitchen_id', $k->id)->whereDate('service_date', '<=', '2026-11-30')->whereNull('cook_settlement_id')->where('status', App\\Enums\\OrderStatus::Delivered)->get() as $o) { $ledger->receive($k, $o, $cook); $paid++; }
+            Carbon\\Carbon::setTestNow();
+            return ['kitchen' => $k->id, 'customers' => $made, 'boxes' => $boxes, 'paid' => $paid,
+                'due' => $ledger->due($k->fresh())['total_paisa'], 'page' => $day->page($k->fresh())];
+        `);
+        console.log('__DEMO__' + JSON.stringify(out));
+        return;
+    }
     if (ONLY.includes('INFO')) {
         const info = php(`$m = []; foreach (file('/proc/meminfo') as $l) { [$k, $v] = array_map('trim', explode(':', $l, 2)); if (in_array($k, ['MemTotal','MemAvailable','SwapTotal','SwapFree'])) $m[$k] = (int) round(((int) $v) / 1024) . ' MB'; }
             $load = sys_getloadavg();
