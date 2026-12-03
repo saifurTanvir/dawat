@@ -50,6 +50,30 @@ async function freshPost(token, opts) {
 // ======================================================================
 async function main() {
     // Read-only look at the server: memory, CPUs, disk, docker (for OSRM). Changes nothing.
+    // Owner's test numbers (3 Dec): cooks 0170000000x, customers 0180000000x, area managers
+    // (delivery) 0160000000x, admin 01300000001. Moves the demo people onto them; nothing else changes.
+    if (ONLY.includes('RENUMBER')) {
+        const out = php(`
+            $map = ['01900000000' => '01300000001', '01800000001' => '01700000001', '01810000001' => '01700000002',
+                '01810000003' => '01700000003', '01810000004' => '01700000004', '01810000005' => '01700000005',
+                '01800000002' => '01700000006', '01711000001' => '01600000001',
+                '01730000101' => '01800000016', '01730000102' => '01800000017', '01800000003' => '01800000018'];
+            for ($j = 1; $j <= 15; $j++) $map['017320000'.str_pad((string) $j, 2, '0', STR_PAD_LEFT)] = '018000000'.str_pad((string) $j, 2, '0', STR_PAD_LEFT);
+            $moved = [];
+            DB::transaction(function () use ($map, &$moved) {
+                $users = User::whereIn('phone', array_keys($map))->get()->keyBy('phone');
+                // Anyone already sitting on a new number (and not being moved) steps aside first.
+                foreach (User::whereIn('phone', array_values($map))->whereNotIn('phone', array_keys($map))->get() as $u) {
+                    $u->forceFill(['phone' => '0199'.substr($u->phone, 4)])->save(); $moved[] = 'aside '.$u->name;
+                }
+                foreach ($users as $old => $u) $u->forceFill(['phone' => 'tmp'.$u->id])->save();
+                foreach ($users as $old => $u) { $u->forceFill(['phone' => $map[$old]])->save(); $moved[] = $old.' → '.$map[$old].' '.$u->name; }
+            });
+            return $moved;
+        `);
+        console.log('__DEMO__' + JSON.stringify(out));
+        return;
+    }
     // Area-manager demo (staging only, no reset): area manager করিম (01711000001) with 3
     // offices × 5 customers, and 5 cooks who feed 1, 5, 3, 3 and 3 of them. Tonight's dinner
     // is booked (menus sent as if at 9am), so the office rounds can be walked right away.
