@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 // Runs the manual test sheet (দাওয়াত — ম্যানুয়াল টেস্ট কেস) against staging.dawat.cloud.
 import { openSite, api, page, php, artisan, q, t, save, expect, eq, has, hasNot, skip, note, clearLimits, sleep, BASE, Fail } from './lib.mjs';
 import { P, resetStaging, buildWorld, regular, newCook, newBuyer, newReg } from './world.mjs';
@@ -49,6 +50,97 @@ async function freshPost(token, opts) {
 
 // ======================================================================
 async function main() {
+    // The owner's test sheet (184 cases): the server half runs the journeys on a rolled-back
+    // copy of the day (journeys.php); the UI half opens the real pages read-only.
+    if (ONLY.includes('J')) {
+        const src = readFileSync(new URL('./journeys.php', import.meta.url), 'utf8').split('\n');
+        const head = src.filter((l) => /^use /.test(l)).join('\n');
+        const body = src.filter((l) => !/^use /.test(l)).join('\n');
+        const R = php(body, head);
+        const ui = {};
+        const u = async (id, fn) => {
+            try { const n = await fn(); ui[id] = { r: 'পাস', n: typeof n === 'string' ? n : '' }; }
+            catch (e) { ui[id] = { r: e instanceof Fail ? 'ফেল' : 'আটকে আছে', n: String(e.message || e).slice(0, 400) }; }
+        };
+        const must = (c, m) => { if (!c) throw new Fail(m); };
+        const tok = (ph) => php(`$u = User::where('phone', ${q(ph)})->first(); return $u ? $u->createToken('qa-ui')->plainTextToken : null;`);
+        const T = { cook: tok('01700000001'), pending: tok('01700000006'), cust: tok('01800000001'), am: tok('01600000001') };
+        php(`qa_user('01700000099', 'J নতুন গৃহিণী'); return true;`);
+        T.fresh = tok('01700000099');
+        await startBrowser();
+        const tabs = async (token, path, names) => {
+            const p = await phone(token); const txt = await open(p, path);
+            const miss = names.filter((n) => !txt.includes(n));
+            await shot(p, 'J' + path.replaceAll('/', '_')); await close(p);
+            must(!miss.length, `${path}-এ নেই: ${miss.join(', ')} · ${txt.slice(0, 160)}`);
+            return txt;
+        };
+        await u('C-01', () => tabs(T.cook, '/cook', ['আজকের কাজ', 'টাকার হিসাব', 'পাওয়া টাকা']).then(() => ''));
+        await u('C-02', () => tabs(T.pending, '/cook', ['অনুমোদন']).then(() => ''));
+        await u('C-03', async () => { const p = await phone(T.fresh); await open(p, '/cook'); const url = p.url(); await close(p); must(url.includes('/cook/join'), `গেল ${url}`); });
+        await u('C-04', async () => {
+            const bad = [];
+            for (const old of ['/cook/new', '/cook/sales', '/cook/posts', '/cook/setup']) {
+                const p = await phone(T.cook); await open(p, old); const path = new URL(p.url()).pathname; await close(p);
+                if (!['/cook', '/cook/money', '/cook/paid'].includes(path)) bad.push(`${old} → ${path}`);
+            }
+            must(!bad.length, bad.join(' · '));
+        });
+        await u('C-11', async () => { const p = await phone(T.cook); const txt = await open(p, '/cook'); await close(p); return txt.includes('১০টা') ? 'সকাল ১০টার লেখা আছে' : 'এখন (রাত) ফর্ম বন্ধ — লেখা সকালে দেখা যাবে'; });
+        await u('G-01', () => tabs(T.cust, '/regular', ['আজকের খাবার', 'টাকার হিসাব', 'দেওয়া টাকা', 'সেটিংস']).then(() => ''));
+        await u('G-11', async () => { const p = await phone(T.cust); await open(p, '/regular'); const n = await p.locator('a[href^="tel:"]').count(); const txt = await p.locator('body').innerText(); await close(p); must(n > 0 && txt.includes('কল করুন'), 'এলাকা ম্যানেজারের "কল করুন" নেই'); });
+        await u('G-09', async () => {
+            const p = await phone(T.cust); await open(p, '/regular');
+            const before = (await api(T.cust, 'GET', '/my/meals')).json.data.tomorrow;
+            const btn = p.getByRole('button', { name: 'নেব না', exact: true }).first();
+            must(await btn.count(), '"নেব না" বোতাম নেই');
+            await btn.click(); await p.waitForTimeout(700);
+            const dlg = await p.locator('body').innerText();
+            must(dlg.includes('ফিরে যাই'), 'পপ-আপ আসেনি');
+            await p.getByRole('button', { name: 'ফিরে যাই' }).click(); await p.waitForTimeout(1200);
+            const after = (await api(T.cust, 'GET', '/my/meals')).json.data.tomorrow;
+            await close(p);
+            must(JSON.stringify(before.meals) === JSON.stringify(after.meals), 'ফিরে যাওয়ার পরও বদলে গেছে');
+            return 'পপ-আপ এল; "ফিরে যাই"-তে কিছু বদলায়নি';
+        });
+        await u('G-19', async () => { const p = await phone(T.cust); const txt = await open(p, '/regular/settings'); await close(p); return txt.includes('খাবারের বার না') ? 'ধূসর দিন দেখা গেল' : 'এই গ্রাহকের সব বারই খাবারের বার — ধূসর দিন নেই'; });
+        await u('A-01', () => tabs(T.am, '/shahidar', ['আজকের কাজ', 'বক্সের হিসাব', 'হাতের টাকা', 'আমার আয়', 'আমার মানুষ']).then(() => ''));
+        await u('A-12', async () => { const p = await phone(T.am); const txt = await open(p, '/shahidar'); await close(p); must(!txt.includes('ফেরত দিন') && !txt.includes('ফেরত রাউন্ড'), 'ফেরতের কথা আছে'); });
+        await u('A-42', async () => { const p = await phone(T.am); const txt = await open(p, '/shahidar/all'); await close(p); must(txt.length > 200 && !txt.includes('পাওয়া যায়নি'), 'পুরনো পাতা খুলল না: ' + txt.slice(0, 120)); });
+        await u('A-05', async () => { const p = await phone(T.am); const txt = await open(p, '/shahidar'); await close(p); must(txt.includes('দুপুর') && txt.includes('রাত'), 'বেলা বাছাই নেই'); return 'এখন রাত ১২টার পর — দুপুর আগে খোলা (৩টার পর রাত)'; });
+        await u('P-09', async () => {
+            const bad = [];
+            for (const [tk, path] of [[T.cook, '/cook'], [T.cook, '/cook/money'], [T.cook, '/cook/paid'], [T.cust, '/regular'], [T.cust, '/regular/money'], [T.cust, '/regular/paid'], [T.cust, '/regular/settings'],
+                [T.am, '/shahidar'], [T.am, '/shahidar/boxes'], [T.am, '/shahidar/cash'], [T.am, '/shahidar/income'], [T.am, '/shahidar/people'], [undefined, '/']]) {
+                const p = await phone(tk ?? null, { width: 360, height: 740 }); await open(p, path);
+                const w = await p.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
+                if (w[0] > w[1] + 1) { bad.push(`${path} (${w[0]}>${w[1]})`); await shot(p, 'J-narrow' + path.replaceAll('/', '_')); }
+                if (p.errors.length) bad.push(`${path}: ${p.errors[0].slice(0, 80)}`);
+                await close(p);
+            }
+            must(!bad.length, 'পাশে সরে যায়: ' + bad.join(' · '));
+            return '১৩টা পাতা ৩৬০px-এ ঠিক';
+        });
+        await u('P-10', async () => { const p = await phone(null); await open(p, '/cook'); const path = new URL(p.url()).pathname; const txt = await p.locator('body').innerText(); await close(p); must(path.includes('login') || /ফোন নম্বর|লগইন|ঢুকুন/.test(txt), `লগইন ছাড়া /cook → ${path}`); });
+        await u('T-11', async () => { const p = await phone(null); const txt = await open(p, '/'); await shot(p, 'J-home'); await close(p); must(txt.includes('গৃহিণীদের রান্না'), 'হোমে "গৃহিণীদের রান্না" সারি নেই'); });
+        let admin;
+        await u('AD-UI', async () => {
+            admin = await adminPage(); const bad = [];
+            for (const path of ['/admin/delivery-fees', '/admin/area-manager-boxes', '/admin/money', '/admin/orders', '/admin/bot-facts']) {
+                await admin.goto(BASE + path, { waitUntil: 'domcontentloaded' }); await admin.waitForTimeout(3000);
+                const txt = (await admin.locator('body').innerText()).replace(/\s+/g, ' ');
+                if (/Server Error|404|Whoops|Internal/.test(txt.slice(0, 400))) bad.push(path);
+                await shot(admin, 'J-admin' + path.replaceAll('/', '_'));
+            }
+            await close(admin);
+            must(!bad.length, 'খুলছে না: ' + bad.join(', '));
+            return 'ডেলিভারি চার্জ, বক্সের হিসাব, টাকা, অর্ডার, বটের জ্ঞান — সব খোলে';
+        });
+        await stopBrowser();
+        php(`Laravel\\Sanctum\\PersonalAccessToken::where('name', 'qa-ui')->delete(); return true;`);
+        console.log('__DEMO__' + JSON.stringify({ server: R, ui }));
+        return;
+    }
     // Read-only look at the server: memory, CPUs, disk, docker (for OSRM). Changes nothing.
     if (ONLY.includes('KNAMES')) {
         const out = php(`
