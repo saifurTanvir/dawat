@@ -6,6 +6,8 @@ use App\Casts\AsGeoPoint;
 use App\Enums\CustomerStatus;
 use App\Enums\MealSlot;
 use App\Services\Orders\BookingPlanner;
+use App\Support\DhakaTime;
+use Carbon\Carbon;
 use Database\Factories\CustomerFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -18,7 +20,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 /** A regular customer (F25) with a standing booking (F26). */
 /** F55: `location` is the home pin, for admins only; set it directly, never mass-assign. */
 #[Hidden(['location'])]
-#[Fillable(['user_id', 'area_id', 'company_id', 'address', 'note', 'status', 'meal_slots', 'plates', 'max_price_paisa', 'weekdays', 'source', 'billing'])]
+#[Fillable(['user_id', 'area_id', 'company_id', 'address', 'note', 'status', 'meal_slots', 'plates', 'max_price_paisa', 'weekdays', 'weekdays_next', 'weekdays_next_from', 'food_avoid', 'food_prefs', 'source', 'billing'])]
 class Customer extends Model
 {
     /** @use HasFactory<CustomerFactory> */
@@ -35,6 +37,8 @@ class Customer extends Model
             'status' => CustomerStatus::class,
             'meal_slots' => 'array',
             'weekdays' => 'array',
+            'weekdays_next' => 'array',
+            'weekdays_next_from' => 'date',
             'plates' => 'integer',
             'max_price_paisa' => 'integer',
             'location' => AsGeoPoint::class,
@@ -106,6 +110,25 @@ class Customer extends Model
     public function isPausedOn(string $date): bool
     {
         return $this->pauses()->covering($date)->exists();
+    }
+
+    /**
+     * The days that count on this date: a change made in settings counts from the
+     * day after it was made (told by midnight, like a day off).
+     *
+     * @return list<int>
+     */
+    public function weekdaysOn(string $date): array
+    {
+        $days = $this->weekdays_next_from && $this->weekdays_next_from->toDateString() <= $date
+            ? $this->weekdays_next : $this->weekdays;
+
+        return array_map('intval', $days ?? []);
+    }
+
+    public function takesOn(string $date): bool
+    {
+        return in_array(Carbon::parse($date, DhakaTime::TZ)->dayOfWeek, $this->weekdaysOn($date), true);
     }
 
     public function isActive(): bool

@@ -75,8 +75,19 @@ const routes = [
     },
     { path: '/cook/posts', name: 'my-posts', redirect: '/cook' },
     {
+        // Simple customer journey: four pages for a regular customer.
         path: '/regular',
         name: 'regular',
+        component: () => import('./pages/CustomerTodayPage.vue'),
+        meta: { requiresAuth: true },
+    },
+    { path: '/regular/money', name: 'regular-money', component: () => import('./pages/CustomerMoneyPage.vue'), meta: { requiresAuth: true } },
+    { path: '/regular/paid', name: 'regular-paid', component: () => import('./pages/CustomerPaidPage.vue'), meta: { requiresAuth: true } },
+    { path: '/regular/settings', name: 'regular-settings', component: () => import('./pages/CustomerSettingsPage.vue'), meta: { requiresAuth: true } },
+    {
+        // Sign-up for someone who is not a regular customer yet (or whose food is stopped).
+        path: '/regular/join',
+        name: 'regular-join',
         component: () => import('./pages/RegularPage.vue'),
         meta: { requiresAuth: true },
     },

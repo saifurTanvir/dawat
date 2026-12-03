@@ -59,6 +59,24 @@
                     <!-- What she is cooking, until 10am -->
                     <form class="mt-3" novalidate @submit.prevent="sendMenu(s)">
                         <label :for="`menu-${s.meal_slot}`" class="mb-1 block text-sm font-semibold">আজ {{ s.label }}ে কী রান্না করবেন?</label>
+                        <!-- What her customers don't eat or like, before she decides -->
+                        <template v-if="s.tastes?.length">
+                            <button
+                                type="button"
+                                class="mb-2 text-sm font-semibold text-leaf-deep underline"
+                                :aria-expanded="!!tastesOpen[s.meal_slot]"
+                                @click="tastesOpen[s.meal_slot] = !tastesOpen[s.meal_slot]"
+                            >
+                                🥗 গ্রাহকের পছন্দ-অপছন্দ দেখুন ({{ bn(s.tastes.length) }} জন)
+                            </button>
+                            <ul v-if="tastesOpen[s.meal_slot]" class="mb-3 space-y-2 rounded-xl bg-turmeric-soft p-3 text-sm">
+                                <li v-for="(t, i) in s.tastes" :key="i">
+                                    <p class="font-semibold">গ্রাহক {{ bn(i + 1) }}</p>
+                                    <p v-if="t.avoid">খান না: {{ t.avoid }}</p>
+                                    <p v-if="t.prefs">পছন্দ: {{ t.prefs }}</p>
+                                </li>
+                            </ul>
+                        </template>
                         <template v-if="s.can_send">
                             <p v-if="!s.menu" class="mb-2 rounded-xl border border-chili/40 bg-chili/10 p-2.5 text-sm font-semibold text-chili" role="note">
                                 {{ day.menu_until }}-এর মধ্যে না পাঠালে “আজকের ঘরের খাবার” নামে আপনার আগের দামে চলে যাবে।
@@ -183,6 +201,7 @@ const message = ref('');
 const busy = ref('');
 const drafts = reactive({}); // meal_slot => { text, price, photos: [{ file, url }] }
 const preparing = ref('');
+const tastesOpen = reactive({});
 
 const tomorrowSlots = computed(() => Object.values(day.value?.tomorrow?.customers ?? {}).filter((x) => x.people));
 
@@ -266,7 +285,11 @@ async function run(key, fn) {
 
 async function setTomorrow(serving) {
     if (day.value.tomorrow.serving === serving) return;
-    if (!serving && !(await ask(`${day.value.tomorrow.label} খাবার দেবেন না?`, { yes: 'না, দেব না', danger: true }))) return;
+    // Owner, 3 Dec: both answers are confirmed, so a slip of the finger doesn't count.
+    const ok = serving
+        ? await ask(`${day.value.tomorrow.label} খাবার দেবেন?`, { yes: 'হ্যাঁ, দেব', no: 'ফিরে যাই' })
+        : await ask(`${day.value.tomorrow.label} খাবার দেবেন না?`, { yes: 'না, দেব না', no: 'ফিরে যাই', danger: true });
+    if (!ok) return;
     run('tomorrow', () => api.put('/my/day/tomorrow', { serving }));
 }
 
