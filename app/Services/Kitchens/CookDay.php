@@ -7,6 +7,7 @@ use App\Enums\KitchenStatus;
 use App\Enums\MealSlot;
 use App\Enums\OrderStatus;
 use App\Enums\PostStatus;
+use App\Models\Customer;
 use App\Models\Kitchen;
 use App\Models\KitchenServeDay;
 use App\Models\Order;
@@ -19,6 +20,7 @@ use App\Services\Money\CookFees;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Posts\PostForCook;
 use App\Services\Push\Push;
+use App\Services\Regular\CustomerDay;
 use App\Services\Regular\OfficeRounds;
 use App\Support\BnDate;
 use App\Support\ContactHours;
@@ -154,6 +156,9 @@ class CookDay
                 'menu' => $post && $post->title !== self::AUTO_TITLE ? $post->title : null,
                 'auto_posted' => $post?->title === self::AUTO_TITLE,
                 'can_send' => $clock < self::MENU_UNTIL,
+                // "গ্রাহকের পছন্দ-অপছন্দ": what today's customers don't eat or like, without names.
+                'tastes' => CustomerDay::tastes($waiting->map(fn (Pairing $p) => $p->customer)
+                    ->merge(Customer::whereIn('id', $boxes->pluck('customer_id')->filter())->get())->unique('id')),
                 'price_taka' => ($p = $post?->price_paisa ?? self::price($kitchen, $slot)) ? intdiv($p, 100) : null,
                 'images' => $post ? $post->images->map(fn ($img) => $img->url())->values()->all() : [],
                 'ready_from' => ContactHours::clock($from),

@@ -238,11 +238,13 @@ import MapPicker from '@/components/MapPicker.vue';
 import TodayMenuCard from '@/components/TodayMenuCard.vue';
 import GuestMealCard from '@/components/GuestMealCard.vue';
 import { api, errorMessage } from '@/lib/api';
+import { useRouter } from 'vue-router';
 import { bn } from '@/lib/bn';
 import { clockText, taka } from '@/lib/format';
 import { useAuthStore } from '@/stores/auth';
 
 const auth = useAuthStore();
+const router = useRouter();
 const mealSlots = [
     { value: 'breakfast', label: 'সকালের নাস্তা' },
     { value: 'lunch', label: 'দুপুর' },
@@ -378,9 +380,15 @@ onMounted(async () => {
     try {
         const [{ data: a }, { data: r }] = await Promise.all([api.get('/areas'), api.get('/regular')]);
         areas.value = a.data;
+        // Simple customer journey: a regular customer's home is /regular; this page is the
+        // sign-up form, and the way back for someone whose food is stopped.
+        if (r.data && r.data.status !== 'stopped') {
+            router.replace('/regular');
+            return;
+        }
         booking.value = r.data;
         fill(r.data);
-        if (r.data) loadBills();
+        if (r.data) startEdit();
     } catch (e) {
         error.value = errorMessage(e);
     } finally {
@@ -405,9 +413,7 @@ async function save() {
     try {
         const { data } = await api.put('/regular', { ...form, note: form.note || null, max_price_taka: form.max_price_taka || null, ...(point.value ? { lat: point.value.lat, lng: point.value.lng } : {}) });
         booking.value = data.data;
-        notice.value = data.message === statusMessage.value ? '' : data.message;
-        editing.value = false;
-        window.scrollTo({ top: 0 });
+        router.replace('/regular');
     } catch (e) {
         errors.value = e.response?.data?.errors ?? {};
         error.value = errorMessage(e);

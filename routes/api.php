@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\KitchenContactController;
 use App\Http\Controllers\Api\V1\KitchenController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\My\CookDayController;
+use App\Http\Controllers\Api\V1\My\CustomerDayController;
 use App\Http\Controllers\Api\V1\My\MyBookingController;
 use App\Http\Controllers\Api\V1\My\MyMenuController;
 use App\Http\Controllers\Api\V1\My\MyMenuNoticeController;
@@ -229,6 +230,18 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::post('/reviews/{review}/reply', [ShahidarKitchenController::class, 'reply'])->middleware('throttle:comments')->name('reviews.reply');
         });
         Route::post('/stickers/{code}/received', [StickerController::class, 'received'])->name('stickers.received');
+
+        // Simple customer journey (staging): আজকের খাবার, টাকার হিসাব, দেওয়া টাকা, সেটিংস
+        Route::get('/my/meals', [CustomerDayController::class, 'show'])->name('my.meals');
+        Route::put('/my/meals/tomorrow', [CustomerDayController::class, 'tomorrow'])->middleware('throttle:comments');
+        Route::post('/my/meals/orders/{order}/accept', [CustomerDayController::class, 'accept'])->middleware('throttle:comments');
+        Route::get('/my/meals/settings', [CustomerDayController::class, 'settings']);
+        Route::put('/my/meals/settings', [CustomerDayController::class, 'saveSettings'])->middleware('throttle:comments');
+        Route::put('/my/meals/days/{date}', [CustomerDayController::class, 'day'])->middleware('throttle:comments');
+        Route::get('/my/meals/money', [CustomerDayController::class, 'money']);
+        Route::post('/my/meals/money/paid-all', [CustomerDayController::class, 'paidAll'])->middleware('throttle:comments');
+        Route::post('/my/meals/money/{order}/paid', [CustomerDayController::class, 'paid'])->middleware('throttle:comments');
+        Route::post('/my/meals/money/{order}/undo', [CustomerDayController::class, 'undo'])->middleware('throttle:comments');
 
         // F25: regular home food (customer side)
         Route::get('/regular', [RegularController::class, 'show'])->name('regular.show');

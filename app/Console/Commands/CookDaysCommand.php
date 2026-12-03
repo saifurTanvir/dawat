@@ -3,11 +3,13 @@
 namespace App\Console\Commands;
 
 use App\Services\Kitchens\CookDay;
+use App\Services\Regular\CustomerDay;
 use Illuminate\Console\Command;
 
 /**
  * The simple cook journey's clock (Asia/Dhaka):
- *   00:01  apply  — cooks who said "no" for today: their customers are told
+ *   00:01  apply  — cooks who said "no" for today: their customers are told; and customers'
+ *                   changes for today take effect, cooks and area managers hear who is not eating
  *   09:00  remind — "আজ কী রান্না করবেন?" to cooks who have not sent it
  *   10:00  close  — meals still without a post go out as "আজকের ঘরের খাবার"
  */
@@ -20,7 +22,7 @@ class CookDaysCommand extends Command
     public function handle(CookDay $day): int
     {
         $n = match ($this->argument('step')) {
-            'apply' => $day->applyDaysOff(),
+            'apply' => $day->applyDaysOff() + app(CustomerDay::class)->applyMidnight(),
             'remind' => $day->remind(),
             'close' => $day->closeMenus(),
             default => null,

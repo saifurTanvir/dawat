@@ -56,6 +56,7 @@ class Order extends Model
             'picked_at' => 'datetime',
             'delivered_at' => 'datetime',
             'paid_at' => 'datetime',
+            'customer_paid_at' => 'datetime',
             'ask_until' => 'datetime',
             'ready_at' => 'datetime',
         ];
