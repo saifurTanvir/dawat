@@ -34,4 +34,7 @@
         @endif
         <p class="mt-3 text-sm"><a href="{{ $areasUrl }}" class="text-primary-600 hover:underline">এলাকা পাতায় যান</a></p>
     </x-filament::section>
+    <x-filament::section heading="এলাকা ম্যানেজারের আয়" description="প্রতিটা বক্স পৌঁছে দিলে এলাকা ম্যানেজার যা পান। ওপরের “এলাকা ম্যানেজারের আয়” বোতামে বদলান; দেওয়া হয় টাকার হিসাব পাতা থেকে।">
+        <p class="text-lg font-semibold">{{ $amPay }}</p>
+    </x-filament::section>
 </x-filament-panels::page>

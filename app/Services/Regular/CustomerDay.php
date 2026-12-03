@@ -257,7 +257,7 @@ class CustomerDay
             ])->values()->all();
     }
 
-    private function tomorrowMeals(Customer $customer): array
+    public function tomorrowMeals(Customer $customer): array
     {
         $tomorrow = self::tomorrow();
         $skips = MealChoice::where('customer_id', $customer->id)->whereDate('service_date', $tomorrow)->where('choice', 'skip')

@@ -33,6 +33,7 @@ use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\ShahidarApplicationController;
 use App\Http\Controllers\Api\V1\ShahidarController;
 use App\Http\Controllers\Api\V1\ShahidarDropController;
+use App\Http\Controllers\Api\V1\ShahidarHomeController;
 use App\Http\Controllers\Api\V1\ShahidarKitchenController;
 use App\Http\Controllers\Api\V1\StickerController;
 use App\Http\Controllers\Api\V1\TagController;
@@ -181,6 +182,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         // F27: the shahidar's day
         Route::middleware('can:work-as-shahidar')->prefix('shahidar')->name('shahidar.')->group(function () {
             Route::get('/today', [ShahidarController::class, 'today'])->name('today');
+            // Simple area-manager journey (staging): হাতের টাকা, আমার আয়, আমার মানুষ
+            Route::get('/cash', [ShahidarHomeController::class, 'cash'])->name('cash');
+            Route::get('/income', [ShahidarHomeController::class, 'income'])->name('income');
+            Route::get('/people', [ShahidarHomeController::class, 'people'])->name('people');
+            Route::get('/kitchens/{kitchen}/day', [ShahidarHomeController::class, 'kitchenDay'])->name('kitchens.day');
+            Route::post('/kitchens/{kitchen}/menu', [ShahidarHomeController::class, 'menu'])->middleware('throttle:comments')->name('kitchens.menu');
             Route::post('/orders/{order}/pickup', [ShahidarController::class, 'pickup'])->name('orders.pickup');
             // F79: named stickers printed before leaving (before {code}, so "printed" isn't read as a code)
             Route::post('/stickers/print', [ShahidarController::class, 'printStickers'])->middleware('throttle:comments')->name('stickers.print');

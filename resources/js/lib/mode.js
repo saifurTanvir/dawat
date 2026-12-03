@@ -31,7 +31,12 @@ export const MODES = {
         short: 'ম্যানেজার', // narrow phones: the full label pushes the header off screen
         icon: '🛵',
         home: '/shahidar',
-        links: [{ to: '/shahidar', label: 'আজকের তালিকা' }],
+        links: [
+            { to: '/shahidar', label: 'আজকের কাজ' },
+            { to: '/shahidar/cash', label: 'হাতের টাকা' },
+            { to: '/shahidar/income', label: 'আমার আয়' },
+            { to: '/shahidar/people', label: 'আমার মানুষ' },
+        ],
     },
     admin: {
         label: 'অ্যাডমিন',

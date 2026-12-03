@@ -359,7 +359,7 @@ class CookDay
             'available_hours' => 3,
             // Today's dish is new: yesterday's photo would show the wrong food.
             'reuse_photos' => false,
-        ], $images, $by ? 'cook' : 'auto', $by);
+        ], $images, $by ? ($by->id === $kitchen->user_id ? 'cook' : 'shahidar') : 'auto', $by);
         if (! $by) {
             Push::toUser($kitchen->user_id, 'আজ '.$slot->of().' রান্নার কথা আসেনি',
                 'সকাল ১০টার মধ্যে না আসায় "'.self::AUTO_TITLE.'" নামে আপনার আগের দামে গ্রাহককে জানানো হয়েছে। খাবার যথারীতি যাবে।', '/cook', 'cook-auto-'.$post->id);

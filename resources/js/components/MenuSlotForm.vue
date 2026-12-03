@@ -1,0 +1,169 @@
+<template>
+    <!-- One meal's "what are you cooking": dish, price per plate (what she gets), 0–2 photos.
+         The cook's own page and the area manager sending for her both use it. -->
+    <form class="mt-3" novalidate @submit.prevent="send">
+        <label :for="`menu-${uid}`" class="mb-1 block text-sm font-semibold">{{ question }}</label>
+        <!-- What her customers don't eat or like, before she decides -->
+        <template v-if="slot.tastes?.length">
+            <button type="button" class="mb-2 text-sm font-semibold text-leaf-deep underline" :aria-expanded="tastesOpen" @click="tastesOpen = !tastesOpen">
+                🥗 গ্রাহকের পছন্দ-অপছন্দ দেখুন ({{ bn(slot.tastes.length) }} জন)
+            </button>
+            <ul v-if="tastesOpen" class="mb-3 space-y-2 rounded-xl bg-turmeric-soft p-3 text-sm">
+                <li v-for="(t, i) in slot.tastes" :key="i">
+                    <p class="font-semibold">গ্রাহক {{ bn(i + 1) }}</p>
+                    <p v-if="t.avoid">খান না: {{ t.avoid }}</p>
+                    <p v-if="t.prefs">পছন্দ: {{ t.prefs }}</p>
+                </li>
+            </ul>
+        </template>
+        <template v-if="slot.can_send">
+            <p v-if="!slot.menu" class="mb-2 rounded-xl border border-chili/40 bg-chili/10 p-2.5 text-sm font-semibold text-chili" role="note">
+                {{ menuUntil }}-এর মধ্যে না পাঠালে “আজকের ঘরের খাবার” নামে {{ forCook ? 'আপনার' : 'ওনার' }} আগের দামে চলে যাবে।
+            </p>
+            <textarea :id="`menu-${uid}`" v-model="text" rows="2" maxlength="100" class="field" placeholder="যেমন: ভাত, মুরগির ঝোল, ডাল" />
+
+            <label :for="`price-${uid}`" class="mt-3 mb-1 block text-sm font-semibold">এক প্লেটের দাম (টাকা)</label>
+            <div class="flex items-center gap-2">
+                <span class="text-lg font-semibold" aria-hidden="true">৳</span>
+                <input :id="`price-${uid}`" v-model="price" type="number" inputmode="numeric" min="1" step="1" class="field max-w-40" placeholder="যেমন: ১২০" />
+            </div>
+            <p v-if="share" class="mt-1 rounded-xl bg-leaf-soft p-2.5 text-sm" aria-live="polite">
+                {{ forCook ? 'আপনি পাবেন' : 'গৃহিণী পাবেন' }} <strong>৳{{ bn(share.cook) }}</strong>
+                <span class="text-muted"> (দাওয়াতের অংশ ৳{{ bn(share.fee) }})</span>
+            </p>
+
+            <p class="mt-3 mb-1 text-sm font-semibold">খাবারের ছবি <span class="font-normal text-muted">(ইচ্ছা হলে, সর্বোচ্চ ২টা)</span></p>
+            <div class="flex flex-wrap gap-2">
+                <figure v-for="(ph, i) in shown" :key="ph.url" class="relative size-24 overflow-hidden rounded-xl bg-leaf-soft">
+                    <img :src="ph.url" :alt="`খাবারের ছবি ${bn(i + 1)}`" class="size-full object-cover" />
+                    <button v-if="ph.file" type="button" class="absolute inset-x-0 bottom-0 bg-ink/70 py-1 text-xs text-white" :aria-label="`ছবি ${bn(i + 1)} বাদ দিন`" @click="removePhoto(i)">
+                        বাদ দিন
+                    </button>
+                </figure>
+                <template v-if="photos.length < 2">
+                    <label class="flex size-24 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-leaf/40 bg-steel text-center text-leaf">
+                        <span class="text-2xl leading-none" aria-hidden="true">📷</span>
+                        <span class="mt-1 px-1 text-xs font-semibold">{{ slot.images?.length && !photos.length ? 'নতুন ছবি তুলুন' : 'ছবি তুলুন' }}</span>
+                        <input type="file" accept="image/*" capture="environment" class="sr-only" @change="addPhotos" />
+                    </label>
+                    <label v-if="!shown.length" class="flex size-24 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-rule bg-steel text-center text-muted">
+                        <span class="px-1 text-xs font-semibold">গ্যালারি থেকে</span>
+                        <input type="file" accept="image/*" multiple class="sr-only" @change="addPhotos" />
+                    </label>
+                </template>
+            </div>
+            <p v-if="preparing" class="mt-1 text-sm text-muted">ছবি ছোট করা হচ্ছে…</p>
+
+            <button type="submit" class="btn-primary mt-3" :disabled="busy || !canSend">
+                {{ busy ? 'পাঠানো হচ্ছে…' : slot.menu ? 'বদলে পাঠান' : 'পাঠান' }}
+            </button>
+            <p class="mt-1 text-sm text-muted">
+                <template v-if="slot.menu">পাঠানো হয়েছে: “{{ slot.menu }}”, ৳{{ bn(slot.price_taka) }}। </template>{{ menuUntil }} পর্যন্ত পাঠানো বা বদলানো যাবে।
+            </p>
+        </template>
+        <p v-else class="rounded-xl bg-steel p-3">
+            <template v-if="slot.menu">“{{ slot.menu }}” · ৳{{ bn(slot.price_taka) }}</template>
+            <template v-else-if="slot.auto_posted">রান্নার কথা আসেনি — গ্রাহককে “আজকের ঘরের খাবার” জানানো হয়েছে।</template>
+            <template v-else>সময় পেরিয়ে গেছে।</template>
+        </p>
+    </form>
+</template>
+
+<script setup>
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { api } from '@/lib/api';
+import { bn } from '@/lib/bn';
+import { compressPhoto } from '@/lib/image';
+
+const props = defineProps({
+    slot: { type: Object, required: true },
+    fees: { type: Object, default: () => ({}) },
+    menuUntil: { type: String, default: 'সকাল ১০টা' },
+    /** POST endpoint taking meal_slot, text, price_taka, images[] and answering the day page */
+    endpoint: { type: String, required: true },
+    forCook: { type: Boolean, default: true },
+    question: { type: String, required: true },
+});
+const emit = defineEmits(['sent', 'failed', 'busy']);
+
+const uid = `${props.slot.meal_slot}-${Math.random().toString(36).slice(2, 7)}`;
+const text = ref(props.slot.menu ?? '');
+const price = ref(props.slot.price_taka ?? '');
+const photos = ref([]); // [{ file, url }]
+const preparing = ref(false);
+const busy = ref(false);
+const tastesOpen = ref(false);
+
+// A fresh answer from the server: what was sent now shows.
+watch(
+    () => props.slot,
+    (s, old) => {
+        if (s.menu !== old?.menu) text.value = s.menu ?? text.value;
+    },
+);
+
+/** Same rule as the server (CookFees): a fixed paisa amount per plate, or a percent in basis points. */
+function cut(rule, food) {
+    if (!rule) return 0;
+    return rule.type === 'percent' ? Math.round((food * rule.value) / 10000) : rule.value;
+}
+
+const share = computed(() => {
+    const taka = Number(price.value);
+    if (!Number.isInteger(taka) || taka < 1) return null;
+    const food = taka * 100;
+    const platform = Math.min(food, cut(props.fees?.platform, food));
+    const delivery = Math.min(food - platform, cut(props.fees?.delivery, food));
+    return { cook: Math.round(food - platform - delivery) / 100, fee: Math.round(platform + delivery) / 100 };
+});
+
+const canSend = computed(() => (text.value || '').trim().length >= 2 && !!share.value);
+/** New photos picked replace what was sent; otherwise the sent ones show. */
+const shown = computed(() => (photos.value.length ? photos.value : (props.slot.images ?? []).map((url) => ({ url }))));
+
+async function addPhotos(event) {
+    const files = [...event.target.files].slice(0, 2 - photos.value.length);
+    event.target.value = '';
+    preparing.value = true;
+    try {
+        for (const file of files) {
+            const small = await compressPhoto(file);
+            photos.value.push({ file: small, url: URL.createObjectURL(small) });
+        }
+    } finally {
+        preparing.value = false;
+    }
+}
+
+function removePhoto(i) {
+    const [p] = photos.value.splice(i, 1);
+    URL.revokeObjectURL(p.url);
+}
+
+function clearPhotos() {
+    photos.value.forEach((p) => URL.revokeObjectURL(p.url));
+    photos.value = [];
+}
+
+async function send() {
+    const body = new FormData();
+    body.append('meal_slot', props.slot.meal_slot);
+    body.append('text', text.value);
+    body.append('price_taka', String(Number(price.value)));
+    photos.value.forEach((p) => body.append('images[]', p.file));
+    busy.value = true;
+    emit('busy', true);
+    try {
+        const { data } = await api.post(props.endpoint, body, { timeout: 60000 });
+        clearPhotos();
+        emit('sent', data);
+    } catch (e) {
+        emit('failed', e);
+    } finally {
+        busy.value = false;
+        emit('busy', false);
+    }
+}
+
+onBeforeUnmount(clearPhotos);
+</script>
