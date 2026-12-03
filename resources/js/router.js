@@ -68,6 +68,13 @@ const routes = [
     { path: '/cook/new', name: 'new-post', redirect: '/cook' },
     { path: '/cook/sales', name: 'sales', redirect: '/cook/money' },
     {
+        // F145
+        path: '/cook/prices',
+        name: 'price-guide',
+        component: () => import('./pages/PriceGuidePage.vue'),
+        meta: { requiresAuth: true },
+    },
+    {
         path: '/history',
         name: 'history',
         component: () => import('./pages/HistoryPage.vue'),
