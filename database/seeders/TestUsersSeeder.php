@@ -13,6 +13,9 @@ use Illuminate\Database\Seeder;
 use RuntimeException;
 
 /**
+ * Owner's test numbers (3 Dec): cooks 0170000000x, customers 0180000000x, area
+ * managers 0160000000x, admin 01300000001 — counting up from 1.
+ *
  * One login per role for trying the app by hand:
  *   php artisan db:seed --class=TestUsersSeeder
  * Password 123456 everywhere, so it only runs with APP_ENV=local or staging
@@ -31,9 +34,9 @@ class TestUsersSeeder extends Seeder
         $this->call(DatabaseSeeder::class);
         $area = Area::where('slug', 'uttar-badda')->firstOrFail();
 
-        $admin = $this->user('01900000000', 'অ্যাডমিন', Roles::ADMIN, 'admin@dawat.test');
+        $admin = $this->user('01300000001', 'অ্যাডমিন', Roles::ADMIN, 'admin@dawat.test');
 
-        $cook = $this->user('01800000001', 'টেস্ট গৃহিণী', Roles::COOK, 'cook@dawat.test');
+        $cook = $this->user('01700000001', 'টেস্ট গৃহিণী', Roles::COOK, 'cook@dawat.test');
         $kitchen = Kitchen::updateOrCreate(['user_id' => $cook->id], [
             'display_name' => 'টেস্ট রান্নাঘর',
             'area_id' => $area->id,
@@ -45,7 +48,7 @@ class TestUsersSeeder extends Seeder
         $kitchen->approve($admin);
 
         // Fresh sign-up waiting in the admin's approval queue.
-        $pending = $this->user('01800000002', 'অপেক্ষমাণ গৃহিণী', Roles::COOK, 'pending-cook@dawat.test');
+        $pending = $this->user('01700000006', 'অপেক্ষমাণ গৃহিণী', Roles::COOK, 'pending-cook@dawat.test');
         Kitchen::updateOrCreate(['user_id' => $pending->id], [
             'display_name' => 'নতুন রান্নাঘর',
             'area_id' => $area->id,
@@ -53,13 +56,17 @@ class TestUsersSeeder extends Seeder
             'status' => KitchenStatus::Pending,
         ]);
 
-        $this->user('01800000003', 'টেস্ট ক্রেতা', Roles::BUYER, 'buyer@dawat.test');
+        $shahidar = $this->user('01600000001', 'করিম (এলাকা ম্যানেজার)', Roles::SHAHIDAR, 'shahidar@dawat.test');
+        $shahidar->shahidarAreas()->syncWithoutDetaching([$area->id]);
+
+        $this->user('01800000018', 'টেস্ট ক্রেতা', Roles::BUYER, 'buyer@dawat.test');
 
         $this->command?->table(['ভূমিকা', 'ফোন', 'ইমেইল', 'পাসওয়ার্ড'], [
-            ['admin', '01900000000', 'admin@dawat.test', self::PASSWORD],
-            ['cook (অনুমোদিত)', '01800000001', 'cook@dawat.test', self::PASSWORD],
-            ['cook (অপেক্ষমাণ)', '01800000002', 'pending-cook@dawat.test', self::PASSWORD],
-            ['buyer', '01800000003', 'buyer@dawat.test', self::PASSWORD],
+            ['admin', '01300000001', 'admin@dawat.test', self::PASSWORD],
+            ['cook (অনুমোদিত)', '01700000001', 'cook@dawat.test', self::PASSWORD],
+            ['cook (অপেক্ষমাণ)', '01700000006', 'pending-cook@dawat.test', self::PASSWORD],
+            ['area manager', '01600000001', 'shahidar@dawat.test', self::PASSWORD],
+            ['buyer', '01800000018', 'buyer@dawat.test', self::PASSWORD],
         ]);
     }
 

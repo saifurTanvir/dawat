@@ -16,6 +16,8 @@ use App\Services\Routing\TravelTimes;
 use App\Services\ShareCards\BrowsershotRenderer;
 use App\Services\ShareCards\ShareCardRenderer;
 use Filament\Support\Facades\FilamentTimezone;
+use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Table;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
@@ -52,6 +54,10 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // F143: on a phone, tapping a select inside the filter dropdown closed the
+        // dropdown, so area and zone could not be chosen. Filters open in a modal.
+        Table::configureUsing(fn (Table $table) => $table->filtersLayout(FiltersLayout::Modal));
+
         if (config('services.otp.any_code') && ! $this->app->environment('local', 'staging')) {
             // Has no effect in production, but someone left it on: say so.
             logger()->warning('OTP_ANY_CODE is set but ignored because APP_ENV is not "local" or "staging". Remove it from this .env.');
