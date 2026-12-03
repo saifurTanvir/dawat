@@ -82,6 +82,8 @@ async function main() {
             $old = Order::whereIn('customer_id', $ids)->whereDate('service_date', $today)->whereIn('status', [OrderStatus::Booked, OrderStatus::Asking]);
             $dropIds = (clone $old)->whereNotNull('office_drop_id')->pluck('office_drop_id')->unique();
             $cancelled = $old->update(['status' => OrderStatus::Cancelled, 'office_drop_id' => null]);
+            // A cancelled box still counts as "has a box today": demo boxes go away entirely.
+            Order::whereIn('customer_id', $ids)->whereDate('service_date', $today)->where('status', OrderStatus::Cancelled)->get()->each->delete();
             App\\Models\\RoundStop::whereIn('office_drop_id', $dropIds)->delete();
             $pairs = [];
             foreach ($customers as $i => $c) {
