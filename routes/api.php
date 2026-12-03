@@ -187,6 +187,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::get('/income', [ShahidarHomeController::class, 'income'])->name('income');
             Route::get('/people', [ShahidarHomeController::class, 'people'])->name('people');
             Route::get('/boxes', [ShahidarHomeController::class, 'boxes'])->name('boxes');
+            Route::get('/box-round/plan', [ShahidarHomeController::class, 'boxPlan'])->name('box-round.plan');
+            Route::post('/box-round', [ShahidarHomeController::class, 'boxStart'])->middleware('throttle:comments')->name('box-round.start');
+            Route::get('/box-rounds/{round}', [ShahidarHomeController::class, 'boxRound'])->name('box-rounds.show');
+            Route::post('/box-rounds/{round}/finish', [ShahidarHomeController::class, 'boxFinish'])->name('box-rounds.finish');
+            Route::post('/box-round/stops/{stop}/give', [ShahidarHomeController::class, 'boxGive'])->middleware('throttle:comments')->name('box-round.give');
+            Route::post('/box-round/stops/{stop}/skip', [ShahidarHomeController::class, 'boxSkip'])->name('box-round.skip');
             Route::post('/kitchens/{kitchen}/boxes', [ShahidarHomeController::class, 'giveBoxes'])->middleware('throttle:comments')->name('kitchens.boxes');
             Route::delete('/boxes/{supply}', [ShahidarHomeController::class, 'undoBoxes'])->middleware('throttle:comments')->name('boxes.undo');
             Route::get('/kitchens/{kitchen}/day', [ShahidarHomeController::class, 'kitchenDay'])->name('kitchens.day');
