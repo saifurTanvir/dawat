@@ -67,6 +67,7 @@ async function main() {
         const T = { cook: tok('01700000001'), pending: tok('01700000006'), cust: tok('01800000001'), am: tok('01600000001') };
         php(`qa_user('01700000099', 'J নতুন গৃহিণী'); return true;`);
         T.fresh = tok('01700000099');
+        await openSite();
         await startBrowser();
         const tabs = async (token, path, names) => {
             const p = await phone(token); const txt = await open(p, path);
