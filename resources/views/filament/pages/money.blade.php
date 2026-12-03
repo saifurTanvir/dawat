@@ -24,6 +24,26 @@
         @endif
     </x-filament::section>
 
+    <x-filament::section heading="এলাকা ম্যানেজারের আয় — দেওয়া বাকি" :description="'প্রতিটা পৌঁছে দেওয়া বক্সে: '.$amPayRule.' (সেটিংস → গ্রাহকের ডেলিভারি চার্জ পাতায় বদলানো যায়)।'">
+        @if ($amPay->isEmpty())
+            <p class="text-sm text-gray-500">কারো আয় দেওয়া বাকি নেই।</p>
+        @else
+            <table class="dawat-money w-full text-sm">
+                <thead><tr class="text-left text-gray-500"><th class="py-2">এলাকা ম্যানেজার</th><th>বক্স</th><th class="r">আয় বাকি</th><th></th></tr></thead>
+                <tbody>
+                    @foreach ($amPay as $row)
+                        <tr class="border-t border-gray-200 dark:border-white/10">
+                            <td class="py-2 font-medium">{{ $row['shahidar']->name }} <span class="muted">{{ $row['shahidar']->phone }}</span></td>
+                            <td>{{ \App\Models\Order::banglaDigits($row['boxes']) }}</td>
+                            <td class="r" style="font-weight:600">{{ $tk($row['owed']) }}</td>
+                            <td class="r">{{ ($this->payShahidarAction)(['shahidar' => $row['shahidar']->id]) }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @endif
+    </x-filament::section>
+
     @if ($payouts->isNotEmpty())
         <x-filament::section heading="গৃহিণীকে হাতে দেওয়া টাকা — নিশ্চিত হয়নি" description="এলাকা ম্যানেজার বাসায় গিয়ে টাকা দিয়েছেন বলেছেন; গৃহিণী অ্যাপে এখনো “পেয়েছি” চাপেননি, বা “পাইনি” বলেছেন। ফোন করে মিলিয়ে নিন।">
             <table class="dawat-money w-full text-sm">

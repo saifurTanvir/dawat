@@ -98,8 +98,19 @@ const routes = [
         meta: { requiresAuth: true },
     },
     {
+        // Simple area-manager journey: four pages.
         path: '/shahidar',
         name: 'shahidar',
+        component: () => import('./pages/AmTodayPage.vue'),
+        meta: { requiresAuth: true },
+    },
+    { path: '/shahidar/cash', name: 'shahidar-cash', component: () => import('./pages/AmCashPage.vue'), meta: { requiresAuth: true } },
+    { path: '/shahidar/income', name: 'shahidar-income', component: () => import('./pages/AmIncomePage.vue'), meta: { requiresAuth: true } },
+    { path: '/shahidar/people', name: 'shahidar-people', component: () => import('./pages/AmPeoplePage.vue'), meta: { requiresAuth: true } },
+    {
+        // The old full list, kept for the team while the simple pages settle in.
+        path: '/shahidar/all',
+        name: 'shahidar-all',
         component: () => import('./pages/ShahidarPage.vue'),
         meta: { requiresAuth: true },
     },

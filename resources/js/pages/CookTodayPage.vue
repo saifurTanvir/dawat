@@ -57,101 +57,15 @@
                     <p class="text-sm text-muted">{{ bn(s.people) }} জন গ্রাহক · {{ bn(s.plates) }} প্লেট</p>
 
                     <!-- What she is cooking, until 10am -->
-                    <form class="mt-3" novalidate @submit.prevent="sendMenu(s)">
-                        <label :for="`menu-${s.meal_slot}`" class="mb-1 block text-sm font-semibold">আজ {{ s.label }}ে কী রান্না করবেন?</label>
-                        <!-- What her customers don't eat or like, before she decides -->
-                        <template v-if="s.tastes?.length">
-                            <button
-                                type="button"
-                                class="mb-2 text-sm font-semibold text-leaf-deep underline"
-                                :aria-expanded="!!tastesOpen[s.meal_slot]"
-                                @click="tastesOpen[s.meal_slot] = !tastesOpen[s.meal_slot]"
-                            >
-                                🥗 গ্রাহকের পছন্দ-অপছন্দ দেখুন ({{ bn(s.tastes.length) }} জন)
-                            </button>
-                            <ul v-if="tastesOpen[s.meal_slot]" class="mb-3 space-y-2 rounded-xl bg-turmeric-soft p-3 text-sm">
-                                <li v-for="(t, i) in s.tastes" :key="i">
-                                    <p class="font-semibold">গ্রাহক {{ bn(i + 1) }}</p>
-                                    <p v-if="t.avoid">খান না: {{ t.avoid }}</p>
-                                    <p v-if="t.prefs">পছন্দ: {{ t.prefs }}</p>
-                                </li>
-                            </ul>
-                        </template>
-                        <template v-if="s.can_send">
-                            <p v-if="!s.menu" class="mb-2 rounded-xl border border-chili/40 bg-chili/10 p-2.5 text-sm font-semibold text-chili" role="note">
-                                {{ day.menu_until }}-এর মধ্যে না পাঠালে “আজকের ঘরের খাবার” নামে আপনার আগের দামে চলে যাবে।
-                            </p>
-                            <textarea
-                                :id="`menu-${s.meal_slot}`"
-                                v-model="drafts[s.meal_slot].text"
-                                rows="2"
-                                maxlength="100"
-                                class="field"
-                                placeholder="যেমন: ভাত, মুরগির ঝোল, ডাল"
-                            />
-
-                            <!-- Her price per plate: required; what she gets shows as she types -->
-                            <label :for="`price-${s.meal_slot}`" class="mt-3 mb-1 block text-sm font-semibold">এক প্লেটের দাম (টাকা)</label>
-                            <div class="flex items-center gap-2">
-                                <span class="text-lg font-semibold" aria-hidden="true">৳</span>
-                                <input
-                                    :id="`price-${s.meal_slot}`"
-                                    v-model="drafts[s.meal_slot].price"
-                                    type="number"
-                                    inputmode="numeric"
-                                    min="1"
-                                    step="1"
-                                    class="field max-w-40"
-                                    placeholder="যেমন: ১২০"
-                                />
-                            </div>
-                            <p v-if="share(s)" class="mt-1 rounded-xl bg-leaf-soft p-2.5 text-sm" aria-live="polite">
-                                আপনি পাবেন <strong>৳{{ bn(share(s).cook) }}</strong>
-                                <span class="text-muted"> (দাওয়াতের অংশ ৳{{ bn(share(s).fee) }})</span>
-                            </p>
-
-                            <!-- Photos: optional, up to 2 -->
-                            <p class="mt-3 mb-1 text-sm font-semibold">খাবারের ছবি <span class="font-normal text-muted">(ইচ্ছা হলে, সর্বোচ্চ ২টা)</span></p>
-                            <div class="flex flex-wrap gap-2">
-                                <figure v-for="(ph, i) in shownPhotos(s)" :key="ph.url" class="relative size-24 overflow-hidden rounded-xl bg-leaf-soft">
-                                    <img :src="ph.url" :alt="`খাবারের ছবি ${bn(i + 1)}`" class="size-full object-cover" />
-                                    <button
-                                        v-if="ph.file"
-                                        type="button"
-                                        class="absolute inset-x-0 bottom-0 bg-ink/70 py-1 text-xs text-white"
-                                        :aria-label="`ছবি ${bn(i + 1)} বাদ দিন`"
-                                        @click="removePhoto(s, i)"
-                                    >
-                                        বাদ দিন
-                                    </button>
-                                </figure>
-                                <template v-if="drafts[s.meal_slot].photos.length < 2">
-                                    <label class="flex size-24 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-leaf/40 bg-steel text-center text-leaf">
-                                        <span class="text-2xl leading-none" aria-hidden="true">📷</span>
-                                        <span class="mt-1 px-1 text-xs font-semibold">{{ s.images.length && !drafts[s.meal_slot].photos.length ? 'নতুন ছবি তুলুন' : 'ছবি তুলুন' }}</span>
-                                        <input type="file" accept="image/*" capture="environment" class="sr-only" @change="addPhotos(s, $event)" />
-                                    </label>
-                                    <label v-if="!shownPhotos(s).length" class="flex size-24 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-rule bg-steel text-center text-muted">
-                                        <span class="px-1 text-xs font-semibold">গ্যালারি থেকে</span>
-                                        <input type="file" accept="image/*" multiple class="sr-only" @change="addPhotos(s, $event)" />
-                                    </label>
-                                </template>
-                            </div>
-                            <p v-if="preparing === s.meal_slot" class="mt-1 text-sm text-muted">ছবি ছোট করা হচ্ছে…</p>
-
-                            <button type="submit" class="btn-primary mt-3" :disabled="busy === s.meal_slot || !canSend(s)">
-                                {{ busy === s.meal_slot ? 'পাঠানো হচ্ছে…' : s.menu ? 'বদলে পাঠান' : 'পাঠান' }}
-                            </button>
-                            <p class="mt-1 text-sm text-muted">
-                                <template v-if="s.menu">পাঠানো হয়েছে: “{{ s.menu }}”, ৳{{ bn(s.price_taka) }}। </template>{{ day.menu_until }} পর্যন্ত পাঠানো বা বদলানো যাবে।
-                            </p>
-                        </template>
-                        <p v-else class="rounded-xl bg-steel p-3">
-                            <template v-if="s.menu">“{{ s.menu }}” · ৳{{ bn(s.price_taka) }}</template>
-                            <template v-else-if="s.auto_posted">রান্নার কথা আসেনি — গ্রাহককে “আজকের ঘরের খাবার” জানানো হয়েছে।</template>
-                            <template v-else>সময় পেরিয়ে গেছে।</template>
-                        </p>
-                    </form>
+                    <MenuSlotForm
+                        :slot="s"
+                        :fees="day.fees"
+                        :menu-until="day.menu_until"
+                        endpoint="/my/day/menu"
+                        :question="`আজ ${s.label}ে কী রান্না করবেন?`"
+                        @sent="onSent"
+                        @failed="(e) => (error = errorMessage(e))"
+                    />
 
                     <!-- Food ready -->
                     <div class="mt-4 border-t border-rule pt-4">
@@ -179,15 +93,15 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import CookGuestRequests from '@/components/CookGuestRequests.vue';
 import CookTabs from '@/components/CookTabs.vue';
+import MenuSlotForm from '@/components/MenuSlotForm.vue';
 import PushToggle from '@/components/PushToggle.vue';
 import { api, errorMessage } from '@/lib/api';
 import { bn } from '@/lib/bn';
 import { clockText } from '@/lib/format';
 import { ask } from '@/lib/ask';
-import { compressPhoto } from '@/lib/image';
 import { useAuthStore } from '@/stores/auth';
 import { useRouter } from 'vue-router';
 
@@ -199,68 +113,16 @@ const kitchen = ref(null);
 const error = ref('');
 const message = ref('');
 const busy = ref('');
-const drafts = reactive({}); // meal_slot => { text, price, photos: [{ file, url }] }
-const preparing = ref('');
-const tastesOpen = reactive({});
-
 const tomorrowSlots = computed(() => Object.values(day.value?.tomorrow?.customers ?? {}).filter((x) => x.people));
 
 function show(data) {
     day.value = data;
-    for (const s of data.today.slots) {
-        const d = drafts[s.meal_slot];
-        if (d === undefined) drafts[s.meal_slot] = { text: s.menu ?? '', price: s.price_taka ?? '', photos: [] };
-        else if (d.sent) {
-            // just sent: the server's photos now show
-            d.photos.forEach((p) => URL.revokeObjectURL(p.url));
-            d.photos = [];
-            d.sent = false;
-        }
-    }
 }
 
-/** Same rule as the server (CookFees): a fixed paisa amount per plate, or a percent in basis points. */
-function cut(rule, food) {
-    if (!rule) return 0;
-    return rule.type === 'percent' ? Math.round((food * rule.value) / 10000) : rule.value;
-}
-
-function share(s) {
-    const taka = Number(drafts[s.meal_slot]?.price);
-    if (!Number.isInteger(taka) || taka < 1) return null;
-    const food = taka * 100;
-    const platform = Math.min(food, cut(day.value.fees?.platform, food));
-    const delivery = Math.min(food - platform, cut(day.value.fees?.delivery, food));
-    const taka2 = (p) => Math.round(p) / 100;
-    return { cook: taka2(food - platform - delivery), fee: taka2(platform + delivery) };
-}
-
-const canSend = (s) => (drafts[s.meal_slot].text || '').trim().length >= 2 && !!share(s);
-
-/** New photos picked replace what was sent; otherwise the sent ones show. */
-function shownPhotos(s) {
-    const d = drafts[s.meal_slot];
-    return d.photos.length ? d.photos : s.images.map((url) => ({ url }));
-}
-
-async function addPhotos(s, event) {
-    const d = drafts[s.meal_slot];
-    const files = [...event.target.files].slice(0, 2 - d.photos.length);
-    event.target.value = '';
-    preparing.value = s.meal_slot;
-    try {
-        for (const file of files) {
-            const small = await compressPhoto(file);
-            d.photos.push({ file: small, url: URL.createObjectURL(small) });
-        }
-    } finally {
-        preparing.value = '';
-    }
-}
-
-function removePhoto(s, i) {
-    const [p] = drafts[s.meal_slot].photos.splice(i, 1);
-    URL.revokeObjectURL(p.url);
+function onSent(data) {
+    error.value = '';
+    show(data.data);
+    message.value = data.message;
 }
 
 async function load() {
@@ -293,22 +155,7 @@ async function setTomorrow(serving) {
     run('tomorrow', () => api.put('/my/day/tomorrow', { serving }));
 }
 
-function sendMenu(s) {
-    const d = drafts[s.meal_slot];
-    const body = new FormData();
-    body.append('meal_slot', s.meal_slot);
-    body.append('text', d.text);
-    body.append('price_taka', String(Number(d.price)));
-    d.photos.forEach((p) => body.append('images[]', p.file));
-    return run(s.meal_slot, async () => {
-        const r = await api.post('/my/day/menu', body, { timeout: 60000 });
-        d.sent = true;
-        return r;
-    });
-}
 const ready = (s) => run(`ready-${s.meal_slot}`, () => api.post('/my/day/ready', { meal_slot: s.meal_slot }));
-
-onBeforeUnmount(() => Object.values(drafts).forEach((d) => d.photos.forEach((p) => URL.revokeObjectURL(p.url))));
 
 onMounted(async () => {
     // No kitchen yet: the sign-up page.

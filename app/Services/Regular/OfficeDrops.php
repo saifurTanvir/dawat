@@ -156,6 +156,7 @@ class OfficeDrops
             'address' => $company->address,
             'area' => $company->area?->name,
             'note' => $company->drop_note,
+            'meal_slot' => $drop->meal_slot->value,
             'meal_slot_label' => $drop->meal_slot->label(),
             'contact' => $company->contact ? [
                 'name' => $company->contact->name,
@@ -177,6 +178,7 @@ class OfficeDrops
                 'phone' => $boxes->first()->kitchen->user->phone,
                 'address' => $boxes->first()->kitchen->pickup_address ?? $boxes->first()->kitchen->area?->name,
                 'booked' => $boxes->where('status', OrderStatus::Booked)->count(),
+                'ready' => $boxes->contains(fn (Order $o) => $o->ready_at !== null),
                 'boxes' => $boxes->map(fn (Order $o) => [
                     'id' => $o->id,
                     'code' => $o->code(),

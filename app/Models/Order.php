@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\MealSlot;
 use App\Enums\OrderStatus;
 use App\Services\Money\CookFees;
+use App\Services\Money\ShahidarPay;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -23,6 +24,10 @@ class Order extends Model
         static::saving(function (Order $order) {
             if (! $order->exists || $order->isDirty(['food_paisa', 'plates', 'payment_method', 'receive', 'kitchen_id'])) {
                 app(CookFees::class)->stamp($order);
+            }
+            // Owner, 3 Dec: the area manager's earning is fixed on the box as it is delivered.
+            if ($order->isDirty('status') && $order->status === OrderStatus::Delivered) {
+                ShahidarPay::stamp($order);
             }
         });
 
@@ -57,6 +62,7 @@ class Order extends Model
             'delivered_at' => 'datetime',
             'paid_at' => 'datetime',
             'customer_paid_at' => 'datetime',
+            'shahidar_fee_paisa' => 'integer',
             'ask_until' => 'datetime',
             'ready_at' => 'datetime',
         ];
@@ -75,6 +81,11 @@ class Order extends Model
     }
 
     /** Simple cook journey: the payout this box was paid to the cook in. */
+    public function shahidarPaySettlement(): BelongsTo
+    {
+        return $this->belongsTo(Settlement::class, 'shahidar_pay_settlement_id');
+    }
+
     public function cookSettlement(): BelongsTo
     {
         return $this->belongsTo(Settlement::class, 'cook_settlement_id');

@@ -8,8 +8,10 @@ use App\Models\AppSetting;
 use App\Models\Area;
 use App\Services\Geo\LaunchZones;
 use App\Services\Money\DeliveryFees;
+use App\Services\Money\ShahidarPay;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -41,7 +43,7 @@ class DeliveryFeesPage extends Page
 
     protected function getHeaderActions(): array
     {
-        return [$this->editAction()];
+        return [$this->editAction(), $this->amPayAction()];
     }
 
     public function editAction(): Action
@@ -81,6 +83,32 @@ class DeliveryFeesPage extends Page
             });
     }
 
+    /** Owner, 3 Dec: what an area manager earns per box he delivers. */
+    public function amPayAction(): Action
+    {
+        return Action::make('amPay')
+            ->label('এলাকা ম্যানেজারের আয়')
+            ->icon(Heroicon::OutlinedUserCircle)
+            ->color('gray')
+            ->modalDescription('প্রতিটা বক্স পৌঁছে দিলে এলাকা ম্যানেজার কত পাবেন। নতুন পৌঁছানো বক্স থেকে লাগবে; আগেরগুলো বদলাবে না।')
+            ->fillForm(function () {
+                $r = ShahidarPay::rule();
+
+                return ['type' => $r['type'], 'value' => $r['type'] === 'fixed' ? intdiv($r['value'], 100) : $r['value'] / 100];
+            })
+            ->schema([
+                Select::make('type')->label('কীভাবে')->options(ShahidarPay::TYPES)->required()->live(),
+                TextInput::make('value')->numeric()->required()->minValue(0)
+                    ->label(fn ($get) => $get('type') === 'fixed' ? 'প্রতি প্লেট (৳)' : 'ডেলিভারি চার্জের কত %')
+                    ->maxValue(fn ($get) => $get('type') === 'fixed' ? 500 : 100),
+            ])
+            ->action(function (array $data) {
+                $value = $data['type'] === 'fixed' ? (int) round($data['value'] * 100) : (int) round($data['value'] * 100);
+                AppSetting::put(ShahidarPay::KEY, ['type' => $data['type'], 'value' => $value], auth()->user());
+                Notification::make()->title('এলাকা ম্যানেজারের আয় রাখা হয়েছে')->success()->send();
+            });
+    }
+
     protected function getViewData(): array
     {
         $s = AppSetting::get(DeliveryFees::KEY);
@@ -94,6 +122,7 @@ class DeliveryFeesPage extends Page
             ])->values(),
             'areas' => Area::whereNotNull('delivery_fee_paisa')->orderBy('sort_order')->get(['id', 'name', 'delivery_fee_paisa']),
             'areasUrl' => AreaResource::getUrl('index'),
+            'amPay' => ShahidarPay::text(),
         ];
     }
 }

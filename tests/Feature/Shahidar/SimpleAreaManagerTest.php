@@ -1,0 +1,141 @@
+<?php
+
+namespace Tests\Feature\Shahidar;
+
+use App\Models\AppSetting;
+use App\Models\Area;
+use App\Models\Customer;
+use App\Models\Kitchen;
+use App\Models\Order;
+use App\Models\Post;
+use App\Models\User;
+use App\Services\Money\CookFees;
+use App\Services\Money\ShahidarPay;
+use App\Support\Roles;
+use Database\Seeders\TagSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
+use Tests\Support\PairsLikeBeforeF55;
+use Tests\TestCase;
+
+/** Simple area-manager journey (owner, 3 Dec): today, cash, income, people. */
+class SimpleAreaManagerTest extends TestCase
+{
+    use PairsLikeBeforeF55;
+    use RefreshDatabase;
+
+    private Area $area;
+
+    private Kitchen $kitchen;
+
+    private User $admin;
+
+    private User $am;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake(config('filesystems.media_disk'));
+        $this->seed(TagSeeder::class);
+        AppSetting::put(CookFees::KEY, ['platform_fee_type' => 'fixed', 'platform_fee_value' => 1500, 'delivery_cut_type' => 'fixed', 'delivery_cut_value' => 0]);
+        $this->travelTo(Carbon::parse('2026-11-08 08:30', 'Asia/Dhaka'));
+        $this->area = Area::factory()->create(['delivery_fee_paisa' => 2000]);
+        $this->kitchen = Kitchen::factory()->approved()->at(23.8069, 90.3654)->create(['area_id' => $this->area->id]);
+        $this->admin = User::factory()->admin()->create();
+        $this->am = User::factory()->create(['name' => 'করিম']);
+        $this->am->assignRole(Roles::SHAHIDAR);
+        $this->am->shahidarAreas()->attach($this->area);
+    }
+
+    private function regular(array $extra = []): Customer
+    {
+        $c = Customer::factory()->create(['area_id' => $this->area->id, 'meal_slots' => ['lunch']] + $extra);
+        $this->pairAllowingShared($c, $this->kitchen, $this->am, $this->admin);
+
+        return $c->fresh();
+    }
+
+    private function asAm()
+    {
+        return $this->actingAs($this->am, 'sanctum');
+    }
+
+    private function deliveredBox(): Order
+    {
+        $this->asAm()->postJson("/api/v1/shahidar/kitchens/{$this->kitchen->id}/menu", ['meal_slot' => 'lunch', 'text' => 'ভাত, মাছ', 'price_taka' => 120])->assertOk();
+        $o = Order::latest('id')->firstOrFail();
+        $this->asAm()->postJson("/api/v1/shahidar/orders/{$o->id}/pickup")->assertOk();
+        $this->asAm()->postJson("/api/v1/shahidar/orders/{$o->id}/deliver", ['cash_received' => true])->assertOk();
+
+        return $o->fresh();
+    }
+
+    public function test_he_sends_a_cooks_menu_for_her_only_for_his_own_cooks(): void
+    {
+        $this->regular();
+        $this->asAm()->getJson("/api/v1/shahidar/kitchens/{$this->kitchen->id}/day")->assertOk()
+            ->assertJsonPath('data.kitchen.id', $this->kitchen->id)
+            ->assertJsonPath('data.today.slots.0.meal_slot', 'lunch');
+        $this->asAm()->postJson("/api/v1/shahidar/kitchens/{$this->kitchen->id}/menu", ['meal_slot' => 'lunch', 'text' => 'ভাত, মাছ', 'price_taka' => 120])->assertOk()
+            ->assertJsonPath('data.today.slots.0.menu', 'ভাত, মাছ');
+        $this->assertSame('shahidar', Post::sole()->source);
+        $this->assertSame(1, Order::count());
+
+        $other = Kitchen::factory()->approved()->create(['area_id' => $this->area->id]);
+        $this->asAm()->getJson("/api/v1/shahidar/kitchens/{$other->id}/day")->assertNotFound();
+        $this->asAm()->postJson("/api/v1/shahidar/kitchens/{$other->id}/menu", ['meal_slot' => 'lunch', 'text' => 'ভাত', 'price_taka' => 100])->assertNotFound();
+    }
+
+    public function test_each_delivered_box_earns_him_and_the_admin_pays_him(): void
+    {
+        $this->regular();
+        $o = $this->deliveredBox();
+        $this->assertSame(2000, $o->shahidar_fee_paisa); // all of the delivery charge by default
+
+        $this->asAm()->getJson('/api/v1/shahidar/income')->assertOk()
+            ->assertJsonPath('data.due_paisa', 2000)
+            ->assertJsonPath('data.paid_paisa', 0)
+            ->assertJsonPath('data.due_days.0.rows.0.amount_paisa', 2000)
+            ->assertJsonPath('data.due_days.0.rows.0.cash_paisa', 14000);
+
+        app(ShahidarPay::class)->pay($this->am, $this->admin, 'বিকাশে');
+        $this->asAm()->getJson('/api/v1/shahidar/income')
+            ->assertJsonPath('data.due_paisa', 0)
+            ->assertJsonPath('data.paid_paisa', 2000)
+            ->assertJsonPath('data.payouts.0.note', 'বিকাশে')
+            ->assertJsonPath('data.payouts.0.days.0.total_paisa', 2000);
+
+        // A new rule counts for new boxes only.
+        AppSetting::put(ShahidarPay::KEY, ['type' => 'fixed', 'value' => 1500]);
+        $this->assertSame(2000, $o->fresh()->shahidar_fee_paisa);
+    }
+
+    public function test_cash_in_hand_and_what_goes_to_dawat(): void
+    {
+        $this->regular();
+        $this->deliveredBox();
+        $this->asAm()->getJson('/api/v1/shahidar/cash')->assertOk()
+            ->assertJsonPath('data.held_paisa', 14000)
+            ->assertJsonPath('data.collected.0.amount_paisa', 14000)
+            ->assertJsonPath('data.cooks_due.0.due_paisa', 10500)
+            ->assertJsonPath('data.handovers', []);
+
+        // He pays the cook at her door from it.
+        $this->asAm()->postJson("/api/v1/shahidar/kitchens/{$this->kitchen->id}/pay")->assertOk();
+        $this->asAm()->getJson('/api/v1/shahidar/cash')->assertJsonPath('data.held_paisa', 3500)
+            ->assertJsonPath('data.paid_cooks.0.amount_paisa', 10500);
+    }
+
+    public function test_people_shows_tomorrow_and_tastes(): void
+    {
+        $c = $this->regular(['food_avoid' => 'চিংড়ি']);
+        $this->actingAs($c->user, 'sanctum')->putJson('/api/v1/my/meals/tomorrow', ['meal_slot' => 'lunch', 'taking' => false])->assertOk();
+        $this->asAm()->getJson('/api/v1/shahidar/people')->assertOk()
+            ->assertJsonPath('data.customers.0.avoid', 'চিংড়ি')
+            ->assertJsonPath('data.customers.0.meals.0.coming', false)
+            ->assertJsonPath('data.tomorrow.0.boxes', 0)
+            ->assertJsonPath('data.tomorrow.0.off', 1)
+            ->assertJsonPath('data.cooks.0.today.0.sent', false);
+    }
+}
