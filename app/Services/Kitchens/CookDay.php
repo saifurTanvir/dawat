@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Services\Images\FoodPhotoProcessor;
 use App\Services\Money\CookFees;
 use App\Services\Orders\BookingPlanner;
+use App\Services\Posts\FeedRoom;
 use App\Services\Posts\PostForCook;
 use App\Services\Push\Push;
 use App\Services\Regular\CustomerDay;
@@ -127,6 +128,7 @@ class CookDay
                 ]])->all(),
             ],
             'menu_until' => ContactHours::clock(self::MENU_UNTIL),
+            'public' => $servingToday ? $this->publicSlots($kitchen, $now) : [],
             // What comes off her price, so the page can show "আপনি পাবেন" while she types.
             'fees' => collect(app(CookFees::class)->rules($kitchen))->map(fn ($r) => ['type' => $r['type'], 'value' => $r['value']])->all(),
         ];
@@ -160,6 +162,10 @@ class CookDay
                 'tastes' => CustomerDay::tastes($waiting->map(fn (Pairing $p) => $p->customer)
                     ->merge(Customer::whereIn('id', $boxes->pluck('customer_id')->filter())->get())->unique('id')),
                 'price_taka' => ($p = $post?->price_paisa ?? self::price($kitchen, $slot)) ? intdiv($p, 100) : null,
+                // Owner, 3 Dec: plates left over her regulars can go to the feed on the same post.
+                'free' => ($room = FeedRoom::for($kitchen, $slot))['free'],
+                'extra' => $post ? max(0, (int) $post->plates_total - $room['regular']) : 0,
+                'feed_note' => FeedRoom::why($room, $slot),
                 'images' => $post ? $post->images->map(fn ($img) => $img->url())->values()->all() : [],
                 'ready_from' => ContactHours::clock($from),
                 'ready_to' => ContactHours::clock($to),
@@ -176,7 +182,7 @@ class CookDay
      *
      * @param  list<UploadedFile>  $images  0–2 photos; none keeps what is there
      */
-    public function sendMenu(Kitchen $kitchen, MealSlot $slot, string $text, int $pricePaisa, array $images, ?User $by): Post
+    public function sendMenu(Kitchen $kitchen, MealSlot $slot, string $text, int $pricePaisa, array $images, ?User $by, int $extra = 0): Post
     {
         $text = trim(preg_replace('/\s+/u', ' ', $text));
         if (self::now()->format('H:i') >= self::MENU_UNTIL) {
@@ -189,8 +195,11 @@ class CookDay
             throw ValidationException::withMessages(['price_taka' => 'এক প্লেটের দাম লিখুন।']);
         }
 
+        if ($extra > 0) {
+            FeedRoom::check($kitchen, $slot, $extra, 'extra_plates');
+        }
         if ($post = self::todayPost($kitchen, $slot)) {
-            return $this->change($post, $text, $pricePaisa, $images);
+            return $this->change($post, $text, $pricePaisa, $images, $extra);
         }
 
         $plates = (int) $this->planner->expected($kitchen, $slot)->sum(fn (Pairing $p) => $p->customer->plates);
@@ -198,16 +207,19 @@ class CookDay
             throw ValidationException::withMessages(['text' => 'আজ '.$slot->of().' আপনার কোনো গ্রাহক নেই।']);
         }
 
-        return $this->post($kitchen, $slot, $text, $pricePaisa, $plates, $images, $by);
+        return $this->post($kitchen, $slot, $text, $pricePaisa, $plates + $extra, $images, $by);
     }
 
     /** Same meal sent again before 10am: new dish, price or photos — and the boxes not yet given follow. */
-    private function change(Post $post, string $text, int $pricePaisa, array $images): Post
+    private function change(Post $post, string $text, int $pricePaisa, array $images, int $extra = 0): Post
     {
         $stored = [];
         try {
-            DB::transaction(function () use ($post, $text, $pricePaisa, $images, &$stored) {
-                $post->update(['title' => $text, 'price_paisa' => $pricePaisa]);
+            DB::transaction(function () use ($post, $text, $pricePaisa, $images, $extra, &$stored) {
+                // Her regulars' plates plus any for the feed — never below what is already booked.
+                $booked = (int) Order::where('post_id', $post->id)->where('status', '!=', OrderStatus::Cancelled)->sum('plates');
+                $total = max($booked, FeedRoom::for($post->kitchen, $post->meal_slot)['regular'] + $extra);
+                $post->update(['title' => $text, 'price_paisa' => $pricePaisa, 'plates_total' => $total, 'plates_left' => max(0, $total - $booked)]);
                 if ($images) {
                     $post->images()->delete();
                     foreach (array_values($images) as $i => $file) {
@@ -231,6 +243,76 @@ class CookDay
         }
 
         return $post->fresh();
+    }
+
+    /**
+     * Owner, 3 Dec: meals she has no regular customer for — she may post them on the
+     * feed ("আজকের দাওয়াত") for people nearby, up to her plates per meal.
+     */
+    private function publicSlots(Kitchen $kitchen, Carbon $now): array
+    {
+        $clock = $now->format('H:i');
+
+        return collect(self::SLOTS)->map(function (MealSlot $slot) use ($kitchen, $clock) {
+            $room = FeedRoom::for($kitchen, $slot);
+            $post = self::todayPost($kitchen, $slot);
+            $until = self::READY[$slot->value][1];
+
+            return [
+                'meal_slot' => $slot->value,
+                'label' => $slot->label(),
+                'regular' => $room['regular'] > 0,
+                'cap' => $room['cap'],
+                'free' => $room['free'],
+                'why' => FeedRoom::why($room, $slot),
+                'post' => $post && $room['regular'] === 0 ? [
+                    'title' => $post->title,
+                    'price_taka' => intdiv((int) $post->price_paisa, 100),
+                    'plates_total' => (int) $post->plates_total,
+                    'plates_left' => (int) $post->plates_left,
+                ] : null,
+                'can_post' => $room['regular'] === 0 && $room['free'] > 0 && ! $post && $clock < $until,
+                'until' => ContactHours::clock($until),
+                'price_taka' => ($p = self::price($kitchen, $slot)) ? intdiv($p, 100) : null,
+                'images' => [],
+                'menu' => null,
+                'can_send' => true,
+                'tastes' => [],
+            ];
+        })->values()->all();
+    }
+
+    /** A post for the feed, for a meal she has no regular customer for. */
+    public function sendPublic(Kitchen $kitchen, MealSlot $slot, string $text, int $pricePaisa, int $plates, array $images, ?User $by): Post
+    {
+        $room = FeedRoom::for($kitchen, $slot);
+        if ($room['regular'] > 0) {
+            throw ValidationException::withMessages(['plates' => $room['free'] > 0
+                ? 'এই বেলায় আপনার নিয়মিত গ্রাহক আছেন — বাড়তি প্লেট ওপরের "কী রান্না করবেন" ফর্মে "সবার জন্য বাড়তি প্লেট" ঘরে দিন।'
+                : FeedRoom::why($room, $slot)]);
+        }
+        if (! self::serving($kitchen, BookingPlanner::today())) {
+            throw ValidationException::withMessages(['text' => 'আজ আপনি খাবার দিচ্ছেন না।']);
+        }
+        if (self::now()->format('H:i') >= self::READY[$slot->value][1]) {
+            throw ValidationException::withMessages(['text' => 'আজ '.$slot->of().' পোস্ট দেওয়ার সময় পেরিয়ে গেছে।']);
+        }
+        if ($pricePaisa < 100) {
+            throw ValidationException::withMessages(['price_taka' => 'এক প্লেটের দাম লিখুন।']);
+        }
+        FeedRoom::check($kitchen, $slot, $plates, 'plates');
+        if ($kitchen->status !== KitchenStatus::Approved || ! $kitchen->isSetUp()) {
+            throw ValidationException::withMessages(['text' => 'আপনার রান্নাঘর এখনো পুরো চালু হয়নি। দাওয়াত টিম ঠিক করে দেবে।']);
+        }
+
+        return app(PublishPost::class)->handle($kitchen, [
+            'title' => trim(preg_replace('/\s+/u', ' ', $text)),
+            'price_taka' => intdiv($pricePaisa, 100),
+            'plates_total' => $plates,
+            'meal_slot' => $slot->value,
+            'available_hours' => 3,
+            'reuse_photos' => false,
+        ], $images, $by && $by->id !== $kitchen->user_id ? 'shahidar' : 'cook', $by);
     }
 
     /** "খাবার তৈরি": tells the area manager and marks her ready on today's office round. */

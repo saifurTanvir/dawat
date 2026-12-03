@@ -142,6 +142,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/my/day', [CookDayController::class, 'show'])->name('my.day');
         Route::put('/my/day/tomorrow', [CookDayController::class, 'tomorrow'])->name('my.day.tomorrow');
         Route::post('/my/day/menu', [CookDayController::class, 'menu'])->middleware(['can:publish-posts', 'throttle:comments'])->name('my.day.menu');
+        Route::post('/my/day/public', [CookDayController::class, 'publicPost'])->middleware(['can:publish-posts', 'throttle:comments']);
         Route::post('/my/day/ready', [CookDayController::class, 'ready'])->middleware(['can:publish-posts', 'throttle:comments'])->name('my.day.ready');
         Route::get('/my/money', [CookDayController::class, 'money'])->name('my.money');
         Route::post('/my/money/received-all', [CookDayController::class, 'receivedAll'])->middleware('throttle:comments');

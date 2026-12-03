@@ -46,6 +46,7 @@ class CookDayController extends Controller
             'price_taka' => ['required', 'integer', 'min:1', 'max:1000000'],
             'images' => ['nullable', 'array', 'max:2'],
             'images.*' => ['file', 'mimes:jpg,jpeg,png,webp', 'max:12288'],
+            'extra_plates' => ['nullable', 'integer', 'min:0', 'max:20'],
         ], [
             'price_taka.required' => 'এক প্লেটের দাম লিখুন।',
             'price_taka.integer' => 'দাম শুধু টাকার সংখ্যায় লিখুন।',
@@ -55,9 +56,33 @@ class CookDayController extends Controller
             'images.*.max' => 'একটা ছবি ১২ MB-এর বেশি হতে পারবে না।',
         ]);
         $slot = MealSlot::from($data['meal_slot']);
-        $this->day->sendMenu($kitchen, $slot, $data['text'], (int) $data['price_taka'] * 100, $request->file('images', []), $request->user());
+        $this->day->sendMenu($kitchen, $slot, $data['text'], (int) $data['price_taka'] * 100, $request->file('images', []), $request->user(), (int) ($data['extra_plates'] ?? 0));
 
         return response()->json(['data' => $this->day->page($kitchen), 'message' => 'পাঠানো হয়েছে। গ্রাহক দেখতে পাচ্ছেন আজ '.$slot->of().' কী রান্না।']);
+    }
+
+    /** POST /api/v1/my/day/public — owner, 3 Dec: a meal she has no regular customer for, on the feed. */
+    public function publicPost(Request $request): JsonResponse
+    {
+        $kitchen = $this->kitchen($request);
+        $data = $request->validate([
+            'meal_slot' => ['required', Rule::in(array_map(fn (MealSlot $s) => $s->value, CookDay::SLOTS))],
+            'text' => ['required', 'string', 'min:2', 'max:100'],
+            'price_taka' => ['required', 'integer', 'min:1', 'max:1000000'],
+            'plates' => ['required', 'integer', 'min:1', 'max:20'],
+            'images' => ['nullable', 'array', 'max:2'],
+            'images.*' => ['file', 'mimes:jpg,jpeg,png,webp', 'max:12288'],
+        ], [
+            'price_taka.required' => 'এক প্লেটের দাম লিখুন।',
+            'plates.required' => 'কত প্লেট দেবেন লিখুন।',
+            'plates.min' => 'কত প্লেট দেবেন লিখুন।',
+            'images.max' => 'সর্বোচ্চ ২টা ছবি দেওয়া যাবে।',
+        ]);
+        $slot = MealSlot::from($data['meal_slot']);
+        $this->day->sendPublic($kitchen, $slot, $data['text'], (int) $data['price_taka'] * 100, (int) $data['plates'], $request->file('images', []), $request->user());
+
+        return response()->json(['data' => $this->day->page($kitchen->fresh()),
+            'message' => 'পোস্ট হয়ে গেছে — আশেপাশের সবাই আজ '.$slot->of().' খাবার দেখবেন।']);
     }
 
     /** POST /api/v1/my/day/ready {meal_slot} */

@@ -48,7 +48,7 @@
 
                 <p v-if="!day.today.serving" class="mt-2 text-muted">আজ আপনি খাবার দিচ্ছেন না।</p>
                 <p v-else-if="!day.has_customers" class="mt-2 rounded-[var(--radius-plate)] bg-plate p-4 text-muted">
-                    আপনার জন্য এখনো গ্রাহক ঠিক হয়নি। ঠিক হলেই জানানো হবে।
+                    আপনার জন্য এখনো নিয়মিত গ্রাহক ঠিক হয়নি। ঠিক হলেই জানানো হবে। তবে নিচে আশেপাশের সবার জন্য পোস্ট দিতে পারেন।
                 </p>
                 <p v-else-if="!day.today.slots.length" class="mt-2 text-muted">আজ আপনার কোনো গ্রাহক খাবার নিচ্ছেন না।</p>
 
@@ -63,6 +63,11 @@
                         :menu-until="day.menu_until"
                         endpoint="/my/day/menu"
                         :question="`আজ ${s.label}ে কী রান্না করবেন?`"
+                        :plates-field="
+                            s.free > 0
+                                ? { name: 'extra_plates', label: 'আশেপাশের সবার জন্য বাড়তি প্লেট (ইচ্ছা হলে)', min: 0, max: s.free, value: s.extra, hint: `নিয়মিত গ্রাহকের পরে আপনি সর্বোচ্চ ${bn(s.free)}টা বাড়তি প্লেট দিতে পারেন — আশেপাশের ক্রেতারা “আজকের দাওয়াত”-এ দেখবেন।` }
+                                : null
+                        "
                         @sent="onSent"
                         @failed="(e) => (error = errorMessage(e))"
                     />
@@ -82,6 +87,33 @@
                         </template>
                     </div>
                 </article>
+
+                <!-- Owner, 3 Dec: the feed for people nearby — only plates left over her regulars -->
+                <section v-if="day.public?.length" class="mt-4 rounded-[var(--radius-plate)] bg-plate p-5" aria-labelledby="pub-h">
+                    <h2 id="pub-h" class="font-semibold">🍽️ আশেপাশের সবার জন্য পোস্ট</h2>
+                    <p class="text-sm text-muted">“আজকের দাওয়াত”-এ আশেপাশের ক্রেতারা দেখেন। আপনার প্রতি বেলার সীমা থেকে নিয়মিত গ্রাহকের প্লেট বাদ দিয়ে যা থাকে, শুধু সেটুকুই দেওয়া যায়।</p>
+                    <div v-for="p in day.public" :key="p.meal_slot" class="mt-4 border-t border-rule pt-3">
+                        <p class="font-semibold">{{ p.label }}</p>
+                        <p v-if="p.why" class="mt-1 rounded-xl border border-chili/40 bg-chili/10 p-3 text-sm font-semibold text-chili" role="note">{{ p.why }}</p>
+                        <p v-else-if="p.regular" class="mt-1 text-sm">ওপরের “আজ {{ p.label }}ে কী রান্না করবেন?” ফর্মে “বাড়তি প্লেট” ঘরে লিখুন — সর্বোচ্চ {{ bn(p.free) }}টা।</p>
+                        <p v-else-if="p.post" class="mt-1 rounded-xl bg-leaf-soft p-3 text-sm">
+                            পোস্ট হয়েছে: “{{ p.post.title }}” · ৳{{ bn(p.post.price_taka) }} · {{ bn(p.post.plates_left) }}/{{ bn(p.post.plates_total) }} প্লেট বাকি
+                        </p>
+                        <MenuSlotForm
+                            v-else-if="p.can_post"
+                            :slot="p"
+                            :fees="day.fees"
+                            :menu-until="p.until"
+                            endpoint="/my/day/public"
+                            :question="`আজ ${p.label}ে সবার জন্য কী রান্না করবেন?`"
+                            :plates-field="{ name: 'plates', label: 'কত প্লেট', min: 1, max: p.free, value: p.free, hint: `আপনার সীমা ${bn(p.cap)} প্লেট।` }"
+                            submit-label="সবার জন্য পোস্ট করুন"
+                            @sent="onSent"
+                            @failed="(e) => (error = errorMessage(e))"
+                        />
+                        <p v-else class="mt-1 text-sm text-muted">আজ {{ p.label }}ের পোস্টের সময় পেরিয়ে গেছে।</p>
+                    </div>
+                </section>
 
                 <!-- A regular customer asked for extra meals -->
                 <CookGuestRequests v-if="day.today.serving" class="mt-4" />

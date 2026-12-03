@@ -305,4 +305,34 @@ class SimpleCookJourneyTest extends TestCase
         $this->assertSame(3000, CustomerPrice::delivery($mirpur)); // its zone kept its charge
         $this->assertSame(2500, CustomerPrice::delivery(Area::factory()->create(['name' => 'অন্য কোথাও', 'delivery_fee_paisa' => null])));
     }
+
+    public function test_the_feed_gets_only_plates_left_over_her_regulars(): void
+    {
+        $this->regular(['lunch']);
+        // Her limit is 1 and her lunch customer takes it: no lunch on the feed, said plainly.
+        $page = $this->cook()->getJson('/api/v1/my/day')->assertOk()->json('data.public');
+        $lunch = collect($page)->firstWhere('meal_slot', 'lunch');
+        $this->assertStringContainsString('সীমা ১ প্লেট', $lunch['why']);
+        $this->assertFalse($lunch['can_post']);
+        $this->cook()->postJson('/api/v1/my/day/public', ['meal_slot' => 'lunch', 'text' => 'ভাত', 'price_taka' => 120, 'plates' => 1])
+            ->assertUnprocessable()->assertJsonPath('errors.plates.0', $lunch['why']);
+        $this->cook()->postJson('/api/v1/my/day/menu', ['meal_slot' => 'lunch', 'text' => 'ভাত', 'price_taka' => 120, 'extra_plates' => 1])
+            ->assertUnprocessable();
+
+        // Dinner: no regular customer — up to her limit.
+        $this->travel(2)->minutes(); // past the posting throttle
+        $this->cook()->postJson('/api/v1/my/day/public', ['meal_slot' => 'dinner', 'text' => 'রুটি', 'price_taka' => 90, 'plates' => 2])->assertUnprocessable();
+        $this->cook()->postJson('/api/v1/my/day/public', ['meal_slot' => 'dinner', 'text' => 'রুটি', 'price_taka' => 90, 'plates' => 1])->assertOk();
+        $this->assertSame(1, Post::where('meal_slot', 'dinner')->sole()->plates_left);
+
+        // The admin gives her 3 a meal: 2 extra lunch plates go on her menu post for the feed.
+        $this->kitchen->user->kitchen->forceFill(['daily_plates' => 3])->save(); // the signed-in cook's own copy
+        $this->travel(2)->minutes();
+        $this->cook()->postJson('/api/v1/my/day/menu', ['meal_slot' => 'lunch', 'text' => 'ভাত', 'price_taka' => 120, 'extra_plates' => 3])->assertUnprocessable();
+        $this->cook()->postJson('/api/v1/my/day/menu', ['meal_slot' => 'lunch', 'text' => 'ভাত', 'price_taka' => 120, 'extra_plates' => 2])->assertOk()
+            ->assertJsonPath('data.today.slots.0.extra', 2);
+        $post = Post::where('meal_slot', 'lunch')->sole();
+        $this->assertSame(3, $post->plates_total);
+        $this->assertSame(2, $post->plates_left);
+    }
 }

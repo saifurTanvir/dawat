@@ -59,13 +59,14 @@ class ShahidarHomeController extends Controller
             'price_taka' => ['required', 'integer', 'min:1', 'max:1000000'],
             'images' => ['nullable', 'array', 'max:2'],
             'images.*' => ['file', 'mimes:jpg,jpeg,png,webp', 'max:12288'],
+            'extra_plates' => ['nullable', 'integer', 'min:0', 'max:20'],
         ], [
             'price_taka.required' => 'এক প্লেটের দাম লিখুন।',
             'price_taka.min' => 'এক প্লেটের দাম লিখুন।',
             'images.max' => 'সর্বোচ্চ ২টা ছবি দেওয়া যাবে।',
         ]);
         $slot = MealSlot::from($data['meal_slot']);
-        $day->sendMenu($kitchen, $slot, $data['text'], (int) $data['price_taka'] * 100, $request->file('images', []), $request->user());
+        $day->sendMenu($kitchen, $slot, $data['text'], (int) $data['price_taka'] * 100, $request->file('images', []), $request->user(), (int) ($data['extra_plates'] ?? 0));
 
         return response()->json([
             'data' => AmDay::kitchenDay($kitchen->fresh()),
