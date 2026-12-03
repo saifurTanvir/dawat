@@ -102,7 +102,7 @@ class OrderResource extends Resource
                     ->description(fn (Order $record) => $record->cancel_reason ?? $record->failure_reason),
                 TextColumn::make('confirm_method')->label('নিশ্চিত')->placeholder('—')
                     ->formatStateUsing(fn (?string $state) => Delivery::METHODS[$state] ?? $state)
-                    ->badge()->color(fn (?string $state) => $state === 'shahidar_tap' ? 'warning' : 'success'),
+                    ->badge()->color(fn (?string $state) => in_array($state, ['shahidar_tap', 'office_tap'], true) ? 'danger' : 'success'),
             ])
             ->filters([
                 Filter::make('service_date')
@@ -112,8 +112,10 @@ class OrderResource extends Resource
                 SelectFilter::make('status')->label('অবস্থা')->options(OrderStatus::class),
                 SelectFilter::make('meal_slot')->label('বেলা')->options(MealSlot::class),
                 SelectFilter::make('kind')->label('ধরন')->options(['regular' => 'নিয়মিত', 'oneoff' => 'একবারের (নিতে চাই)']),
-                Filter::make('unverified')->label('যাচাই বাকি (কোড/স্ক্যান ছাড়া)')
-                    ->query(fn (Builder $query) => $query->where('confirm_method', 'shahidar_tap')),
+                Filter::make('unverified')->label('কোড ছাড়া দেওয়া — এলাকা ম্যানেজারের দায়িত্বে')
+                    ->query(fn (Builder $query) => $query->whereIn('confirm_method', ['shahidar_tap', 'office_tap'])),
+                Filter::make('with_code')->label('কোড দিয়ে দেওয়া')
+                    ->query(fn (Builder $query) => $query->whereIn('confirm_method', ['shahidar_code', 'office_code', 'customer_code', 'customer_scan', 'shahidar_scan', 'office_scan'])),
                 SelectFilter::make('shahidar_id')->label('এলাকা ম্যানেজার')
                     ->options(fn () => User::role(Roles::SHAHIDAR)->get()->mapWithKeys(fn (User $u) => [$u->id => $u->name ?: $u->phone])->all()),
                 SelectFilter::make('kitchen_id')->label('গৃহিণী')->relationship('kitchen', 'display_name'),

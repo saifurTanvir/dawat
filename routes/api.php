@@ -186,6 +186,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::get('/cash', [ShahidarHomeController::class, 'cash'])->name('cash');
             Route::get('/income', [ShahidarHomeController::class, 'income'])->name('income');
             Route::get('/people', [ShahidarHomeController::class, 'people'])->name('people');
+            Route::get('/boxes', [ShahidarHomeController::class, 'boxes'])->name('boxes');
+            Route::post('/kitchens/{kitchen}/boxes', [ShahidarHomeController::class, 'giveBoxes'])->middleware('throttle:comments')->name('kitchens.boxes');
+            Route::delete('/boxes/{supply}', [ShahidarHomeController::class, 'undoBoxes'])->middleware('throttle:comments')->name('boxes.undo');
             Route::get('/kitchens/{kitchen}/day', [ShahidarHomeController::class, 'kitchenDay'])->name('kitchens.day');
             Route::post('/kitchens/{kitchen}/menu', [ShahidarHomeController::class, 'menu'])->middleware('throttle:comments')->name('kitchens.menu');
             Route::post('/orders/{order}/pickup', [ShahidarController::class, 'pickup'])->name('orders.pickup');

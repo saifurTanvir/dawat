@@ -19,6 +19,12 @@
                 <a :href="printed[0].url" target="_blank" rel="noopener" class="font-semibold text-leaf underline">আবার প্রিন্ট করুন</a>
             </p>
 
+            <!-- One-time boxes running out at a cook's -->
+            <RouterLink v-if="lowBoxes" to="/shahidar/boxes" class="mb-4 block rounded-[var(--radius-plate)] border-2 border-chili bg-plate p-4" role="alert">
+                <span class="block font-semibold text-chili">📦 {{ bn(lowBoxes) }} জন গৃহিণীর বক্স ৩টার কম</span>
+                <span class="text-sm">বক্সের হিসাব দেখুন, পুরো বক্স দিয়ে আসুন ›</span>
+            </RouterLink>
+
             <!-- Cooks who have not said what they cook -->
             <div v-if="waiting.length" class="mb-4 rounded-[var(--radius-plate)] border-2 border-chili bg-plate p-4" role="alert">
                 <p class="font-semibold text-chili">{{ bn(waiting.length) }} জন গৃহিণী এখনো আজকের খাবার পাঠাননি</p>
@@ -72,9 +78,6 @@
                 <RouterLink v-if="!d.done" :to="{ name: 'shahidar-round', params: { id: d.id } }" class="btn-primary mt-3">
                     {{ d.picked || d.delivered ? 'রাউন্ড চালিয়ে যান' : 'রাউন্ড শুরু করুন' }}
                 </RouterLink>
-                <RouterLink v-else :to="{ name: 'shahidar-return', params: { id: d.id } }" class="btn-quiet mt-3 w-full border-2 border-leaf font-semibold text-leaf-deep">
-                    খালি বক্স ফেরত দিন
-                </RouterLink>
             </article>
 
             <!-- Home deliveries: pick up at the cook, hand over at the door -->
@@ -113,7 +116,8 @@
                             টাকা পেয়েছি · {{ taka(o.total_paisa) }}
                         </label>
                         <p v-else class="text-sm text-muted">বিলে যোগ হবে — টাকা নেবেন না।</p>
-                        <button type="submit" class="btn-primary" :disabled="busy === o.id">বক্স দিয়ে দিয়েছি</button>
+                        <button type="submit" class="btn-primary" :disabled="busy === o.id || !(codes[o.id] || '').trim()">কোড দিয়ে বক্স দিয়েছি</button>
+                        <button type="button" class="btn-quiet w-full border-2 border-turmeric font-semibold" :disabled="busy === o.id" @click="deliver(o, true)">কোড ছাড়া দিয়ে দিয়েছি</button>
                         <button type="button" class="w-full text-sm text-chili underline" @click="fail(o)">পৌঁছানো গেল না</button>
                     </form>
                 </template>
@@ -151,6 +155,7 @@ const error = ref('');
 const message = ref('');
 const busy = ref(null);
 const printed = ref([]);
+const lowBoxes = ref(0);
 const codes = reactive({});
 const cash = reactive({});
 // After 3pm the evening meal is the one at hand.
@@ -198,9 +203,9 @@ async function act(o, what, body = {}, okText = '') {
     }
 }
 
-async function deliver(o) {
-    const code = (codes[o.id] || '').trim();
-    if (!code && !(await ask('কোড ছাড়া "দিয়েছি" দিলে দাওয়াত টিম পরে মিলিয়ে দেখবে। ঠিক আছে?', { yes: 'হ্যাঁ, দিয়েছি', no: 'ফিরে যাই' }))) return;
+async function deliver(o, withoutCode = false) {
+    const code = withoutCode ? '' : (codes[o.id] || '').trim();
+    if (!code && !(await ask('কোড ছাড়া দিলে এই বক্সের দায়িত্ব আপনার — কোনো ঝামেলা হলে আপনাকে জিজ্ঞেস করা হবে। দিয়ে দিয়েছেন?', { yes: 'হ্যাঁ, কোড ছাড়া দিয়েছি', no: 'ফিরে যাই', danger: true }))) return;
     await act(o, 'deliver', { ...(code ? { code } : {}), cash_received: !!cash[o.id] });
 }
 
@@ -238,6 +243,7 @@ onMounted(async () => {
     try {
         await load();
         printed.value = (await api.get('/shahidar/stickers/printed')).data.data;
+        lowBoxes.value = (await api.get('/shahidar/boxes')).data.data.low_count;
     } catch (e) {
         error.value = errorMessage(e);
     } finally {

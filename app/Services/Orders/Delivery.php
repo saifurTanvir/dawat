@@ -38,12 +38,13 @@ class Delivery
         self::BY_CUSTOMER_CODE => 'গ্রাহক কোড',
         self::BY_SHAHIDAR_CODE => 'কোড দিয়ে',
         self::BY_SHAHIDAR_SCAN => 'এলাকা ম্যানেজার স্ক্যান',
-        self::BY_SHAHIDAR_TAP => 'যাচাই বাকি',
+        // Owner, 3 Dec: allowed everywhere, but the box is then the area manager's responsibility.
+        self::BY_SHAHIDAR_TAP => 'কোড ছাড়া — এলাকা ম্যানেজারের দায়িত্বে',
         'cook_tap' => 'গৃহিণী নিজে',
         // F68
         'office_code' => 'অফিসের কোড',
         'office_scan' => 'অফিস ব্যাগ স্ক্যান',
-        'office_tap' => 'অফিস, যাচাই বাকি',
+        'office_tap' => 'অফিসে কোড ছাড়া — এলাকা ম্যানেজারের দায়িত্বে',
     ];
 
     /** Wrong codes on the public sticker page before it stops taking codes. */
