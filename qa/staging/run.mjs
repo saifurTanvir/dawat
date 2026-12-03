@@ -93,7 +93,7 @@ async function main() {
         await u('G-09', async () => {
             const p = await phone(T.cust); await open(p, '/regular');
             const before = (await api(T.cust, 'GET', '/my/meals')).json.data.tomorrow;
-            const btn = p.getByRole('button', { name: 'নেব না', exact: true }).first();
+            const btn = p.getByRole('radio', { name: 'নেব না', exact: true }).first();
             must(await btn.count(), '"নেব না" বোতাম নেই');
             await btn.click(); await p.waitForTimeout(700);
             const dlg = await p.locator('body').innerText();
@@ -137,6 +137,17 @@ async function main() {
             must(!bad.length, 'খুলছে না: ' + bad.join(', '));
             return 'ডেলিভারি চার্জ, বক্সের হিসাব, টাকা, অর্ডার, বটের জ্ঞান — সব খোলে';
         });
+        const hand = {
+            'C-30': 'ফোনে নোটিফিকেশনের অনুমতি — আসল ফোনে দেখতে হবে (৯টার খবর তৈরি হয় তা T-02-এ দেখা)',
+            'G-25': 'দামের সীমা বসানো গ্রাহক লাগে — হাতে দেখতে হবে',
+            'A-03': 'প্রিন্টের পর নতুন বক্স — A-02-এ "সব প্রিন্ট হলে আবার বোতাম নেই" দেখা; নতুন বক্সের অংশ হাতে',
+            'A-30': 'সকাল ১০টার আগে হোমের লিংক — পাতার কাজ A-29-এ দেখা; লিংক হাতে',
+            'M-13': 'মাসিক বিল পরিশোধ — অ্যাডমিন থেকে হাতে দেখতে হবে (বিলের গ্রাহকের "বিলে যোগ হবে" A-19-এ দেখা)',
+            'T-09': 'বিকেল ৩টার পর রাত নিজে খোলা — কোডে ৩টার নিয়ম আছে; বিকেলে হাতে দেখুন',
+            'P-05': 'মোড বদলের বোতাম — হাতে দেখতে হবে',
+            'P-07': 'নেট বন্ধ করে চাপা — আসল ফোনে দেখতে হবে',
+        };
+        for (const [id, why] of Object.entries(hand)) ui[id] = { r: 'বাদ', n: why };
         await stopBrowser();
         php(`Laravel\\Sanctum\\PersonalAccessToken::where('name', 'qa-ui')->delete(); return true;`);
         console.log('__DEMO__' + JSON.stringify({ server: R, ui }));
