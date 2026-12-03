@@ -335,4 +335,21 @@ class SimpleCookJourneyTest extends TestCase
         $this->assertSame(3, $post->plates_total);
         $this->assertSame(2, $post->plates_left);
     }
+
+    public function test_home_shows_delivered_meals_with_a_photo_and_what_the_customer_paid(): void
+    {
+        $this->regular(['lunch', 'dinner']);
+        $this->cook()->post('/api/v1/my/day/menu', ['meal_slot' => 'lunch', 'text' => 'ভাত, ইলিশ', 'price_taka' => 120,
+            'images' => [UploadedFile::fake()->image('a.jpg', 800, 600)]], ['Accept' => 'application/json'])->assertOk();
+        $this->travel(2)->minutes();
+        $this->cook()->postJson('/api/v1/my/day/menu', ['meal_slot' => 'dinner', 'text' => 'রুটি', 'price_taka' => 100])->assertOk();
+        Order::query()->get()->each(fn (Order $o) => $o->forceFill(['status' => OrderStatus::Delivered, 'delivered_at' => now()])->save());
+
+        $this->getJson('/api/v1/cooked-lately')->assertOk()
+            ->assertJsonCount(1, 'data') // the dinner had no photo
+            ->assertJsonPath('data.0.title', 'ভাত, ইলিশ')
+            ->assertJsonPath('data.0.paid_paisa', 12000 + 2500)
+            ->assertJsonPath('data.0.day', 'আজ')
+            ->assertJsonMissingPath('data.0.location');
+    }
 }
