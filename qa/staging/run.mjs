@@ -57,7 +57,6 @@ async function main() {
             $area = qa_area(); $area->update(['for_customers' => true]);
             $cook = User::where('phone', '01800000001')->firstOrFail();
             $k = Kitchen::where('user_id', $cook->id)->firstOrFail();
-            $k->update(['regular_price_paisa' => 12000]);
             $am = qa_user('01711000001', 'করিম (QA)', Roles::SHAHIDAR); $am->shahidarAreas()->syncWithoutDetaching([$area->id]);
             $made = [];
             foreach ([['01730000101', 'নিয়মিত গ্রাহক এক', 'lunch'], ['01730000102', 'নিয়মিত গ্রাহক দুই', 'dinner']] as [$ph, $n, $slot]) {
@@ -81,7 +80,7 @@ async function main() {
                 foreach (['lunch', 'dinner'] as $slot) {
                     if (Order::where('kitchen_id', $k->id)->whereDate('service_date', $d)->where('meal_slot', $slot)->exists()) continue;
                     Carbon\\Carbon::setTestNow(Carbon\\Carbon::parse($d . ' 08:30', 'Asia/Dhaka'));
-                    $day->sendMenu($k, App\\Enums\\MealSlot::from($slot), $dishes[$i], $cook);
+                    $day->sendMenu($k, App\\Enums\\MealSlot::from($slot), $dishes[$i], 12000, [], $cook);
                     $boxes += Order::where('kitchen_id', $k->id)->whereDate('service_date', $d)->where('meal_slot', $slot)
                         ->update(['status' => App\\Enums\\OrderStatus::Delivered]);
                 }
