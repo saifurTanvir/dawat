@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\V1\My\MyMenuController;
 use App\Http\Controllers\Api\V1\My\MyMenuNoticeController;
 use App\Http\Controllers\Api\V1\My\MyPostController;
 use App\Http\Controllers\Api\V1\My\MySalesController;
+use App\Http\Controllers\Api\V1\My\PriceGuideController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PostController;
@@ -165,6 +166,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/my/payouts/{settlement}/confirm', [MyBookingController::class, 'payoutConfirm'])->middleware('throttle:comments')->name('my.payouts.confirm');
         Route::get('/my/guest-meals', [GuestMealController::class, 'forCook'])->name('my.guest-meals.index');
         Route::post('/my/guest-meals/{guest}/reply', [GuestMealController::class, 'reply'])->middleware('throttle:comments')->name('my.guest-meals.reply');
+        // F145: which meal might sell for how much
+        Route::get('/price-guide', [PriceGuideController::class, 'index'])->name('price-guide');
         Route::get('/my/menu-notices', [MyMenuNoticeController::class, 'index'])->name('my.menu-notices.index');
         Route::put('/my/menu-notices/{slot}', [MyMenuNoticeController::class, 'save'])->middleware('can:publish-posts')->name('my.menu-notices.save');
         // F47: sales, reviews and history
