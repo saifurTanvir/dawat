@@ -107,6 +107,26 @@ class CookLedger
         });
     }
 
+    /**
+     * "সব টাকা একসাথে বুঝে পেয়েছি": every line on her list. A payout the team made
+     * covers several lines, so confirming one may already settle the next.
+     *
+     * @return int lines confirmed
+     */
+    public function receiveAll(Kitchen $kitchen, User $by): int
+    {
+        $ids = collect($this->due($kitchen)['rows'])->pluck('order_id');
+        foreach ($ids as $id) {
+            try {
+                $this->receive($kitchen, Order::findOrFail($id), $by);
+            } catch (ValidationException) {
+                // already confirmed through the same payout
+            }
+        }
+
+        return $ids->count() - count($this->due($kitchen)['rows']);
+    }
+
     /** Pressed by mistake: back to "টাকার হিসাব" within 10 minutes. */
     public function undo(Kitchen $kitchen, Order $order, User $by): void
     {

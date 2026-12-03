@@ -66,7 +66,7 @@ class PublishPost
                     $post->images()->create([...$photo, 'sort_order' => $order]);
                 }
 
-                if (! $images) {
+                if (! $images && ($data['reuse_photos'] ?? true)) {
                     $this->reusePhotos($kitchen, $post);
                 }
 

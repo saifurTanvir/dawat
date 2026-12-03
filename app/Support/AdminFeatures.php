@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Filament\Pages\BaddaAdsReport;
 use App\Filament\Pages\CookFeesPage;
 use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\DeliveryFeesPage;
 use App\Filament\Pages\DeliveryQuality;
 use App\Filament\Pages\ImportPeople;
 use App\Filament\Pages\Money;
@@ -91,6 +92,7 @@ final class AdminFeatures
         Money::class => 'money',
         BillResource::class => 'money',
         CookFeesPage::class => 'money',
+        DeliveryFeesPage::class => 'money',
         PriceCalculatorPage::class => 'money',
         ImportPeople::class => 'import',
         ReportResource::class => 'reports',

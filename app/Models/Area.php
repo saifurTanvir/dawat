@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Casts\AsGeoPoint;
+use App\Services\Money\CustomerPrice;
 use Database\Factories\AreaFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -94,6 +95,6 @@ class Area extends Model
     /** F120: the customer's delivery charge is per plate. */
     public function deliveryFeeFor(int $plates): int
     {
-        return (int) $this->delivery_fee_paisa * max(1, $plates);
+        return CustomerPrice::delivery($this) * max(1, $plates);
     }
 }

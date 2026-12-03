@@ -442,9 +442,6 @@ class Agent
         for ($i = 2; Area::where('slug', $slug)->exists(); $i++) {
             $slug = $base.'-'.$i;
         }
-        $fee = (int) (Area::where('is_active', true)->selectRaw('delivery_fee_paisa, COUNT(*) AS n')
-            ->groupBy('delivery_fee_paisa')->orderByDesc('n')->value('delivery_fee_paisa') ?? 0);
-
         Log::info('Messenger bot added an area', ['slug' => $slug, 'place' => $place]);
 
         return Area::create([
@@ -452,7 +449,8 @@ class Agent
             'name' => $nameBn ?: Str::title(Str::before($text, ',')),
             'center' => $at,
             'radius_m' => 1500,
-            'delivery_fee_paisa' => $fee,
+            // No charge of its own: its zone's or everyone's (DeliveryFees).
+            'delivery_fee_paisa' => null,
             'is_active' => true,
             'sort_order' => (int) Area::max('sort_order') + 1,
         ]);

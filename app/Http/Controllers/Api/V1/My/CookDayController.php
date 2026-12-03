@@ -43,9 +43,19 @@ class CookDayController extends Controller
         $data = $request->validate([
             'meal_slot' => ['required', Rule::in(array_map(fn (MealSlot $s) => $s->value, CookDay::SLOTS))],
             'text' => ['required', 'string', 'min:2', 'max:100'],
+            'price_taka' => ['required', 'integer', 'min:1', 'max:1000000'],
+            'images' => ['nullable', 'array', 'max:2'],
+            'images.*' => ['file', 'mimes:jpg,jpeg,png,webp', 'max:12288'],
+        ], [
+            'price_taka.required' => 'এক প্লেটের দাম লিখুন।',
+            'price_taka.integer' => 'দাম শুধু টাকার সংখ্যায় লিখুন।',
+            'price_taka.min' => 'এক প্লেটের দাম লিখুন।',
+            'images.max' => 'সর্বোচ্চ ২টা ছবি দেওয়া যাবে।',
+            'images.*.mimes' => 'শুধু JPG, PNG বা WebP ছবি দেওয়া যাবে।',
+            'images.*.max' => 'একটা ছবি ১২ MB-এর বেশি হতে পারবে না।',
         ]);
         $slot = MealSlot::from($data['meal_slot']);
-        $this->day->sendMenu($kitchen, $slot, $data['text'], $request->user());
+        $this->day->sendMenu($kitchen, $slot, $data['text'], (int) $data['price_taka'] * 100, $request->file('images', []), $request->user());
 
         return response()->json(['data' => $this->day->page($kitchen), 'message' => 'পাঠানো হয়েছে। গ্রাহক দেখতে পাচ্ছেন আজ '.$slot->of().' কী রান্না।']);
     }
@@ -75,6 +85,16 @@ class CookDayController extends Controller
         $this->ledger->receive($kitchen, $order, $request->user());
 
         return response()->json(['data' => ['due' => $this->ledger->due($kitchen), 'paid' => $this->ledger->paid($kitchen)], 'message' => 'লেখা হলো: টাকা বুঝে পেয়েছেন। ভুল হলে ১০ মিনিটের মধ্যে "পাওয়া টাকা"-তে গিয়ে ফেরাতে পারবেন।']);
+    }
+
+    /** POST /api/v1/my/money/received-all: every line on "টাকার হিসাব" at once. */
+    public function receivedAll(Request $request): JsonResponse
+    {
+        $kitchen = $this->kitchen($request);
+        $n = $this->ledger->receiveAll($kitchen, $request->user());
+
+        return response()->json(['data' => ['due' => $this->ledger->due($kitchen), 'paid' => $this->ledger->paid($kitchen)],
+            'message' => 'লেখা হলো: '.Order::banglaDigits((string) $n).'টা বক্সের টাকা বুঝে পেয়েছেন। ভুল হলে ১০ মিনিটের মধ্যে "পাওয়া টাকা"-তে গিয়ে ফেরাতে পারবেন।']);
     }
 
     /** POST /api/v1/my/money/{order}/undo */
