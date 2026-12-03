@@ -22,6 +22,8 @@ class AreaFactory extends Factory
             // Somewhere inside Dhaka city.
             'center' => GeoPoint::make(fake()->randomFloat(5, 23.70, 23.88), fake()->randomFloat(5, 90.34, 90.43)),
             'radius_m' => 1500,
+            // Its own charge, so a test's prices don't depend on the seeded "everyone" charge.
+            'delivery_fee_paisa' => 0,
             'is_active' => true,
         ];
     }

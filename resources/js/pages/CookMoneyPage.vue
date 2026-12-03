@@ -32,6 +32,9 @@
                 <p class="flex items-center justify-between text-lg font-bold">
                     <span>মোট পাওনা</span><span>{{ taka(due.total_paisa) }}</span>
                 </p>
+                <button v-if="due.rows.length > 1" type="button" class="btn-primary mt-2" :disabled="busy === 'all'" @click="receivedAll">
+                    {{ busy === 'all' ? 'লেখা হচ্ছে…' : '✔ সব টাকা একসাথে বুঝে পেয়েছি' }}
+                </button>
             </div>
         </template>
     </section>
@@ -57,6 +60,22 @@ async function received(r) {
     busy.value = r.order_id;
     try {
         const { data } = await api.post(`/my/money/${r.order_id}/received`);
+        due.value = data.data.due;
+        message.value = data.message;
+    } catch (e) {
+        error.value = errorMessage(e);
+    } finally {
+        busy.value = null;
+    }
+}
+
+async function receivedAll() {
+    const n = due.value.rows.length;
+    if (!(await ask(`${bn(n)}টা খাবারের মোট ${taka(due.value.total_paisa)} একসাথে বুঝে পেয়েছেন?`, { yes: 'হ্যাঁ, সব পেয়েছি' }))) return;
+    error.value = '';
+    busy.value = 'all';
+    try {
+        const { data } = await api.post('/my/money/received-all');
         due.value = data.data.due;
         message.value = data.message;
     } catch (e) {

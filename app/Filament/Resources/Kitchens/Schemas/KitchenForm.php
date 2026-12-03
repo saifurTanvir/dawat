@@ -26,13 +26,6 @@ class KitchenForm
                         TextInput::make('display_name')->label('নাম')->required()->maxLength(60),
                         Select::make('area_id')->label('এলাকা')->relationship('area', 'name'),
                         Select::make('daily_plates')->label('দিনে কত প্লেট দেবেন (F77)')->options(Kitchen::dailyPlateOptions())->placeholder('এখনো জানাননি'),
-                        // Simple cook journey: she no longer types a price; the admin sets it here.
-                        TextInput::make('regular_price_taka')->label('নিয়মিত খাবারের দাম (গৃহিণীর দাম, প্রতি প্লেট, টাকা)')
-                            ->numeric()->minValue(20)->maxValue(2000)->suffix('৳')
-                            ->helperText('গৃহিণী অ্যাপে শুধু কী রান্না লেখেন; এই দামে পোস্ট হয়। দাওয়াতের ভাগ এখান থেকে কাটা হয়। খালি থাকলে ওনার আগের দাম।')
-                            ->formatStateUsing(fn ($record) => $record?->regular_price_paisa ? intdiv($record->regular_price_paisa, 100) : null)
-                            ->dehydrateStateUsing(fn ($state) => filled($state) ? (int) $state * 100 : null)
-                            ->statePath('regular_price_paisa'),
                         // F125: by default one meal from her per meal of the day; more only when the admin says so
                         Select::make('max_posts_per_slot')->label('এক বেলায় সর্বোচ্চ কয়টা খাবার')
                             ->options(collect(range(2, 5))->mapWithKeys(fn ($n) => [$n => Order::banglaDigits((string) $n).'টা'])->all())

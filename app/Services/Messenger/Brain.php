@@ -202,7 +202,7 @@ class Brain
             ->where('published_at', '>', now()->subDays(14))
             ->whereNotIn('status', [PostStatus::Hidden])
             ->whereBetween('price_paisa', [6000, 25000])
-            ->with('area:id,delivery_fee_paisa')->latest('published_at')->limit(60)->get(['title', 'price_paisa', 'area_id', 'kitchen_id'])
+            ->with('area:id,name,delivery_fee_paisa')->latest('published_at')->limit(60)->get(['title', 'price_paisa', 'area_id', 'kitchen_id'])
             ->filter(fn (Post $p) => self::isHomeLunch($p->title))
             ->unique(fn (Post $p) => mb_strtolower(trim($p->title)))
             ->take(4)

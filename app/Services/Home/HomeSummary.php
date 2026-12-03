@@ -40,7 +40,7 @@ class HomeSummary
             'today' => [
                 'count' => (clone $today)->count(),
                 // F121: what a customer pays, delivery inside.
-                'min_price_paisa' => (clone $today)->with('area:id,delivery_fee_paisa')->get(['id', 'price_paisa', 'area_id', 'kitchen_id'])
+                'min_price_paisa' => (clone $today)->with('area:id,name,delivery_fee_paisa')->get(['id', 'price_paisa', 'area_id', 'kitchen_id'])
                     ->map(fn (Post $post) => CustomerPrice::post($post))->min(),
             ],
             'kitchens' => (clone $kitchens)->count(),

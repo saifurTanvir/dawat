@@ -14,6 +14,8 @@ use App\Models\Pairing;
 use App\Models\Post;
 use App\Models\RoundStop;
 use App\Models\User;
+use App\Services\Images\FoodPhotoProcessor;
+use App\Services\Money\CookFees;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Posts\PostForCook;
 use App\Services\Push\Push;
@@ -24,7 +26,10 @@ use App\Support\DhakaTime;
 use App\Support\Roles;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -35,14 +40,15 @@ use Illuminate\Validation\ValidationException;
  *   after midnight a day she said no is applied: her regular customers are told
  *   and the area manager finds someone else (BookingPlanner::cookOff).
  * - For each meal with regular customers that day (lunch and dinner for now) she
- *   writes what she is cooking and sends it by 10am. Sending posts it for her
+ *   writes what she is cooking, at what price, and sends it by 10am. Sending posts it for her
  *   (customers see it like any post and their boxes are booked). If she has not
  *   sent it by 10am, it is posted as "আজকের ঘরের খাবার" so the food still goes.
  * - "খাবার তৈরি" (lunch 10am–2pm, dinner 5pm–9pm) tells the area manager, and
  *   marks her ready on today's office round.
  *
- * Her price is not typed: the admin sets it on the kitchen (regular_price_paisa);
- * if empty, her last price for that meal is used.
+ * Owner, 3 Dec: she types her own price per plate each time (her last price is
+ * filled in) and sees what she gets after Dawat's share; she may add 1–2 photos.
+ * The 10am post uses her last price.
  */
 class CookDay
 {
@@ -119,6 +125,8 @@ class CookDay
                 ]])->all(),
             ],
             'menu_until' => ContactHours::clock(self::MENU_UNTIL),
+            // What comes off her price, so the page can show "আপনি পাবেন" while she types.
+            'fees' => collect(app(CookFees::class)->rules($kitchen))->map(fn ($r) => ['type' => $r['type'], 'value' => $r['value']])->all(),
         ];
     }
 
@@ -146,6 +154,8 @@ class CookDay
                 'menu' => $post && $post->title !== self::AUTO_TITLE ? $post->title : null,
                 'auto_posted' => $post?->title === self::AUTO_TITLE,
                 'can_send' => $clock < self::MENU_UNTIL,
+                'price_taka' => ($p = $post?->price_paisa ?? self::price($kitchen, $slot)) ? intdiv($p, 100) : null,
+                'images' => $post ? $post->images->map(fn ($img) => $img->url())->values()->all() : [],
                 'ready_from' => ContactHours::clock($from),
                 'ready_to' => ContactHours::clock($to),
                 'ready_open' => $clock >= $from && $clock < $to,
@@ -155,8 +165,13 @@ class CookDay
         })->filter()->values()->all();
     }
 
-    /** "আজ কী রান্না করবেন": posts it for her, or changes the dish on what she already sent. */
-    public function sendMenu(Kitchen $kitchen, MealSlot $slot, string $text, ?User $by): Post
+    /**
+     * "আজ কী রান্না করবেন": posts it for her at her price (owner, 3 Dec: the cook always
+     * sets her own price), or changes the dish, price or photos on what she already sent.
+     *
+     * @param  list<UploadedFile>  $images  0–2 photos; none keeps what is there
+     */
+    public function sendMenu(Kitchen $kitchen, MealSlot $slot, string $text, int $pricePaisa, array $images, ?User $by): Post
     {
         $text = trim(preg_replace('/\s+/u', ' ', $text));
         if (self::now()->format('H:i') >= self::MENU_UNTIL) {
@@ -165,11 +180,12 @@ class CookDay
         if (! self::serving($kitchen, BookingPlanner::today())) {
             throw ValidationException::withMessages(['text' => 'আজ আপনি খাবার দিচ্ছেন না।']);
         }
+        if ($pricePaisa < 100) {
+            throw ValidationException::withMessages(['price_taka' => 'এক প্লেটের দাম লিখুন।']);
+        }
 
         if ($post = self::todayPost($kitchen, $slot)) {
-            $post->update(['title' => $text]);
-
-            return $post;
+            return $this->change($post, $text, $pricePaisa, $images);
         }
 
         $plates = (int) $this->planner->expected($kitchen, $slot)->sum(fn (Pairing $p) => $p->customer->plates);
@@ -177,7 +193,39 @@ class CookDay
             throw ValidationException::withMessages(['text' => 'আজ '.$slot->of().' আপনার কোনো গ্রাহক নেই।']);
         }
 
-        return $this->post($kitchen, $slot, $text, $plates, $by);
+        return $this->post($kitchen, $slot, $text, $pricePaisa, $plates, $images, $by);
+    }
+
+    /** Same meal sent again before 10am: new dish, price or photos — and the boxes not yet given follow. */
+    private function change(Post $post, string $text, int $pricePaisa, array $images): Post
+    {
+        $stored = [];
+        try {
+            DB::transaction(function () use ($post, $text, $pricePaisa, $images, &$stored) {
+                $post->update(['title' => $text, 'price_paisa' => $pricePaisa]);
+                if ($images) {
+                    $post->images()->delete();
+                    foreach (array_values($images) as $i => $file) {
+                        $photo = app(FoodPhotoProcessor::class)->store($file, 'posts/'.$post->id);
+                        $stored[] = $photo['path'];
+                        $post->images()->create([...$photo, 'sort_order' => $i]);
+                    }
+                }
+                Order::where('post_id', $post->id)->whereIn('status', [OrderStatus::Booked, OrderStatus::Asking])->get()
+                    ->each(function (Order $o) use ($text, $pricePaisa) {
+                        $o->title = $text;
+                        $o->food_paisa = $pricePaisa * max(1, (int) $o->plates);
+                        $o->save(); // the fees are stamped again on the new price
+                    });
+            });
+        } catch (\Throwable $e) {
+            if ($stored) {
+                Storage::disk(config('filesystems.media_disk'))->delete($stored);
+            }
+            throw $e;
+        }
+
+        return $post->fresh();
     }
 
     /** "খাবার তৈরি": tells the area manager and marks her ready on today's office round. */
@@ -246,7 +294,7 @@ class CookDay
                     continue;
                 }
                 try {
-                    $this->post($k, $slot, self::AUTO_TITLE, $plates, null);
+                    $this->post($k, $slot, self::AUTO_TITLE, self::price($k, $slot), $plates, [], null);
                     $n++;
                 } catch (ValidationException $e) {
                     report($e);
@@ -257,12 +305,19 @@ class CookDay
         return $n;
     }
 
-    /** Her price per plate: the admin's price for her, else her last price for this meal. */
+    /** Her last price for this meal, else her last price at all: what the price box starts with, and the 10am post's price. */
     public static function price(Kitchen $kitchen, MealSlot $slot): ?int
     {
-        return $kitchen->regular_price_paisa
-            ?: Post::where('kitchen_id', $kitchen->id)->where('meal_slot', $slot->value)->latest('id')->value('price_paisa')
+        return Post::where('kitchen_id', $kitchen->id)->where('meal_slot', $slot->value)->latest('id')->value('price_paisa')
             ?: Post::where('kitchen_id', $kitchen->id)->latest('id')->value('price_paisa');
+    }
+
+    /** What comes off one plate at this price, and what she gets. */
+    public static function share(Kitchen $kitchen, int $pricePaisa): array
+    {
+        $b = app(CookFees::class)->breakdown($kitchen, $pricePaisa);
+
+        return ['fee_paisa' => $b['platform'] + $b['delivery'], 'cook_paisa' => $b['cook']];
     }
 
     public static function todayPost(Kitchen $kitchen, MealSlot $slot): ?Post
@@ -279,13 +334,13 @@ class CookDay
         return ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার', 'শনিবার'][$d->dayOfWeek].', '.BnDate::day($d);
     }
 
-    private function post(Kitchen $kitchen, MealSlot $slot, string $title, int $plates, ?User $by): Post
+    private function post(Kitchen $kitchen, MealSlot $slot, string $title, ?int $price, int $plates, array $images, ?User $by): Post
     {
-        $price = self::price($kitchen, $slot);
         if (! $price) {
-            User::role(Roles::ADMIN)->pluck('id')->each(fn ($id) => Push::toUser($id, "{$kitchen->display_name}-এর দাম ঠিক করা নেই",
-                'রান্নাঘরে "নিয়মিত খাবারের দাম" দিন, না হলে ওনার খাবার পোস্ট হবে না।', '/admin/kitchens/'.$kitchen->id.'/edit', 'kitchen-price-'.$kitchen->id));
-            throw ValidationException::withMessages(['text' => 'আপনার খাবারের দাম এখনো ঠিক করা হয়নি। দাওয়াত টিমকে জানানো হয়েছে — ঠিক হলেই পাঠাতে পারবেন।']);
+            // Only the 10am post can get here: she has never sent a price.
+            User::role(Roles::ADMIN)->pluck('id')->each(fn ($id) => Push::toUser($id, "{$kitchen->display_name}-এর আজকের খাবার যায়নি",
+                'উনি কখনো দাম দিয়ে খাবার পাঠাননি, তাই সকাল ১০টায় নিজে থেকে পোস্ট করা গেল না। ওনার সাথে কথা বলুন।', '/admin/kitchens/'.$kitchen->id.'/edit', 'kitchen-price-'.$kitchen->id));
+            throw ValidationException::withMessages(['price_taka' => 'এক প্লেটের দাম লিখুন।']);
         }
 
         if ($kitchen->status !== KitchenStatus::Approved || ! $kitchen->isSetUp()) {
@@ -297,10 +352,12 @@ class CookDay
             'plates_total' => $plates,
             'meal_slot' => $slot->value,
             'available_hours' => 3,
-        ], [], $by ? 'cook' : 'auto', $by);
+            // Today's dish is new: yesterday's photo would show the wrong food.
+            'reuse_photos' => false,
+        ], $images, $by ? 'cook' : 'auto', $by);
         if (! $by) {
             Push::toUser($kitchen->user_id, 'আজ '.$slot->of().' রান্নার কথা আসেনি',
-                'সকাল ১০টার মধ্যে না আসায় "'.self::AUTO_TITLE.'" নামে গ্রাহককে জানানো হয়েছে। খাবার যথারীতি যাবে।', '/cook', 'cook-auto-'.$post->id);
+                'সকাল ১০টার মধ্যে না আসায় "'.self::AUTO_TITLE.'" নামে আপনার আগের দামে গ্রাহককে জানানো হয়েছে। খাবার যথারীতি যাবে।', '/cook', 'cook-auto-'.$post->id);
         }
 
         return $post;
