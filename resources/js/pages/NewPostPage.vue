@@ -70,12 +70,7 @@
 
                 <div class="grid grid-cols-2 gap-3">
                     <div>
-                        <div class="mb-1 flex items-baseline justify-between gap-2">
-                            <label for="price" class="block font-semibold">এক প্লেটের দাম (৳)</label>
-                            <!-- F145 -->
-                            <button type="button" class="text-sm text-leaf" :aria-expanded="showGuide" @click="showGuide = !showGuide">💡 {{ showGuide ? 'তালিকা বন্ধ করুন' : 'সম্ভাব্য দাম দেখুন' }}</button>
-                        </div>
-                        <PriceGuideList v-if="showGuide" class="mb-3" />
+                        <label for="price" class="mb-1 block font-semibold">এক প্লেটের দাম (৳)</label>
                         <input id="price" v-model.number="form.price_taka" class="field" type="number" inputmode="numeric" min="20" max="2000" placeholder="১৫০" />
                         <p v-if="err('price_taka')" class="error-text">{{ err('price_taka') }}</p>
                         <CookShare :price-taka="form.price_taka" :fees="fees" />
@@ -189,7 +184,6 @@
 </template>
 
 <script setup>
-import PriceGuideList from '@/components/PriceGuideList.vue';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import CookShare from '@/components/CookShare.vue';
@@ -232,7 +226,6 @@ const fees = ref(null); // F56
 const fullSlots = ref([]); // F125: meals already posted as often as allowed today
 const postsPerSlot = ref(1);
 const bookings = ref({}); // meal_slot => plates still to be booked today (F26)
-const showGuide = ref(false); // F145
 const limits = ref({}); // meal_slot => { paisa, count } lowest price limit (F30)
 const aiAvailable = ref(false);
 

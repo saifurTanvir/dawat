@@ -21,7 +21,7 @@ use Illuminate\Support\Str;
 class SpaController extends Controller
 {
     /** Screens behind a login or a QR code: useful to people, not to search. */
-    private const PRIVATE = ['login', 'cook', 'cook/setup', 'cook/new', 'cook/posts', 'cook/sales', 'cook/prices', 'history', 'regular', 'orders', 'shahidar', 'notifications'];
+    private const PRIVATE = ['login', 'cook', 'cook/setup', 'cook/new', 'cook/posts', 'cook/sales', 'history', 'regular', 'orders', 'shahidar', 'notifications'];
 
     /** Same screens with an id or code in the path (keep in step with resources/js/router.js). */
     private const PRIVATE_PATTERN = '#^(q|s|l|as)/[^/]+$|^shahidar/kitchens/\d+$|^shahidar/(round|return)/\d+$|^n/\d+$#';
