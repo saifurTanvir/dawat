@@ -97,6 +97,7 @@ async function main() {
             $dishes = ['ভাত, মুরগির ঝোল, ডাল', 'খিচুড়ি, ডিম ভুনা', 'ভাত, রুই মাছ, সবজি', 'রুটি, সবজি, ডাল', 'পোলাও, মুরগির রোস্ট', 'ভাত, ডাল, আলু ভর্তা'];
             Carbon\\Carbon::setTestNow(today('Asia/Dhaka')->setTime(9, 0));
             foreach ($kitchens as $i => $k) {
+                if (app(App\\Services\\Orders\\BookingPlanner::class)->expected($k, MealSlot::Dinner)->isEmpty() && ! Post::where('kitchen_id', $k->id)->where('meal_slot', 'dinner')->whereDate('published_at', $today)->exists()) continue; // a lunch-only customer
                 $post = $day->sendMenu($k, MealSlot::Dinner, $dishes[$i % 6], 12000 + 500 * ($i % 5), [], $k->user);
                 app(App\\Services\\Orders\\BookingPlanner::class)->bookForPost($post->fresh());
             }
