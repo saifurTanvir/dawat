@@ -115,9 +115,7 @@
                 <!-- F119: posts only where area managers work (Badda for now) -->
                 <p v-else class="rounded-[var(--radius-plate)] bg-turmeric-soft p-4 text-sm leading-relaxed" role="status">{{ kitchen.posts_closed_message }}</p>
                 <RouterLink :to="{ name: 'my-posts' }" class="btn-quiet mt-2 w-full border border-rule">আমার পোস্ট ও প্লেট বাকি</RouterLink>
-                <RouterLink :to="{ name: 'sales' }" class="btn-quiet mt-2 w-full border border-rule">যা বিক্রি করেছি · পাওনা · রিভিউ</RouterLink>
-                <!-- F145 -->
-                <RouterLink :to="{ name: 'price-guide' }" class="btn-quiet mt-2 mb-6 w-full border border-rule">💡 কোন খাবারের সম্ভাব্য দাম কত রাখবেন</RouterLink>
+                <RouterLink :to="{ name: 'sales' }" class="btn-quiet mt-2 mb-6 w-full border border-rule">যা বিক্রি করেছি · পাওনা · রিভিউ</RouterLink>
                 <MenuNoticeCard v-if="kitchen?.status === 'approved' && notices" :rows="notices" endpoint="/my/menu-notices" @saved="notices = $event" />
                 <DailyMenu :fees="kitchen?.fees" />
             </template>
