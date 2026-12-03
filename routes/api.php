@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\AreaController;
 use App\Http\Controllers\Api\V1\Auth\OtpController;
 use App\Http\Controllers\Api\V1\CommentController;
 use App\Http\Controllers\Api\V1\ContactController;
+use App\Http\Controllers\Api\V1\CookedLatelyController;
 use App\Http\Controllers\Api\V1\FeedController;
 use App\Http\Controllers\Api\V1\GeocodeController;
 use App\Http\Controllers\Api\V1\GuestMealController;
@@ -65,6 +66,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // F52: the first screen for new visitors
     Route::get('/home', HomeController::class)->middleware('throttle:feed')->name('home');
     Route::get('/feed', [FeedController::class, 'index'])->middleware('throttle:feed')->name('feed');
+    // Owner, 3 Dec: real meals our cooks sent lately — photo, dish, what the customer paid
+    Route::get('/cooked-lately', [CookedLatelyController::class, 'index'])->middleware('throttle:feed')->name('cooked-lately');
     // F15: printed QR codes
     Route::get('/qr/{code}', [QrController::class, 'show'])->middleware('throttle:feed')->name('qr.show');
     // F16, F18: call / message / share — guests too; reveals the number only on tap
