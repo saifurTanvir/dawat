@@ -50,6 +50,21 @@ async function freshPost(token, opts) {
 // ======================================================================
 async function main() {
     // Read-only look at the server: memory, CPUs, disk, docker (for OSRM). Changes nothing.
+    // F142 demo (staging only, no reset): the two sample regular customers' delivered boxes —
+    // the older ones marked as paid to the area manager, so "টাকা দিয়েছি" can be tried.
+    if (ONLY.includes('DEMO142')) {
+        const out = php(`
+            $ids = Customer::whereHas('user', fn ($q) => $q->whereIn('phone', ['01730000101', '01730000102']))->pluck('id');
+            $am = User::where('phone', '01711000001')->first();
+            $n = Order::whereIn('customer_id', $ids)->where('status', OrderStatus::Delivered)->whereNull('paid_at')
+                ->whereDate('service_date', '<=', '2026-12-01')
+                ->update(['paid_at' => now(), 'collected_by' => $am?->id, 'payment_method' => 'cash']);
+            Customer::whereIn('id', $ids)->first()?->update(['food_avoid' => 'গরুর মাংস', 'food_prefs' => 'ঝাল কম']);
+            return ['customers' => $ids, 'marked_paid' => $n];
+        `);
+        console.log('__DEMO__' + JSON.stringify(out));
+        return;
+    }
     // F141 demo (staging only, no reset): the test cook 01800000001 gets a price, two
     // regular customers, a few delivered boxes (late Nov paid, Dec due). Changes nothing else.
     if (ONLY.includes('DEMO141')) {
