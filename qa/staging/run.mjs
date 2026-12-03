@@ -50,6 +50,77 @@ async function freshPost(token, opts) {
 // ======================================================================
 async function main() {
     // Read-only look at the server: memory, CPUs, disk, docker (for OSRM). Changes nothing.
+    // Area-manager demo (staging only, no reset): area manager করিম (01711000001) with 3
+    // offices × 5 customers, and 5 cooks who feed 1, 5, 3, 3 and 3 of them. Tonight's dinner
+    // is booked (menus sent as if at 9am), so the office rounds can be walked right away.
+    if (ONLY.includes('DEMOAM')) {
+        const out = php(`
+            $area = qa_area(); $area->update(['for_customers' => true]);
+            $admin = qa_admin();
+            $am = qa_user('01711000001', 'করিম (এলাকা ম্যানেজার)', Roles::SHAHIDAR); $am->shahidarAreas()->syncWithoutDetaching([$area->id]);
+            $offices = [
+                ['অফিস ক — গুলশান লিংক রোড', 23.7925, 90.4078],
+                ['অফিস খ — মেরুল বাড্ডা', 23.7808, 90.4167],
+                ['অফিস গ — নতুন বাজার', 23.7990, 90.4230],
+            ];
+            $companies = [];
+            foreach ($offices as $i => [$name, $lat, $lng]) {
+                $contact = qa_user('0174200000'.($i + 1), 'অফিসের যোগাযোগ '.($i + 1));
+                $co = App\\Models\\Company::updateOrCreate(['name' => $name], ['address' => $name.', ঢাকা', 'area_id' => $area->id,
+                    'contact_user_id' => $contact->id, 'is_active' => true, 'drop_note' => 'রিসেপশনে দিন']);
+                $co->location = GeoPoint::make($lat, $lng); $co->save();
+                $companies[] = $co;
+            }
+            $cookSpots = [
+                ['01810000001', 'রহিমা বেগম', 'রহিমার রান্নাঘর', 23.7850, 90.4290],
+                ['01800000001', null, null, 23.7835, 90.4255],
+                ['01810000003', 'সালমা খাতুন', 'সালমার হেঁশেল', 23.7880, 90.4310],
+                ['01810000004', 'নাসরিন আক্তার', 'নাসরিনের রান্না', 23.7815, 90.4280],
+                ['01810000005', 'ফাতেমা বেগম', 'ফাতেমার ঘরের খাবার', 23.7900, 90.4265],
+            ];
+            $kitchens = [];
+            foreach ($cookSpots as [$ph, $n, $kn, $lat, $lng]) {
+                if ($n) { [, $k] = qa_cook($ph, $n, $kn, $lat, $lng, ['daily_plates' => 10]); }
+                else { $k = Kitchen::where('user_id', User::where('phone', $ph)->value('id'))->firstOrFail(); $k->update(['daily_plates' => 10]); }
+                $kitchens[] = $k->fresh();
+            }
+            $names = ['আরিফ', 'তানিয়া', 'সাকিব', 'নুসরাত', 'রাকিব', 'মিম', 'জুবায়ের', 'ফারহানা', 'ইমরান', 'সুমাইয়া', 'হাসান', 'রুমানা', 'তানভীর', 'শারমিন', 'মাহফুজ'];
+            $load = [1, 5, 3, 3, 3];
+            $who = []; foreach ($load as $ki => $n) for ($x = 0; $x < $n; $x++) $who[] = $ki;
+            $made = [];
+            foreach (range(0, 14) as $j) {
+                $co = $companies[intdiv($j, 5)];
+                $ph = '017320000'.str_pad((string) ($j + 1), 2, '0', STR_PAD_LEFT);
+                $c = App\\Models\\Customer::whereHas('user', fn ($q) => $q->where('phone', $ph))->first();
+                if (! $c) {
+                    $c = App\\Filament\\Resources\\Customers\\CustomerResource::createCustomer(['phone' => $ph, 'name' => $names[$j], 'area_id' => $area->id,
+                        'company_id' => $co->id, 'address' => $co->name, 'meal_slots' => ['lunch', 'dinner'], 'plates' => 1,
+                        'weekdays' => [0, 1, 2, 3, 4, 5, 6], 'billing' => 'each', 'welcome_sms' => false]);
+                    $c->location = $co->location; $c->save();
+                    $c->user->forceFill(['phone_verified_at' => now()])->save();
+                }
+                $k = $kitchens[$who[$j]];
+                if (! App\\Models\\Pairing::open()->where('customer_id', $c->id)->exists()) {
+                    app(App\\Actions\\PairCustomer::class)($c, $k, $am, $admin);
+                }
+                $made[] = $ph.' → '.$co->name.' ← '.$k->display_name;
+            }
+            // Tonight's dinner: each cook "sent" her menu this morning.
+            $day = app(App\\Services\\Kitchens\\CookDay::class);
+            $dishes = ['ভাত, মুরগির ঝোল, ডাল', 'খিচুড়ি, ডিম ভুনা', 'ভাত, রুই মাছ, সবজি', 'রুটি, সবজি, ডাল', 'ভাত, গরুর মাংস, ভর্তা'];
+            Carbon\\Carbon::setTestNow(today('Asia/Dhaka')->setTime(9, 0));
+            $boxes = 0;
+            foreach ($kitchens as $i => $k) {
+                $day->sendMenu($k, MealSlot::Dinner, $dishes[$i], 13000 + 1000 * $i, [], $k->user);
+                $boxes += Order::where('kitchen_id', $k->id)->whereDate('service_date', today('Asia/Dhaka'))->where('meal_slot', 'dinner')->where('status', OrderStatus::Booked)->count();
+            }
+            Carbon\\Carbon::setTestNow();
+            return ['customers' => $made, 'dinner_boxes_today' => $boxes,
+                'drops' => App\\Models\\OfficeDrop::whereDate('service_date', today('Asia/Dhaka'))->withCount('orders')->get(['id', 'company_id', 'meal_slot'])];
+        `);
+        console.log('__DEMO__' + JSON.stringify(out));
+        return;
+    }
     // F142 demo (staging only, no reset): the two sample regular customers' delivered boxes —
     // the older ones marked as paid to the area manager, so "টাকা দিয়েছি" can be tried.
     if (ONLY.includes('DEMO142')) {
