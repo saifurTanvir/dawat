@@ -111,7 +111,10 @@ async function main() {
             Carbon\\Carbon::setTestNow(today('Asia/Dhaka')->setTime(9, 0));
             $boxes = 0;
             foreach ($kitchens as $i => $k) {
-                $day->sendMenu($k, MealSlot::Dinner, $dishes[$i], 13000 + 1000 * $i, [], $k->user);
+                $post = $day->sendMenu($k, MealSlot::Dinner, $dishes[$i], 13000 + 1000 * $i, [], $k->user);
+                // A menu sent before these customers were paired: book them onto it too.
+                $post->update(['plates_total' => max(10, (int) $post->plates_total)]);
+                app(App\\Services\\Orders\\BookingPlanner::class)->bookForPost($post->fresh());
                 $boxes += Order::where('kitchen_id', $k->id)->whereDate('service_date', today('Asia/Dhaka'))->where('meal_slot', 'dinner')->where('status', OrderStatus::Booked)->count();
             }
             Carbon\\Carbon::setTestNow();
