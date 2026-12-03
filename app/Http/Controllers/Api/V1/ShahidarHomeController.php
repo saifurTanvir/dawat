@@ -4,10 +4,13 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\MealSlot;
 use App\Http\Controllers\Controller;
+use App\Models\BoxSupply;
 use App\Models\Kitchen;
+use App\Models\Order;
 use App\Services\Kitchens\CookDay;
 use App\Services\Money\ShahidarPay;
 use App\Services\Shahidars\AmDay;
+use App\Services\Shahidars\BoxStock;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -65,5 +68,31 @@ class ShahidarHomeController extends Controller
             'data' => AmDay::kitchenDay($kitchen->fresh()),
             'message' => $kitchen->display_name.'-এর আজ '.$slot->of().' খাবার পাঠানো হলো। গ্রাহক আর গৃহিণী দুজনেই জানবেন।',
         ]);
+    }
+
+    /** GET /api/v1/shahidar/boxes — "বক্সের হিসাব" */
+    public function boxes(Request $request, BoxStock $stock): JsonResponse
+    {
+        return response()->json(['data' => $stock->forShahidar($request->user())]);
+    }
+
+    /** POST /api/v1/shahidar/kitchens/{kitchen}/boxes {boxes, note} — "বক্স দিয়ে এসেছি" */
+    public function giveBoxes(Request $request, Kitchen $kitchen, BoxStock $stock): JsonResponse
+    {
+        abort_unless(AmDay::hasKitchen($request->user(), $kitchen), 404);
+        $data = $request->validate(['boxes' => ['required', 'integer', 'min:1', 'max:500'], 'note' => ['nullable', 'string', 'max:200']],
+            ['boxes.required' => 'কতটা বক্স দিলেন লিখুন।', 'boxes.min' => 'কতটা বক্স দিলেন লিখুন।']);
+        $stock->give($kitchen, $request->user(), (int) $data['boxes'], $data['note'] ?? null);
+
+        return response()->json(['data' => $stock->forShahidar($request->user()),
+            'message' => $kitchen->display_name.'-কে '.Order::banglaDigits((string) $data['boxes']).'টা বক্স দেওয়া লেখা হলো। ভুল হলে ১০ মিনিটের মধ্যে মুছতে পারবেন।']);
+    }
+
+    /** DELETE /api/v1/shahidar/boxes/{supply} — typed wrong */
+    public function undoBoxes(Request $request, BoxSupply $supply, BoxStock $stock): JsonResponse
+    {
+        $stock->undo($supply, $request->user());
+
+        return response()->json(['data' => $stock->forShahidar($request->user()), 'message' => 'মুছে দেওয়া হলো।']);
     }
 }

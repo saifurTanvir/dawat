@@ -18,7 +18,7 @@ class OfficeDrop extends Model
     public const METHODS = [
         'office_code' => 'অফিসের কোড দিয়ে',
         'office_scan' => 'অফিস ব্যাগ স্ক্যান করে',
-        'office_tap' => 'কোড ছাড়া (যাচাই বাকি)',
+        'office_tap' => 'কোড ছাড়া — এলাকা ম্যানেজারের দায়িত্বে',
     ];
 
     protected function casts(): array

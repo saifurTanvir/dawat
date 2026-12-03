@@ -138,4 +138,34 @@ class SimpleAreaManagerTest extends TestCase
             ->assertJsonPath('data.tomorrow.0.off', 1)
             ->assertJsonPath('data.cooks.0.today.0.sent', false);
     }
+
+    public function test_boxes_left_with_a_cook_go_down_as_plates_are_picked_up(): void
+    {
+        $this->regular();
+        $this->asAm()->getJson('/api/v1/shahidar/boxes')->assertOk()
+            ->assertJsonPath('data.cooks.0.left', 0)
+            ->assertJsonPath('data.cooks.0.low', true)
+            ->assertJsonPath('data.low_count', 1);
+
+        $this->asAm()->postJson("/api/v1/shahidar/kitchens/{$this->kitchen->id}/boxes", ['boxes' => 4])->assertOk()
+            ->assertJsonPath('data.cooks.0.left', 4)
+            ->assertJsonPath('data.cooks.0.low', false);
+
+        // One box goes out (without a code: on him).
+        $o = $this->deliveredBox();
+        $this->assertSame('shahidar_tap', $o->confirm_method);
+        $this->asAm()->getJson('/api/v1/shahidar/boxes')
+            ->assertJsonPath('data.cooks.0.left', 3)
+            ->assertJsonPath('data.cooks.0.used', 1);
+
+        // A wrong entry goes within 10 minutes; not after.
+        $id = $this->asAm()->postJson("/api/v1/shahidar/kitchens/{$this->kitchen->id}/boxes", ['boxes' => 40])->json('data.cooks.0.history.0.id');
+        $this->asAm()->deleteJson("/api/v1/shahidar/boxes/{$id}")->assertOk()->assertJsonPath('data.cooks.0.left', 3);
+        $this->travel(11)->minutes();
+        $first = $this->asAm()->getJson('/api/v1/shahidar/boxes')->json('data.cooks.0.history.0.id');
+        $this->asAm()->deleteJson("/api/v1/shahidar/boxes/{$first}")->assertUnprocessable();
+
+        $other = Kitchen::factory()->approved()->create(['area_id' => $this->area->id]);
+        $this->asAm()->postJson("/api/v1/shahidar/kitchens/{$other->id}/boxes", ['boxes' => 4])->assertNotFound();
+    }
 }

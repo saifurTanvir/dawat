@@ -104,6 +104,7 @@ const routes = [
         component: () => import('./pages/AmTodayPage.vue'),
         meta: { requiresAuth: true },
     },
+    { path: '/shahidar/boxes', name: 'shahidar-boxes', component: () => import('./pages/AmBoxesPage.vue'), meta: { requiresAuth: true } },
     { path: '/shahidar/cash', name: 'shahidar-cash', component: () => import('./pages/AmCashPage.vue'), meta: { requiresAuth: true } },
     { path: '/shahidar/income', name: 'shahidar-income', component: () => import('./pages/AmIncomePage.vue'), meta: { requiresAuth: true } },
     { path: '/shahidar/people', name: 'shahidar-people', component: () => import('./pages/AmPeoplePage.vue'), meta: { requiresAuth: true } },

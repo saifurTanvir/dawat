@@ -33,6 +33,7 @@ export const MODES = {
         home: '/shahidar',
         links: [
             { to: '/shahidar', label: 'আজকের কাজ' },
+            { to: '/shahidar/boxes', label: 'বক্সের হিসাব' },
             { to: '/shahidar/cash', label: 'হাতের টাকা' },
             { to: '/shahidar/income', label: 'আমার আয়' },
             { to: '/shahidar/people', label: 'আমার মানুষ' },
