@@ -32,6 +32,13 @@
                 <span class="text-muted"> (দাওয়াতের অংশ ৳{{ bn(share.fee) }})</span>
             </p>
 
+            <!-- Plates: how many for the feed (a public post), or extra on top of her regulars -->
+            <template v-if="platesField">
+                <label :for="`plates-${uid}`" class="mt-3 mb-1 block text-sm font-semibold">{{ platesField.label }}</label>
+                <input :id="`plates-${uid}`" v-model.number="plates" type="number" inputmode="numeric" :min="platesField.min" :max="platesField.max" class="field max-w-28" />
+                <p class="mt-1 text-xs text-muted">{{ platesField.hint }}</p>
+            </template>
+
             <p class="mt-3 mb-1 text-sm font-semibold">খাবারের ছবি <span class="font-normal text-muted">(ইচ্ছা হলে, সর্বোচ্চ ২টা)</span></p>
             <div class="flex flex-wrap gap-2">
                 <figure v-for="(ph, i) in shown" :key="ph.url" class="relative size-24 overflow-hidden rounded-xl bg-leaf-soft">
@@ -55,9 +62,9 @@
             <p v-if="preparing" class="mt-1 text-sm text-muted">ছবি ছোট করা হচ্ছে…</p>
 
             <button type="submit" class="btn-primary mt-3" :disabled="busy || !canSend">
-                {{ busy ? 'পাঠানো হচ্ছে…' : slot.menu ? 'বদলে পাঠান' : 'পাঠান' }}
+                {{ busy ? 'পাঠানো হচ্ছে…' : submitLabel || (slot.menu ? 'বদলে পাঠান' : 'পাঠান') }}
             </button>
-            <p class="mt-1 text-sm text-muted">
+            <p v-if="!submitLabel" class="mt-1 text-sm text-muted">
                 <template v-if="slot.menu">পাঠানো হয়েছে: “{{ slot.menu }}”, ৳{{ bn(slot.price_taka) }}। </template>{{ menuUntil }} পর্যন্ত পাঠানো বা বদলানো যাবে।
             </p>
         </template>
@@ -83,6 +90,9 @@ const props = defineProps({
     endpoint: { type: String, required: true },
     forCook: { type: Boolean, default: true },
     question: { type: String, required: true },
+    /** { name, label, min, max, value, hint } — a plates box (public post, or extra plates) */
+    platesField: { type: Object, default: null },
+    submitLabel: { type: String, default: '' },
 });
 const emit = defineEmits(['sent', 'failed', 'busy']);
 
@@ -90,6 +100,7 @@ const uid = `${props.slot.meal_slot}-${Math.random().toString(36).slice(2, 7)}`;
 const text = ref(props.slot.menu ?? '');
 const price = ref(props.slot.price_taka ?? '');
 const photos = ref([]); // [{ file, url }]
+const plates = ref(props.platesField?.value ?? 0);
 const preparing = ref(false);
 const busy = ref(false);
 const tastesOpen = ref(false);
@@ -117,7 +128,8 @@ const share = computed(() => {
     return { cook: Math.round(food - platform - delivery) / 100, fee: Math.round(platform + delivery) / 100 };
 });
 
-const canSend = computed(() => (text.value || '').trim().length >= 2 && !!share.value);
+const platesOk = computed(() => !props.platesField || (Number.isInteger(plates.value) && plates.value >= props.platesField.min && plates.value <= props.platesField.max));
+const canSend = computed(() => (text.value || '').trim().length >= 2 && !!share.value && platesOk.value);
 /** New photos picked replace what was sent; otherwise the sent ones show. */
 const shown = computed(() => (photos.value.length ? photos.value : (props.slot.images ?? []).map((url) => ({ url }))));
 
@@ -151,6 +163,7 @@ async function send() {
     body.append('text', text.value);
     body.append('price_taka', String(Number(price.value)));
     photos.value.forEach((p) => body.append('images[]', p.file));
+    if (props.platesField) body.append(props.platesField.name, String(plates.value || 0));
     busy.value = true;
     emit('busy', true);
     try {
