@@ -67,6 +67,7 @@
                                 :endpoint="`/shahidar/kitchens/${k.id}/menu`"
                                 :for-cook="false"
                                 :question="`আজ ${s.label}ে উনি কী রান্না করবেন?`"
+                                :plates-field="s.free > 0 ? { name: 'extra_plates', label: 'আশেপাশের সবার জন্য বাড়তি প্লেট (ইচ্ছা হলে)', min: 0, max: s.free, value: s.extra, hint: `সর্বোচ্চ ${bn(s.free)}টা।` } : null"
                                 @sent="onSent"
                                 @failed="(e) => (error = errorMessage(e))"
                             />
