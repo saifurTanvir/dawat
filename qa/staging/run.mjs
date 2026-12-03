@@ -50,6 +50,62 @@ async function freshPost(token, opts) {
 // ======================================================================
 async function main() {
     // Read-only look at the server: memory, CPUs, disk, docker (for OSRM). Changes nothing.
+    // Owner (3 Dec): one cook, one regular customer. Customers 01800000001–17 each get their own
+    // cook (01700000001–05, 07–18; 06 is the cook waiting for approval). Tonight's dinner is
+    // booked again on the new cooks, quietly (old boxes cancelled, round stops rebuilt).
+    if (ONLY.includes('ONEEACH')) {
+        const out = php(`
+            $area = qa_area(); $admin = qa_admin();
+            $am = User::where('phone', '01600000001')->firstOrFail();
+            $names = [7 => ['শাহনাজ পারভীন', 23.7862, 90.4301], 8 => ['মরিয়ম বিবি', 23.7841, 90.4322], 9 => ['জাহানারা বেগম', 23.7893, 90.4287],
+                10 => ['রোকেয়া খাতুন', 23.7822, 90.4249], 11 => ['আয়েশা সিদ্দিকা', 23.7876, 90.4233], 12 => ['কুলসুম বেগম', 23.7908, 90.4302],
+                13 => ['হালিমা আক্তার', 23.7829, 90.4311], 14 => ['পারুল বেগম', 23.7917, 90.4251], 15 => ['মাহমুদা খানম', 23.7849, 90.4228],
+                16 => ['লাইলী বেগম', 23.7885, 90.4339], 17 => ['শিরিন সুলতানা', 23.7811, 90.4296], 18 => ['বিলকিস আরা', 23.7869, 90.4262]];
+            foreach ($names as $n => [$name, $lat, $lng]) {
+                qa_cook('017000000'.str_pad((string) $n, 2, '0', STR_PAD_LEFT), $name, explode(' ', $name)[0].'র রান্নাঘর', $lat, $lng, ['daily_plates' => 1]);
+            }
+            $cookNos = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
+            $kitchens = [];
+            foreach ($cookNos as $n) {
+                $k = Kitchen::where('user_id', User::where('phone', '017000000'.str_pad((string) $n, 2, '0', STR_PAD_LEFT))->value('id'))->firstOrFail();
+                $k->update(['daily_plates' => 1]);
+                $kitchens[] = $k;
+            }
+            $customers = [];
+            for ($j = 1; $j <= 17; $j++) {
+                $customers[] = App\\Models\\Customer::whereHas('user', fn ($q) => $q->where('phone', '018000000'.str_pad((string) $j, 2, '0', STR_PAD_LEFT)))->firstOrFail();
+            }
+            $ids = collect($customers)->pluck('id');
+            $today = today('Asia/Dhaka')->toDateString();
+            // Free every cook first, and take tonight's old boxes off the rounds.
+            App\\Models\\Pairing::open()->whereIn('customer_id', $ids)->update(['ended_at' => now(), 'end_reason' => 'টেস্ট: একজন গৃহিণী একজন গ্রাহক', 'ended_by' => $admin->id]);
+            $old = Order::whereIn('customer_id', $ids)->whereDate('service_date', $today)->whereIn('status', [OrderStatus::Booked, OrderStatus::Asking]);
+            $dropIds = (clone $old)->whereNotNull('office_drop_id')->pluck('office_drop_id')->unique();
+            $cancelled = $old->update(['status' => OrderStatus::Cancelled, 'office_drop_id' => null]);
+            App\\Models\\RoundStop::whereIn('office_drop_id', $dropIds)->delete();
+            $pairs = [];
+            foreach ($customers as $i => $c) {
+                $k = $kitchens[$i];
+                App\\Models\\Pairing::open()->where('kitchen_id', $k->id)->whereNotIn('customer_id', $ids)->update(['ended_at' => now(), 'end_reason' => 'টেস্ট: একজন গৃহিণী একজন গ্রাহক', 'ended_by' => $admin->id]);
+                app(App\\Actions\\PairCustomer::class)($c->fresh(), $k->fresh(), $am, $admin);
+                $pairs[] = $c->user->phone.' ← '.$k->user->phone.' '.$k->display_name;
+            }
+            // Tonight's dinner on the new cooks (menus "sent" this morning).
+            $day = app(App\\Services\\Kitchens\\CookDay::class);
+            $dishes = ['ভাত, মুরগির ঝোল, ডাল', 'খিচুড়ি, ডিম ভুনা', 'ভাত, রুই মাছ, সবজি', 'রুটি, সবজি, ডাল', 'পোলাও, মুরগির রোস্ট', 'ভাত, ডাল, আলু ভর্তা'];
+            Carbon\\Carbon::setTestNow(today('Asia/Dhaka')->setTime(9, 0));
+            foreach ($kitchens as $i => $k) {
+                $post = $day->sendMenu($k, MealSlot::Dinner, $dishes[$i % 6], 12000 + 500 * ($i % 5), [], $k->user);
+                app(App\\Services\\Orders\\BookingPlanner::class)->bookForPost($post->fresh());
+            }
+            Carbon\\Carbon::setTestNow();
+            return ['pairs' => $pairs, 'old_boxes_cancelled' => $cancelled,
+                'dinner_boxes_today' => Order::whereIn('customer_id', $ids)->whereDate('service_date', $today)->where('meal_slot', 'dinner')->where('status', OrderStatus::Booked)->count(),
+                'drops' => App\\Models\\OfficeDrop::whereDate('service_date', $today)->withCount(['orders' => fn ($q) => $q->where('status', OrderStatus::Booked)])->pluck('orders_count', 'company_id')];
+        `);
+        console.log('__DEMO__' + JSON.stringify(out));
+        return;
+    }
     // Owner's test numbers (3 Dec): cooks 0170000000x, customers 0180000000x, area managers
     // (delivery) 0160000000x, admin 01300000001. Moves the demo people onto them; nothing else changes.
     if (ONLY.includes('RENUMBER')) {
