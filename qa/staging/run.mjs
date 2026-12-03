@@ -50,6 +50,16 @@ async function freshPost(token, opts) {
 // ======================================================================
 async function main() {
     // Read-only look at the server: memory, CPUs, disk, docker (for OSRM). Changes nothing.
+    if (ONLY.includes('KNAMES')) {
+        const out = php(`
+            $fix = ['শাহনাজর' => 'শাহনাজের', 'মরিয়মর' => 'মরিয়মের', 'কুলসুমর' => 'কুলসুমের', 'পারুলর' => 'পারুলের', 'শিরিনর' => 'শিরিনের', 'বিলকিসর' => 'বিলকিসের'];
+            $n = 0;
+            foreach ($fix as $a => $b) $n += Kitchen::where('display_name', $a.' রান্নাঘর')->update(['display_name' => $b.' রান্নাঘর']);
+            return $n;
+        `);
+        console.log('__DEMO__' + JSON.stringify(out));
+        return;
+    }
     // Owner (3 Dec): one cook, one regular customer. Customers 01800000001–17 each get their own
     // cook (01700000001–05, 07–18; 06 is the cook waiting for approval). Tonight's dinner is
     // booked again on the new cooks, quietly (old boxes cancelled, round stops rebuilt).
@@ -62,7 +72,8 @@ async function main() {
                 13 => ['হালিমা আক্তার', 23.7829, 90.4311], 14 => ['পারুল বেগম', 23.7917, 90.4251], 15 => ['মাহমুদা খানম', 23.7849, 90.4228],
                 16 => ['লাইলী বেগম', 23.7885, 90.4339], 17 => ['শিরিন সুলতানা', 23.7811, 90.4296], 18 => ['বিলকিস আরা', 23.7869, 90.4262]];
             foreach ($names as $n => [$name, $lat, $lng]) {
-                qa_cook('017000000'.str_pad((string) $n, 2, '0', STR_PAD_LEFT), $name, explode(' ', $name)[0].'র রান্নাঘর', $lat, $lng, ['daily_plates' => 1]);
+                $first = explode(' ', $name)[0]; $kname = $first.(preg_match('/[া-ৌ]$/u', $first) ? 'র' : 'ের').' রান্নাঘর';
+                qa_cook('017000000'.str_pad((string) $n, 2, '0', STR_PAD_LEFT), $name, $kname, $lat, $lng, ['daily_plates' => 1]);
             }
             $cookNos = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
             $kitchens = [];
