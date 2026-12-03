@@ -22,7 +22,12 @@
             </p>
             <textarea :id="`menu-${uid}`" v-model="text" rows="2" maxlength="100" class="field" placeholder="যেমন: ভাত, মুরগির ঝোল, ডাল" />
 
-            <label :for="`price-${uid}`" class="mt-3 mb-1 block text-sm font-semibold">এক প্লেটের দাম (টাকা)</label>
+            <div class="mt-3 mb-1 flex items-baseline justify-between gap-2">
+                <label :for="`price-${uid}`" class="block text-sm font-semibold">এক প্লেটের দাম (টাকা)</label>
+                <!-- F145 -->
+                <button type="button" class="text-sm text-leaf" :aria-expanded="showGuide" @click="showGuide = !showGuide">💡 {{ showGuide ? 'তালিকা বন্ধ' : 'সম্ভাব্য দাম দেখুন' }}</button>
+            </div>
+            <PriceGuideList v-if="showGuide" class="mb-3" />
             <div class="flex items-center gap-2">
                 <span class="text-lg font-semibold" aria-hidden="true">৳</span>
                 <input :id="`price-${uid}`" v-model="price" type="number" inputmode="numeric" min="1" step="1" class="field max-w-40" placeholder="যেমন: ১২০" />
@@ -78,6 +83,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import PriceGuideList from '@/components/PriceGuideList.vue';
 import { api } from '@/lib/api';
 import { bn } from '@/lib/bn';
 import { compressPhoto } from '@/lib/image';
@@ -99,6 +105,7 @@ const emit = defineEmits(['sent', 'failed', 'busy']);
 const uid = `${props.slot.meal_slot}-${Math.random().toString(36).slice(2, 7)}`;
 const text = ref(props.slot.menu ?? '');
 const price = ref(props.slot.price_taka ?? '');
+const showGuide = ref(false); // F145
 const photos = ref([]); // [{ file, url }]
 const plates = ref(props.platesField?.value ?? 0);
 const preparing = ref(false);

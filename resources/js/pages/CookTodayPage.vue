@@ -42,6 +42,9 @@
                 </ul>
             </section>
 
+            <!-- F145: which meal might sell for how much -->
+            <RouterLink :to="{ name: 'price-guide' }" class="btn-quiet mt-4 w-full border border-rule bg-plate">💡 কোন খাবারের সম্ভাব্য দাম কত রাখবেন</RouterLink>
+
             <!-- Today -->
             <section class="mt-6" aria-labelledby="today-h">
                 <h2 id="today-h" class="sr-only">আজ</h2>
