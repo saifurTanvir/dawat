@@ -55,6 +55,8 @@ async function main() {
     if (ONLY.includes('ADMFIX')) {
         await openSite();
         const settings = php(`return DB::table('app_settings')->get()->map(fn ($r) => (array) $r)->all();`);
+        const admin = php(`$u = User::where('email', 'admin@dawat.test')->first(); return $u ? ['id' => $u->id, 'phone' => $u->phone, 'roles' => $u->getRoleNames(), 'pass_ok' => Hash::check('123456', $u->password), 'blocked' => $u->isBlocked(), 'admin' => $u->isAdmin()] : null;`);
+        console.log('__ADMIN__' + JSON.stringify(admin));
         const src = readFileSync(new URL('./admclean.php', import.meta.url), 'utf8');
         const cleaned = process.env.QA_KEEP ? null : php(src);
         console.log('__ADMFIX__' + JSON.stringify({ settings, cleaned }));
