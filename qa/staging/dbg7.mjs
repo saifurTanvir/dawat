@@ -1,0 +1,12 @@
+import { openSite, BASE } from './lib.mjs';
+import { startBrowser, stopBrowser, adminPage } from './ui.mjs';
+await openSite(); await startBrowser();
+const A = await adminPage();
+await A.goto(BASE + '/admin/area-manager-boxes'); await A.waitForLoadState('networkidle');
+const btn = A.getByRole('button', { name: 'বক্স দিয়েছি' }).first();
+console.log('BOX', await btn.evaluate(e => { let p = e; for (let i=0;i<6;i++) p = p.parentElement; return p.outerHTML.replace(/\s+/g,' ').replace(/<svg.*?<\/svg>/g,'').slice(0, 1500); }));
+await A.goto(BASE + '/admin/money'); await A.waitForLoadState('networkidle');
+console.log('MONEY', (await A.locator('main h2, main h3, main .fi-section-header-heading').allInnerTexts()).join(' | '));
+await A.goto(BASE + '/admin/call-list'); await A.waitForLoadState('networkidle');
+console.log('CHIPS', (await A.locator('.fi-ta-filter-indicators').innerHTML().catch(()=> 'none')).replace(/\s+/g,' ').replace(/<svg.*?<\/svg>/g,'').slice(0,800));
+await stopBrowser();

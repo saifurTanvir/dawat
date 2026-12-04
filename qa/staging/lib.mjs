@@ -3,16 +3,18 @@
 import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 
-export const BASE = (process.env.STAGING_URL || 'https://staging.dawat.cloud').replace(/\/$/, '');
+const LOCAL = process.env.QA_LOCAL === '1'; // developer's own machine: local server + local database, never staging
+export const BASE = LOCAL ? 'http://127.0.0.1:8099' : (process.env.STAGING_URL || 'https://staging.dawat.cloud').replace(/\/$/, '');
 const AUTH = process.env.STAGING_AUTH || '';
 const BASIC = 'Basic ' + Buffer.from(AUTH).toString('base64');
 const STAGING_DIR = '/var/www/dawat-staging/current'; // the only folder this runner touches
 let passCookie = '';
 
-if (!/^https:\/\/staging\./.test(BASE)) throw new Error('Refusing to run: not a staging URL');
+if (!LOCAL && !/^https:\/\/staging\./.test(BASE)) throw new Error('Refusing to run: not a staging URL');
 
 /** Logs in to the site password once and keeps nginx's pass cookie. */
 export async function openSite() {
+    if (LOCAL) { passCookie = 'dawat_stage=local'; return passCookie; }
     const r = await fetch(BASE + '/up', { headers: { Authorization: BASIC }, redirect: 'manual' });
     const set = r.headers.get('set-cookie') || '';
     const m = set.match(/dawat_stage=([a-f0-9]+)/);
@@ -89,7 +91,9 @@ function qa_seq() { return random_int(100000, 990000); }
 /** Runs PHP (a function body that returns a value) on the staging server; returns the decoded value. */
 export function php(body, head = '') {
     const code = PRE + head + `\n$__r = (function () {\n${body}\n})();\necho "\\n__QA__" . json_encode($__r, JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR) . "\\n";\n`;
-    const r = spawnSync('ssh', [...SSH, `cd ${STAGING_DIR} && php -d memory_limit=512M`], { input: code, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    const r = LOCAL
+        ? spawnSync('php', ['-d', 'memory_limit=512M'], { cwd: process.env.QA_LOCAL_DIR || '/home/claude/dawat', input: code.replace(/^if \(! app\(\)->environment\('staging'\).*$/m, ''), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+        : spawnSync('ssh', [...SSH, `cd ${STAGING_DIR} && php -d memory_limit=512M`], { input: code, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
     const line = (r.stdout || '').split('\n').reverse().find((l) => l.startsWith('__QA__'));
     if (r.status !== 0 || !line) throw new Error(`server php failed (${r.status}): ${(r.stderr || r.stdout || '').slice(-1200)}`);
     return JSON.parse(line.slice(6));

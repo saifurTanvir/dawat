@@ -1,0 +1,18 @@
+import { openSite, BASE } from './lib.mjs';
+import { startBrowser, stopBrowser, adminPage, shot } from './ui.mjs';
+await openSite(); await startBrowser();
+const A = await adminPage();
+const k = process.argv[2];
+await A.goto(BASE + '/admin/kitchens/' + k); await A.waitForLoadState('networkidle');
+await A.locator('main .fi-dropdown-trigger:visible').last().click(); await A.waitForTimeout(500);
+await A.locator('.fi-dropdown-panel:visible').getByText('রিমার্কস').click(); await A.waitForTimeout(1500);
+console.log('REMARK', (await A.locator('.fi-modal-window:visible').last().innerHTML()).replace(/\s+/g,' ').replace(/<svg.*?<\/svg>/g,'').match(/ফলো-আপের দিন.{0,1500}/)?.[0]);
+await A.keyboard.press('Escape'); await A.waitForTimeout(500);
+await A.goto(BASE + '/admin/kitchens/' + k); await A.waitForLoadState('networkidle');
+await A.locator('.fi-tabs-item').filter({hasText:'রিভিউ'}).first().click(); await A.waitForTimeout(2000);
+await shot(A, 'dbg-review');
+console.log('REVIEW', (await A.locator('main').innerText()).replace(/\s+/g,' ').slice(-600));
+await A.locator('main .fi-dropdown-trigger:visible').last().click(); await A.waitForTimeout(500);
+await A.locator('.fi-dropdown-panel:visible').getByText('রান্নাঘর মুছুন').click(); await A.waitForTimeout(1500);
+console.log('DEL', (await A.locator('.fi-modal-window:visible').last().innerText()).replace(/\s+/g,' '));
+await stopBrowser();

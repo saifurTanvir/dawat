@@ -7,7 +7,7 @@ let browser;
 mkdirSync('shots', { recursive: true });
 
 export async function startBrowser() {
-    browser = await chromium.launch();
+    browser = await chromium.launch(process.env.QA_CHROME ? { executablePath: process.env.QA_CHROME } : {});
 }
 export async function stopBrowser() { await browser?.close(); }
 

@@ -1,0 +1,10 @@
+import { openSite, BASE } from './lib.mjs';
+import { startBrowser, stopBrowser, adminPage } from './ui.mjs';
+await openSite(); await startBrowser();
+const A = await adminPage();
+await A.goto(BASE + '/admin/kitchens'); await A.waitForLoadState('networkidle');
+console.log('TOOLBAR', (await A.locator('.fi-ta-header-toolbar').first().innerHTML()).replace(/\s+/g,' ').replace(/<svg.*?<\/svg>/g,'').slice(0, 2500));
+const id = await A.evaluate(() => 1);
+await A.goto(BASE + '/admin/tags'); await A.waitForLoadState('networkidle');
+console.log('TAGBTNS', (await A.locator('main button:visible, main a:visible').allInnerTexts()).join(' | ').replace(/\s+/g,' ').slice(0,400));
+await stopBrowser();
