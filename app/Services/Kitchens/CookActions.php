@@ -66,6 +66,20 @@ class CookActions
         return $this->planner->cookOff($kitchen, $slot);
     }
 
+    /** "বুক হয়ে আছে ৩ প্লেট (নিয়মিত গ্রাহক ১, ক্রেতা ২)" — regular customers and feed buyers counted apart. */
+    private static function bookedText(Post $post): string
+    {
+        $open = $post->orders()->open();
+        $regular = (int) (clone $open)->where('kind', 'regular')->sum('plates');
+        $buyers = (int) (clone $open)->where('kind', '!=', 'regular')->sum('plates');
+        $parts = array_filter([
+            $regular ? 'নিয়মিত গ্রাহক '.Order::banglaDigits($regular) : null,
+            $buyers ? 'ক্রেতা '.Order::banglaDigits($buyers) : null,
+        ]);
+
+        return 'বুক হয়ে আছে '.Order::banglaDigits($regular + $buyers).' প্লেট ('.implode(', ', $parts).')';
+    }
+
     /** How many plates are left on the feed; regular customers' plates are not for sale. */
     /** @param  bool  $cookedMore  her "+" button: she cooked more, so the post may grow past its first total */
     public function setPlates(Post $post, int $left, bool $cookedMore = false): Post
@@ -78,7 +92,7 @@ class CookActions
         $max = $post->plates_total - $booked;
         if ($left < 0 || $left > $max) {
             throw ValidationException::withMessages(['plates_left' => $booked
-                ? 'নিয়মিত গ্রাহকদের '.Order::banglaDigits($booked).' প্লেট বাদে সর্বোচ্চ '.Order::banglaDigits($max).' প্লেট বাকি রাখা যাবে।'
+                ? self::bookedText($post).' — তাই ফিডে সর্বোচ্চ '.Order::banglaDigits($max).' প্লেট বাকি রাখা যাবে।'
                 : 'মোট '.Order::banglaDigits($max).' প্লেটের বেশি হতে পারবে না।']);
         }
 
