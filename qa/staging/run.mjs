@@ -51,6 +51,15 @@ async function freshPost(token, opts) {
 // ======================================================================
 async function main() {
     // The owner's admin-panel sheet (197 cases): adm.mjs clicks the real panel.
+    // After a run that was stopped half-way: show the settings rows and remove the admin-sheet test people.
+    if (ONLY.includes('ADMFIX')) {
+        await openSite();
+        const settings = php(`return DB::table('app_settings')->get()->map(fn ($r) => (array) $r)->all();`);
+        const src = readFileSync(new URL('./admclean.php', import.meta.url), 'utf8');
+        const cleaned = process.env.QA_KEEP ? null : php(src);
+        console.log('__ADMFIX__' + JSON.stringify({ settings, cleaned }));
+        return;
+    }
     if (ONLY.includes('ADM')) { await (await import('./adm.mjs')).done; return; }
     // The owner's test sheet (184 cases): the server half runs the journeys on a rolled-back
     // copy of the day (journeys.php); the UI half opens the real pages read-only.
