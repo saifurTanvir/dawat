@@ -41,17 +41,19 @@ export async function shot(p, name) {
 }
 export async function close(p) { if (p) await p.context().close(); }
 export async function adminPage() {
-    const p = await phone(undefined, { width: 1280, height: 900 });
-    await p.goto(BASE + '/admin/login', { waitUntil: 'domcontentloaded' }); await p.waitForSelector('input[type=email]', { timeout: 30000 });
-    await p.waitForTimeout(2500); // let Livewire wire the form first
-    await p.locator('input[type=email]').first().pressSequentially('admin@dawat.test', { delay: 20 });
-    await p.locator('input[type=password]').first().pressSequentially('123456', { delay: 20 });
-    await p.locator('input[type=password]').first().press('Enter');
-    await p.waitForTimeout(8000);
-    if (p.url().includes('/login')) {
-        const txt = (await p.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 300);
+    let last = '';
+    for (let attempt = 0; attempt < 3; attempt++) {
+        const p = await phone(undefined, { width: 1280, height: 900 });
+        await p.goto(BASE + '/admin/login', { waitUntil: 'domcontentloaded', timeout: 60000 }); await p.waitForSelector('input[type=email]', { timeout: 30000 });
+        await p.waitForTimeout(2500); // let Livewire wire the form first
+        await p.locator('input[type=email]').first().pressSequentially('admin@dawat.test', { delay: 20 });
+        await p.locator('input[type=password]').first().pressSequentially('123456', { delay: 20 });
+        await p.locator('input[type=password]').first().press('Enter');
+        await p.waitForURL((u) => !u.pathname.includes('/login'), { timeout: 30000 }).catch(() => {});
+        if (!p.url().includes('/login')) return p;
+        last = (await p.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 300);
         await shot(p, 'admin-login');
-        throw new Error('অ্যাডমিন লগইন হয়নি: ' + txt);
+        await close(p);
     }
-    return p;
+    throw new Error('অ্যাডমিন লগইন হয়নি: ' + last);
 }

@@ -18,14 +18,20 @@ let W; // world ids
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const CASES = (process.env.ADM_CASES || '').split(',').filter(Boolean);
+const START = Date.now();
+const BUDGET = Number(process.env.ADM_BUDGET_MIN || 70) * 60e3; // leave time to clean up before the job's limit
 async function t(id, fn) {
     if (CASES.length && !CASES.includes(id)) return;
+    if (Date.now() - START > BUDGET) { R[id] = { r: 'বাদ', n: 'সময় শেষ — পরের চালানোয়' }; return; }
+    const t0 = Date.now();
     for (const pg of A.context().pages()) if (pg !== A) await pg.close().catch(() => {});
     await A.bringToFront().catch(() => {});
     try {
         const n = await fn();
         R[id] = { r: 'পাস', n: typeof n === 'string' ? n : '' };
+        console.log(`[adm] ${id} পাস ${Math.round((Date.now() - t0) / 1000)}s`);
     } catch (e) {
+        console.log(`[adm] ${id} ${e instanceof Fail ? 'ফেল' : 'আটকে'} ${Math.round((Date.now() - t0) / 1000)}s`);
         R[id] = { r: e instanceof Fail ? 'ফেল' : 'আটকে আছে', n: String(e.message || e).replace(/\s+/g, " ").replace(/\u001b\[[0-9;]*m/g, "").slice(0, 1500) };
         try { await shot(A, 'adm-' + id); } catch { /* */ }
         try { await A.keyboard.press('Escape'); await A.keyboard.press('Escape'); } catch { /* */ }
@@ -35,7 +41,7 @@ const hand = (id, why) => { R[id] = { r: 'বাদ', n: why }; };
 
 // ---------- panel helpers ----------
 async function settle(ms = 300) {
-    await A.waitForLoadState('networkidle', { timeout: 12000 }).catch(() => {});
+    await A.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
     await A.waitForTimeout(ms);
 }
 async function go(path) {
@@ -231,11 +237,11 @@ async function main() {
     const before = php(`return ['settings' => DB::table('app_settings')->get()->map(fn ($r) => (array) $r)->all()];`);
     W = phpFile('./admworld.php');
     await startBrowser();
+    try {
     A = await adminPage();
     A.setDefaultTimeout(10000);
     await A.context().grantPermissions(['geolocation'], { origin: BASE }).catch(() => {});
     await A.context().setGeolocation({ latitude: 23.7869, longitude: 90.4265 }).catch(() => {});
-    try {
         for (const [sec, fn] of Object.entries(SECTIONS)) if (want(sec)) await fn();
     } finally {
         await close(A).catch(() => {});
