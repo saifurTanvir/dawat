@@ -120,7 +120,7 @@ class AreaResource extends Resource
     {
         $data['center'] = GeoPoint::make($data['center_lat'], $data['center_lng']);
         if (array_key_exists('delivery_fee_taka', $data)) {
-            $data['delivery_fee_paisa'] = filled($data['delivery_fee_taka']) ? (int) $data['delivery_fee_taka'] * 100 : null;
+            $data['delivery_fee_paisa'] = filled($data['delivery_fee_taka']) ? DeliveryFees::fromTaka($data['delivery_fee_taka']) : null;
             unset($data['delivery_fee_taka']);
         }
         unset($data['center_lat'], $data['center_lng']);

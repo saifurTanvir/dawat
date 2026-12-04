@@ -20,6 +20,12 @@ final class DeliveryFees
     public const SOURCE_LABELS = ['area' => 'এলাকার নিজের', 'zone' => 'জোনের', 'global' => 'সবার জন্য'];
 
     /** @return array{paisa: int, source: string, zone: ?string} */
+    /** Taka typed by the admin → paisa. A part taka rounds up (৳১২.৫ → ৳১৩), as the owner asked. */
+    public static function fromTaka(mixed $taka): int
+    {
+        return (int) ceil((float) $taka) * 100;
+    }
+
     public static function rule(?Area $area): array
     {
         if ($area && $area->delivery_fee_paisa !== null) {

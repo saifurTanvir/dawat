@@ -72,10 +72,10 @@ class DeliveryFeesPage extends Page
                 )->columns(2),
             ])
             ->action(function (array $data) use ($zones) {
-                $out = ['global' => (int) $data['global'] * 100, 'zones' => []];
+                $out = ['global' => DeliveryFees::fromTaka($data['global']), 'zones' => []];
                 foreach ($zones as $i => $zone) {
                     if (filled($data['zone_'.$i] ?? null)) {
-                        $out['zones'][$zone] = (int) $data['zone_'.$i] * 100;
+                        $out['zones'][$zone] = DeliveryFees::fromTaka($data['zone_'.$i]);
                     }
                 }
                 AppSetting::put(DeliveryFees::KEY, $out, auth()->user());

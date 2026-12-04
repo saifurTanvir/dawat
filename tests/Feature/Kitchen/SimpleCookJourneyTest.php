@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Kitchen;
 
+use App\Actions\PlaceOrder;
+use App\Enums\MealSlot;
 use App\Enums\OrderStatus;
 use App\Filament\Pages\DeliveryFeesPage;
 use App\Models\AppSetting;
@@ -13,6 +15,7 @@ use App\Models\Post;
 use App\Models\Settlement;
 use App\Models\User;
 use App\Services\Geo\LaunchZones;
+use App\Services\Kitchens\CookActions;
 use App\Services\Kitchens\CookDay;
 use App\Services\Money\CookFees;
 use App\Services\Money\CustomerPrice;
@@ -24,6 +27,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\Support\PairsLikeBeforeF55;
 use Tests\TestCase;
@@ -304,6 +308,33 @@ class SimpleCookJourneyTest extends TestCase
         $this->assertSame(1500, CustomerPrice::delivery($badda));
         $this->assertSame(3000, CustomerPrice::delivery($mirpur)); // its zone kept its charge
         $this->assertSame(2500, CustomerPrice::delivery(Area::factory()->create(['name' => 'অন্য কোথাও', 'delivery_fee_paisa' => null])));
+    }
+
+    public function test_a_part_taka_delivery_charge_rounds_up(): void
+    {
+        $this->actingAs($this->admin);
+        Livewire::test(DeliveryFeesPage::class)->callAction('edit', ['global' => 12.5])->assertHasNoActionErrors();
+        $this->assertSame(1300, AppSetting::get(DeliveryFees::KEY)['global']); // ৳১২.৫ → ৳১৩, not ৳১২
+        $this->assertSame(1300, DeliveryFees::fromTaka('12.1'));
+        $this->assertSame(1200, DeliveryFees::fromTaka(12));
+    }
+
+    public function test_changing_feed_plates_names_regulars_and_buyers_apart(): void
+    {
+        $this->regular(['lunch']);
+        $this->kitchen->forceFill(['daily_plates' => 3])->save();
+        $this->at('08:00');
+        $post = app(CookDay::class)->sendMenu($this->kitchen->fresh(), MealSlot::Lunch, 'ভাত', 12000, [], $this->kitchen->user, 2);
+        foreach ([1, 2] as $i) {
+            $buyer = User::factory()->create(['phone' => '0181111111'.$i]);
+            app(PlaceOrder::class)($post->fresh(), $buyer, 1, 'self', null, null);
+        }
+        try {
+            app(CookActions::class)->setPlates($post->fresh(), 2);
+            $this->fail('more plates than are left was allowed');
+        } catch (ValidationException $e) {
+            $this->assertSame('বুক হয়ে আছে ৩ প্লেট (নিয়মিত গ্রাহক ১, ক্রেতা ২) — তাই ফিডে সর্বোচ্চ ০ প্লেট বাকি রাখা যাবে।', $e->errors()['plates_left'][0]);
+        }
     }
 
     public function test_the_feed_gets_only_plates_left_over_her_regulars(): void
