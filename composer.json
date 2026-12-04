@@ -19,6 +19,7 @@
         "league/csv": "^9.27",
         "minishlink/web-push": "^11.0",
         "openspout/openspout": "^4.23",
+        "sabre/dav": "^4.7",
         "spatie/browsershot": "^5.5",
         "spatie/laravel-permission": "^8.5"
     },

@@ -113,5 +113,5 @@ Route::get('/privacy', fn () => view('legal.privacy', ['meta' => [
 Route::get('/p/{id}', [SpaController::class, 'post'])->name('spa.post');
 
 Route::get('/{any?}', SpaController::class)
-    ->where('any', '^(?!(api|admin|livewire|filament|storage|build|up|pin|print)(/|$)).*$')
+    ->where('any', '^(?!(api|admin|livewire|filament|storage|build|up|pin|print|dav|\.well-known/carddav)(/|$)).*$')
     ->name('spa');
