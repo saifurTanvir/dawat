@@ -60,7 +60,9 @@ async function main() {
         console.log('__ADMFIX__' + JSON.stringify({ settings, cleaned }));
         return;
     }
-    if (ONLY.includes('ADM')) { await (await import('./adm.mjs')).done; return; }
+    const admPart = ONLY.find((x) => x.startsWith('ADM:'));
+    if (admPart) process.env.ADM_ONLY = admPart.slice(4).replace(/\+/g, ',');
+    if (ONLY.includes('ADM') || admPart) { await (await import('./adm.mjs')).done; return; }
     // The owner's test sheet (184 cases): the server half runs the journeys on a rolled-back
     // copy of the day (journeys.php); the UI half opens the real pages read-only.
     if (ONLY.includes('J')) {
