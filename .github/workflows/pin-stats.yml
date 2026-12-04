@@ -34,3 +34,5 @@ jobs:
           chmod 600 ~/.ssh/known_hosts
       - name: Pin stats
         run: ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" "cd $DEPLOY_PATH/current && php artisan ops:pin-stats"
+      - name: Messenger health
+        run: ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" "cd $DEPLOY_PATH/current && php artisan ops:messenger-health"
