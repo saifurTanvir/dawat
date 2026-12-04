@@ -63,6 +63,7 @@ async function click(label, { row, exact = false, inModal = false } = {}) {
     if (row) must(await rowOf(row).count(), `সারি পাওয়া গেল না: ${row}`);
     const find = (sc) => sc.getByRole('button', { name: label, exact }).or(sc.getByRole('link', { name: label, exact })).or(sc.getByRole('menuitem', { name: label, exact }));
     let b = find(scope).locator('visible=true').first();
+    if (!(await b.count())) await b.waitFor({ timeout: 3000 }).catch(() => {});
     if (!(await b.count())) {
         const triggers = (row ? scope : A.locator('main, .fi-main').first()).locator('.fi-dropdown-trigger:visible');
         const n = await triggers.count();
@@ -90,8 +91,10 @@ async function field(sc, label) {
 }
 /** Fills a modal / form: [label, value] pairs. value true/false = toggle or checkbox. */
 async function fill(pairs, { inModal = true } = {}) {
+    if (inModal) await A.locator('.fi-modal-window:visible').last().waitFor({ timeout: 15000 }).catch(() => {});
     const sc = inModal ? modal() : A.locator('main, .fi-main, body').first();
     for (const [label, value] of pairs) {
+        await sc.locator('label, .fi-fo-field-label, .fi-fo-field-wrp-label').filter({ hasText: label }).first().waitFor({ timeout: 12000 }).catch(() => {});
         const { lab, wrap } = await field(sc, label);
         must(await lab.count(), `ঘর পাওয়া গেল না: ${label}`);
         const w = (await wrap.count()) ? wrap : lab.locator('xpath=..');
@@ -137,6 +140,7 @@ async function fill(pairs, { inModal = true } = {}) {
 }
 /** Ticks one option of a checkbox list by its words. */
 async function tick(optionText, on = true) {
+    await modal().getByLabel(optionText, { exact: false }).first().waitFor({ timeout: 10000 }).catch(() => {});
     const cb = modal().getByLabel(optionText, { exact: false }).first();
     must(await cb.count(), `টিক-ঘর পাওয়া গেল না: ${optionText}`);
     if ((await cb.isChecked()) !== on) await cb.click();
@@ -157,6 +161,12 @@ async function submit(label) {
     must(await b.count(), 'নিশ্চিত করার বোতাম পাওয়া গেল না');
     await b.click();
     await settle(900);
+    // the server can be slow: wait until the window closes, a message shows, or an error appears
+    for (let i = 0; i < 24; i++) {
+        if (!(await A.locator('.fi-modal-window:visible').count()) || (await A.locator('.fi-no-notification:visible').count()) || (await errors())) break;
+        await A.waitForTimeout(500);
+    }
+    await A.waitForTimeout(400);
     const out = { notes: await notes(), errors: await errors(), open: (await A.locator('.fi-modal-window:visible').count()) > 0 };
     return out;
 }
@@ -202,9 +212,10 @@ async function dropChip(words) {
 /** Removes every active filter chip (some lists open with a default filter). */
 async function clearChips() {
     for (let i = 0; i < 6; i++) {
+        await settle(600);
         const b = A.locator('.fi-ta-filter-indicators .fi-badge-delete-btn:visible').first();
         if (!(await b.count())) break;
-        await b.click(); await settle(700);
+        await b.click({ timeout: 20000 }).catch(() => b.click({ force: true })); await settle(900);
     }
 }
 async function resetFilters() {
