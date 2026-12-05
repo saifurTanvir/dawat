@@ -30,7 +30,8 @@ class DashboardTest extends TestCase
     {
         Post::factory()->create();
 
-        $this->get('/admin')
+        // F149: these moved from the dashboard to "হিসাবের রিপোর্ট".
+        $this->get('/admin/stats')
             ->assertOk()
             ->assertSeeLivewire(DawatStats::class)
             ->assertSeeLivewire(DailyActivityChart::class)
