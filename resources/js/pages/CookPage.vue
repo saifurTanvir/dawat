@@ -40,8 +40,15 @@
                 aria-describedby="name-help name-error"
             />
             <p id="name-help" class="mt-2 text-sm text-muted">ক্রেতারা এই নামটা দেখবেন। নিজের নাম না দিতে চাইলে ডাকনাম দিন।</p>
+            <!-- F151 (owner, 5 Dec): address and home pin at sign-up; her area comes from the pin. -->
+            <label for="pickup_address" class="mt-6 mb-2 block font-semibold">বাসার ঠিকানা</label>
+            <textarea id="pickup_address" v-model="address" class="field" rows="2" maxlength="255" placeholder="যেমন: বাড়ি ১২, রোড ৩, মেরুল বাড্ডা"></textarea>
+            <p class="mt-2 text-sm text-muted">এলাকা ম্যানেজার এখান থেকে খাবার নেবেন। কোনো ক্রেতা দেখবেন না।</p>
+            <p class="mt-6 mb-2 font-semibold">ম্যাপে বাসার লোকেশন</p>
+            <p class="mb-2 text-sm text-muted">আপনার এলাকা এই লোকেশন থেকে নিজে থেকেই ঠিক হবে। ক্রেতারা শুধু দেখবেন খাবারটা কত দূরে।</p>
+            <MapPicker v-model="point" />
             <p v-if="error" id="name-error" class="error-text" role="alert">{{ error }}</p>
-            <button type="submit" class="btn-primary mt-6" :disabled="busy">
+            <button type="submit" class="btn-primary mt-6" :disabled="busy || !point || address.trim().length < 5">
                 {{ busy ? 'নিবন্ধন হচ্ছে…' : 'দাওয়াতে যোগ দিন' }}
             </button>
         </form>
@@ -187,6 +194,7 @@ import MenuNoticeCard from '@/components/MenuNoticeCard.vue';
 import CookGuestRequests from '@/components/CookGuestRequests.vue';
 import CookRoundCard from '@/components/CookRoundCard.vue';
 import CookPayCard from '@/components/CookPayCard.vue';
+import MapPicker from '@/components/MapPicker.vue';
 import PushToggle from '@/components/PushToggle.vue';
 import { api, errorMessage } from '@/lib/api';
 import { bn, placeOf } from '@/lib/bn';
@@ -201,6 +209,8 @@ const notices = ref(null); // F61: today's dish, told to the regular customer
 const loading = ref(true);
 const displayName = ref('');
 const ownName = ref('');
+const address = ref('');
+const point = ref(null);
 const error = ref('');
 const busy = ref(false);
 const bookings = ref(null);
@@ -326,7 +336,12 @@ async function register() {
     error.value = '';
     busy.value = true;
     try {
-        const { data } = await api.post('/kitchen', { display_name: displayName.value, ...(auth.user?.name ? {} : { name: ownName.value }) });
+        const { data } = await api.post('/kitchen', {
+            display_name: displayName.value,
+            pickup_address: address.value,
+            ...(point.value ?? {}),
+            ...(auth.user?.name ? {} : { name: ownName.value }),
+        });
         kitchen.value = data.data;
         auth.loaded = false;
         await auth.load();

@@ -128,6 +128,12 @@ class Kitchen extends Model
         return $this->belongsToMany(Area::class, 'kitchen_reach_areas');
     }
 
+    /** F151: her other numbers (WhatsApp, calls) — team and area manager only. */
+    public function phones(): HasMany
+    {
+        return $this->hasMany(KitchenPhone::class)->orderBy('id');
+    }
+
     public function pairings(): HasMany
     {
         return $this->hasMany(Pairing::class)->whereNull('ended_at');

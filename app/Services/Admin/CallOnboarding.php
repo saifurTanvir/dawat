@@ -122,9 +122,10 @@ class CallOnboarding
 
             match ($role) {
                 'cook' => QuickAddActions::createCook([
-                    'phone' => $r->phone, 'name' => $name, 'area_id' => $data['area_id'],
+                    'phone' => $r->phone, 'name' => $name, 'area_id' => $data['area_id'] ?? null,
                     'display_name' => trim((string) ($data['display_name'] ?? '')) ?: ($name ? $name.'-এর রান্নাঘর' : 'নতুন রান্নাঘর'),
                     'pickup_address' => $data['pickup_address'] ?? null,
+                    'where' => $data['where'] ?? null,
                 ]),
                 'customer' => CustomerResource::createCustomer([
                     'phone' => $r->phone, 'name' => $name, 'area_id' => $data['area_id'], 'address' => $data['address'],

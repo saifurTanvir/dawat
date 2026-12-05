@@ -1,6 +1,6 @@
 <template>
-    <!-- Simple cook journey: her three pages, big and always in the same place. -->
-    <nav class="sticky top-0 z-10 -mx-4 mb-4 grid grid-cols-3 gap-1 border-b border-rule bg-steel px-4 py-2" aria-label="গৃহিণীর পাতা">
+    <!-- Simple cook journey: her four pages, big and always in the same place. -->
+    <nav class="sticky top-0 z-10 -mx-4 mb-4 grid grid-cols-4 gap-1 border-b border-rule bg-steel px-4 py-2" aria-label="গৃহিণীর পাতা">
         <RouterLink
             v-for="t in tabs"
             :key="t.to"
@@ -23,5 +23,7 @@ const tabs = [
     { to: '/cook', label: 'আজকের কাজ', icon: '🍳' },
     { to: '/cook/money', label: 'টাকার হিসাব', icon: '🧾' },
     { to: '/cook/paid', label: 'পাওয়া টাকা', icon: '💰' },
+    // F151
+    { to: '/cook/settings', label: 'সেটিংস', icon: '⚙️' },
 ];
 </script>

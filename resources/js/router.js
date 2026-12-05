@@ -37,8 +37,8 @@ const routes = [
         component: () => import('./pages/LoginPage.vue'),
         meta: { guestOnly: true },
     },
-    // Simple cook journey (owner, 3 Dec; staging first): three pages only. Pin, phone and
-    // plates are set by the admin; the old posting, sales and setup pages lead here.
+    // Simple cook journey (owner, 3 Dec; staging first). Plates are set by the admin; her
+    // address, pin and more numbers are in সেটিংস (F151); the old pages lead here.
     {
         path: '/cook',
         name: 'cook',
@@ -58,13 +58,20 @@ const routes = [
         meta: { requiresAuth: true },
     },
     {
+        // F151: her address, home pin and more numbers
+        path: '/cook/settings',
+        name: 'cook-settings',
+        component: () => import('./pages/CookSettingsPage.vue'),
+        meta: { requiresAuth: true },
+    },
+    {
         // Sign-up for someone who is not a cook yet.
         path: '/cook/join',
         name: 'cook-join',
         component: () => import('./pages/CookPage.vue'),
         meta: { requiresAuth: true },
     },
-    { path: '/cook/setup', name: 'cook-setup', redirect: '/cook' },
+    { path: '/cook/setup', name: 'cook-setup', redirect: '/cook/settings' },
     { path: '/cook/new', name: 'new-post', redirect: '/cook' },
     { path: '/cook/sales', name: 'sales', redirect: '/cook/money' },
     {

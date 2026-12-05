@@ -54,7 +54,8 @@ class CallOnboardingTest extends TestCase
 
         Livewire::test(CallList::class)->callTableAction('note', $r, [
             'body' => 'কথা হলো, কাল থেকে শুরু', 'status' => 'pending', 'close' => true,
-            'onboard_role' => 'cook', 'onboard_name' => 'সুফিয়া আক্তার', 'area_id' => $this->area->id,
+            'onboard_role' => 'cook', 'onboard_name' => 'সুফিয়া আক্তার',
+            'pickup_address' => 'বাড়ি ৭, মেরুল বাড্ডা', 'where' => 'https://maps.google.com/?q=23.7730,90.4260',
         ])->assertHasNoTableActionErrors();
 
         $r->refresh();
@@ -64,6 +65,10 @@ class CallOnboardingTest extends TestCase
         $this->assertSame('সুফিয়া আক্তার-এর রান্নাঘর', $kitchen->display_name);
         $this->assertSame('pending', $kitchen->status->value);
         $this->assertSame($kitchen->user_id, $r->user_id);
+        // F151: address and location taken on the call; her area comes from the location.
+        $this->assertSame('বাড়ি ৭, মেরুল বাড্ডা', $kitchen->pickup_address);
+        $this->assertNotNull($kitchen->location);
+        $this->assertNotNull($kitchen->area_id);
     }
 
     public function test_closing_a_call_adds_a_customer_and_someone_already_in_is_left_alone(): void
@@ -92,7 +97,7 @@ class CallOnboardingTest extends TestCase
 
         $this->assertTrue(CallOnboardingPending::canView());
         Livewire::test(CallOnboardingPending::class)->assertCanSeeTableRecords([$old, $skipped])
-            ->callTableAction('onboard', $old, ['onboard_role' => 'cook', 'onboard_name' => 'সুফিয়া', 'area_id' => $this->area->id])
+            ->callTableAction('onboard', $old, ['onboard_role' => 'cook', 'onboard_name' => 'সুফিয়া', 'pickup_address' => 'বাড়ি ৭, মেরুল বাড্ডা', 'where' => 'https://maps.google.com/?q=23.7730,90.4260'])
             ->assertHasNoTableActionErrors()
             ->callTableAction('onboard', $skipped, ['onboard_role' => 'skip'])
             ->assertHasNoTableActionErrors();

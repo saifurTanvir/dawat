@@ -148,13 +148,13 @@ class DashboardList extends Page implements HasTable
     private function cooks(Table $table, DashboardData $data): Table
     {
         return $table
-            ->query(fn () => $data->kitchenQuery($this->list, $this->zone(), $this->area, $this->slot)->with(['user', 'area'])->withCount(['pairings as open_customers' => fn ($q) => $q->whereNull('ended_at')]))
+            ->query(fn () => $data->kitchenQuery($this->list, $this->zone(), $this->area, $this->slot)->with(['user', 'area', 'phones'])->withCount(['pairings as open_customers' => fn ($q) => $q->whereNull('ended_at')]))
             ->defaultSort('display_name')
             ->paginated([25, 50, 100])
             ->searchable()
             ->columns([
                 TextColumn::make('display_name')->label('গৃহিণী')->weight('semibold')->searchable()
-                    ->description(fn (Kitchen $k) => $k->user?->phone)
+                    ->description(fn (Kitchen $k) => collect([$k->user?->phone])->merge($k->phones->map(fn ($p) => $p->line()))->filter()->implode(' · '))
                     ->url(fn (Kitchen $k) => Links::kitchen($k->id)),
                 TextColumn::make('area.name')->label('এলাকা'),
                 TextColumn::make('open_customers')->label('নিয়মিত গ্রাহক')->formatStateUsing(fn ($state) => Order::banglaDigits((string) $state)),

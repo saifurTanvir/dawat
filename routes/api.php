@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\V1\HomeController;
 use App\Http\Controllers\Api\V1\ImpersonationController;
 use App\Http\Controllers\Api\V1\KitchenContactController;
 use App\Http\Controllers\Api\V1\KitchenController;
+use App\Http\Controllers\Api\V1\KitchenSettingsController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\My\CookDayController;
 use App\Http\Controllers\Api\V1\My\CustomerDayController;
@@ -117,6 +118,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/kitchen', [KitchenController::class, 'store'])->name('kitchen.store');
         // F4–F5: location, area and contact preferences
         Route::patch('/kitchen', [KitchenController::class, 'update'])->name('kitchen.update');
+        // F151: her own settings — address, home pin (area follows it), more numbers
+        Route::get('/kitchen/settings', [KitchenSettingsController::class, 'show'])->name('kitchen.settings.show');
+        Route::put('/kitchen/settings/address', [KitchenSettingsController::class, 'address'])->middleware('throttle:comments')->name('kitchen.settings.address');
+        Route::put('/kitchen/settings/location', [KitchenSettingsController::class, 'location'])->middleware('throttle:comments')->name('kitchen.settings.location');
+        Route::post('/kitchen/phones', [KitchenSettingsController::class, 'addPhone'])->name('kitchen.phones.store');
+        Route::delete('/kitchen/phones/{phone}', [KitchenSettingsController::class, 'removePhone'])->whereNumber('phone')->name('kitchen.phones.destroy');
         // F5: another contact number, confirmed by OTP or by an admin
         Route::post('/kitchen/contact', [KitchenContactController::class, 'store'])->middleware(['throttle:otp', 'throttle:otp-send'])->name('kitchen.contact.store');
         Route::post('/kitchen/contact/verify', [KitchenContactController::class, 'verify'])->middleware('throttle:otp')->name('kitchen.contact.verify');

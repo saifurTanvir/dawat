@@ -29,8 +29,12 @@ final class PinLinks
         }
 
         $kitchen = $link->kitchen()->with('area')->firstOrFail();
-        $distance = $kitchen->area?->center ? (int) round($at->distanceTo($kitchen->area->center)) : null;
-        $flagged = $distance !== null && $distance > (int) $kitchen->area->radius_m + self::SLACK_M;
+        // Far from the area she has (she may have tapped while out), or far from every
+        // area: an admin checks. Otherwise her area follows the pin (F151).
+        $near = app(KitchenPlace::class)->nearest($at);
+        $fromOwn = $kitchen->area?->center ? (int) round($at->distanceTo($kitchen->area->center)) : null;
+        $distance = $fromOwn ?? $near['distance'];
+        $flagged = $near['far'] || ($fromOwn !== null && $fromOwn > (int) $kitchen->area->radius_m + self::SLACK_M);
 
         $link->forceFill([
             'submitted_location' => $at,
@@ -48,6 +52,7 @@ final class PinLinks
             return 'review';
         }
         $kitchen->location = $at;
+        $kitchen->area_id = $near['area']?->id ?? $kitchen->area_id;
         $kitchen->save();
 
         return 'saved';
@@ -57,6 +62,7 @@ final class PinLinks
     {
         $kitchen = $link->kitchen;
         $kitchen->location = $link->submitted_location;
+        $kitchen->area_id = app(KitchenPlace::class)->areaIdFor($link->submitted_location, $kitchen->area_id);
         $kitchen->save();
         $link->forceFill(['review' => 'accepted', 'reviewed_at' => now(), 'reviewed_by' => $admin->id])->save();
     }

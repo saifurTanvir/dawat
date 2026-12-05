@@ -13,6 +13,14 @@
                 </div>
                 <CallButtons :phone="data.kitchen.phone" :contact="data.kitchen.contact" />
             </div>
+            <!-- F151: her other numbers -->
+            <ul v-if="data.kitchen.phones?.length" class="mt-2 space-y-1 text-sm">
+                <li v-for="p in data.kitchen.phones" :key="p.phone" class="flex flex-wrap items-center gap-x-3">
+                    <span>📞 {{ p.phone }}<span v-if="p.note" class="text-muted"> ({{ p.note }})</span></span>
+                    <a v-if="p.calls" :href="`tel:${p.phone}`" class="font-semibold text-leaf">কল</a>
+                    <a v-if="p.whatsapp" :href="`https://wa.me/88${p.phone}`" target="_blank" rel="noopener" class="font-semibold text-leaf">WhatsApp</a>
+                </li>
+            </ul>
             <p class="mt-2 rounded-xl bg-turmeric-soft px-3 py-2 text-xs">এখানে যা করবেন, গৃহিণী সাথে সাথে নোটিফিকেশন পাবেন আর দাওয়াতের খাতায় আপনার নামে লেখা থাকবে।</p>
             <!-- F51: see (and use) the app exactly as the cook does -->
             <button type="button" class="btn-quiet mt-2 w-full border border-rule" :disabled="busy" @click="openCookApp">👁️ গৃহিণীর অ্যাপ খুলুন (তাঁর মতো করে দেখুন)</button>
