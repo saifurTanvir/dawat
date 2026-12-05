@@ -11,14 +11,15 @@ use App\Models\Post;
  * customer looks; the cook still sees what she will get.
  *
  * Inside, orders keep food_paisa (the cook's price) and delivery_fee_paisa
- * apart for the books; delivery is the area's fee per plate.
+ * apart for the books; delivery is the fee per plate for that area
+ * (its own, its zone's or everyone's — DeliveryFees).
  */
 final class CustomerPrice
 {
     /** Delivery per plate in this area. */
     public static function delivery(?Area $area): int
     {
-        return (int) ($area?->delivery_fee_paisa ?? 0);
+        return DeliveryFees::forArea($area);
     }
 
     /** What a customer pays for one delivered plate at this cook's price. */

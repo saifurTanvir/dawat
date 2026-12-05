@@ -108,6 +108,8 @@ class ShahidarKitchenController extends Controller
                 'phone' => $kitchen->user->phone,
                 'address' => $kitchen->pickup_address ?? $kitchen->area?->name,
                 'contact' => ContactHours::card($kitchen->user),
+                // F151: her other numbers (WhatsApp, calls)
+                'phones' => $kitchen->phones()->get(['phone', 'note', 'whatsapp', 'calls'])->map(fn ($p) => ['phone' => $p->phone, 'note' => $p->note, 'whatsapp' => $p->whatsapp, 'calls' => $p->calls])->all(),
             ],
             'slots' => $slots,
             'menus' => MyMenuController::rows($kitchen),

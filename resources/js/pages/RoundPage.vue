@@ -76,7 +76,7 @@
                     <CallButtons :phone="next.phone" :contact="next.contact" />
                 </div>
                 <div v-if="round.started" class="mt-3 grid grid-cols-[1fr_auto] gap-2">
-                    <button type="button" class="btn-primary bg-leaf" :disabled="busy" @click="picking = next">✓ বক্স নিয়েছি</button>
+                    <button type="button" class="btn-primary bg-leaf" :disabled="busy" @click="pickNow(next)">✓ বক্স নিয়েছি</button>
                     <button type="button" class="btn-quiet border-2 border-rule px-4 font-semibold" :disabled="busy" @click="later(next)">পরে আসব</button>
                 </div>
             </article>
@@ -133,7 +133,6 @@
             </ol>
         </template>
 
-        <StickerScanner v-if="picking" title="ব্যাগের স্টিকার স্ক্যান করুন" allow-skip @close="picking = null" @found="finishPickup" />
     </section>
 </template>
 
@@ -142,7 +141,6 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import CallButtons from '@/components/CallButtons.vue';
 import OfficeDropCard from '@/components/OfficeDropCard.vue';
-import StickerScanner from '@/components/StickerScanner.vue';
 import { api, errorMessage } from '@/lib/api';
 import { bn } from '@/lib/bn';
 
@@ -218,6 +216,12 @@ async function finishPickup(sticker) {
         await load();
         notice.value = next.value ? `${stop.name}-এর বক্স নেওয়া হলো। এবার ${next.value.name} — উনি খবর পেয়েছেন।` : `${stop.name}-এর বক্স নেওয়া হলো। এবার অফিসে চলুন।`;
     }
+}
+
+// Owner, 3 Dec: stickers are printed and stuck on, not scanned — one tap picks up.
+function pickNow(stop) {
+    picking.value = stop;
+    finishPickup(null);
 }
 
 function later(stop) {

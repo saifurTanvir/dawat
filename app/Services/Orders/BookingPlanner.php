@@ -19,6 +19,7 @@ use App\Services\Money\CustomerPrice;
 use App\Services\Otp\OtpPurpose;
 use App\Services\Push\Push;
 use App\Services\Regular\OfficeDrops;
+use App\Services\Settings\Cutoffs;
 use App\Support\DhakaTime;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
@@ -48,7 +49,6 @@ class BookingPlanner
     public function expected(Kitchen $kitchen, MealSlot $slot, ?string $date = null): Collection
     {
         $date ??= self::today();
-        $weekday = Carbon::parse($date, DhakaTime::TZ)->dayOfWeek;
 
         return Pairing::open()
             ->where('kitchen_id', $kitchen->id)
@@ -56,7 +56,7 @@ class BookingPlanner
             ->with(['customer.user', 'customer.area'])
             ->get()
             ->filter(fn (Pairing $p) => in_array($slot->value, $p->customer->meal_slots, true)
-                && in_array($weekday, array_map('intval', $p->customer->weekdays), true))
+                && $p->customer->takesOn($date))
             ->reject(fn (Pairing $p) => CustomerPause::where('customer_id', $p->customer_id)->covering($date)->exists())
             // F61: said "আজ খাব না" or "এই খাবার খাব না" for this meal.
             ->reject(fn (Pairing $p) => MealChoice::where('customer_id', $p->customer_id)->whereDate('service_date', $date)->where('meal_slot', $slot->value)->whereIn('choice', ['skip', 'change', 'pick'])->exists())
@@ -111,7 +111,7 @@ class BookingPlanner
             'post_id' => $post->id,
             'title' => $post->title,
             'food_paisa' => $post->price_paisa * $p->customer->plates,
-            'ask_until' => $ask ? now()->addMinutes((int) config('dawat.orders.ask_minutes', 45)) : null,
+            'ask_until' => $ask ? now()->addMinutes(Cutoffs::number('price_ask_minutes')) : null,
         ]);
     }
 
@@ -228,7 +228,6 @@ class BookingPlanner
     public function todayReasons(Customer $customer): array
     {
         $today = self::today();
-        $weekday = Carbon::parse($today, DhakaTime::TZ)->dayOfWeek;
         $pairing = $customer->pairing()->with('kitchen')->first();
         $rows = [];
 
@@ -245,7 +244,7 @@ class BookingPlanner
                     .($order->status === OrderStatus::Cancelled && $order->cancel_reason ? ' ('.$order->cancel_reason.')' : ''),
                 $customer->status !== CustomerStatus::Active => 'গ্রাহক এখন "'.$customer->status->getLabel().'" — জুটি চালু নেই',
                 $pairing === null => 'জুটি বাঁধা হয়নি',
-                ! in_array($weekday, array_map('intval', $customer->weekdays ?? []), true) => 'আজ বুকিংয়ের দিন না',
+                ! $customer->takesOn($today) => 'আজ বুকিংয়ের দিন না',
                 CustomerPause::where('customer_id', $customer->id)->covering($today)->exists() => 'আজ বিরতিতে আছেন',
                 ($choice = MealChoice::where('customer_id', $customer->id)->whereDate('service_date', $today)->where('meal_slot', $slot->value)->whereIn('choice', ['skip', 'change'])->first()) !== null => $choice->choice === 'skip' ? 'আজ খাবেন না বলেছেন' : 'এই খাবার খাবেন না বলেছেন'.($choice->status === 'handled' ? ' — অন্য খাবারের ব্যবস্থা হয়েছে' : ' — এলাকা ম্যানেজার ব্যবস্থা করছেন'),
                 KitchenDayOff::where('kitchen_id', $pairing->kitchen_id)->whereDate('date', $today)->where('meal_slot', $slot->value)->exists() => 'গৃহিণী আজ এই বেলায় রাঁধছেন না',

@@ -7,6 +7,7 @@ use App\Filament\Resources\Kitchens\KitchenResource;
 use App\Filament\Support\FeatureGate;
 use App\Filament\Support\FeeFields;
 use App\Models\Area;
+use App\Services\Money\DeliveryFees;
 use App\Support\Geo\GeoPoint;
 use BackedEnum;
 use Filament\Actions\EditAction;
@@ -62,8 +63,10 @@ class AreaResource extends Resource
                         ->numeric()->required()->minValue(88)->maxValue(93),
                 ]),
                 TextInput::make('radius_m')->label('ব্যাসার্ধ (মিটার)')->numeric()->required()->default(2000)->minValue(300)->maxValue(10000),
-                TextInput::make('delivery_fee_taka')->label('ডেলিভারি (৳, প্রতি প্লেট)')->helperText('কাস্টমার এটা আলাদা দেখেন না — গৃহিণীর দামের সাথে যোগ হয়ে একটাই দাম দেখায়। এটাই রাইডারের টাকা।')->numeric()->minValue(0)->maxValue(500)->default(0)
-                    ->afterStateHydrated(fn ($component, ?Area $record) => $component->state(intdiv($record?->delivery_fee_paisa ?? 0, 100))),
+                TextInput::make('delivery_fee_taka')->label('এই এলাকার নিজের ডেলিভারি চার্জ (৳, প্রতি প্লেট)')
+                    ->helperText('খালি রাখলে জোনের চার্জ, জোনেরও না থাকলে "সবার জন্য" চার্জ (সেটিংস → গ্রাহকের ডেলিভারি চার্জ)। কাস্টমার এটা আলাদা দেখেন না — গৃহিণীর দামের সাথে যোগ হয়ে একটাই দাম দেখায়।')
+                    ->numeric()->minValue(0)->maxValue(500)->placeholder('জোন / সবার চার্জ')
+                    ->afterStateHydrated(fn ($component, ?Area $record) => $component->state($record?->delivery_fee_paisa === null ? null : intdiv($record->delivery_fee_paisa, 100))),
                 TextInput::make('sort_order')->label('ক্রম')->numeric()->default(0),
                 Toggle::make('is_active')->label('চালু')->default(true),
                 // F111
@@ -86,6 +89,9 @@ class AreaResource extends Resource
                     // Owner, 3 Dec: tap the number to see that area's kitchens.
                     ->color('primary')->weight('bold')
                     ->url(fn (Area $record) => KitchenResource::getUrl('index', ['filters' => ['area' => ['value' => $record->getKey()]]])),
+                // Owner, 3 Dec: the charge in force and where it comes from.
+                TextColumn::make('delivery_fee_paisa')->label('ডেলিভারি চার্জ')
+                    ->state(fn (Area $record) => DeliveryFees::text($record)),
                 TextColumn::make('shahidars.name')->label('এলাকা ম্যানেজার')->badge()->color('success')->placeholder('—'),
                 IconColumn::make('is_active')->label('চালু')->boolean(),
                 // F111: tap to add or remove an area from the customer form's list
@@ -103,7 +109,7 @@ class AreaResource extends Resource
                         ...Arr::except($data, ['center']),
                         'center_lat' => $record->center?->lat,
                         'center_lng' => $record->center?->lng,
-                        'delivery_fee_taka' => intdiv((int) $record->delivery_fee_paisa, 100),
+                        'delivery_fee_taka' => $record->delivery_fee_paisa === null ? null : intdiv($record->delivery_fee_paisa, 100),
                     ])
                     ->mutateDataUsing(fn (array $data) => self::withCenter($data)),
             ]);
@@ -114,7 +120,7 @@ class AreaResource extends Resource
     {
         $data['center'] = GeoPoint::make($data['center_lat'], $data['center_lng']);
         if (array_key_exists('delivery_fee_taka', $data)) {
-            $data['delivery_fee_paisa'] = (int) $data['delivery_fee_taka'] * 100;
+            $data['delivery_fee_paisa'] = filled($data['delivery_fee_taka']) ? DeliveryFees::fromTaka($data['delivery_fee_taka']) : null;
             unset($data['delivery_fee_taka']);
         }
         unset($data['center_lat'], $data['center_lng']);

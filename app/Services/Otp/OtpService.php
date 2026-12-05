@@ -34,12 +34,14 @@ class OtpService
     public function request(string $phone, ?string $ip = null, OtpPurpose $purpose = OtpPurpose::Login, array $context = []): void
     {
         $latest = OtpCode::where('phone', $phone)->latest('id')->first();
-        if ($latest && $latest->created_at->diffInSeconds(now()) < self::RESEND_AFTER) {
+        // Staging test numbers (0130000000x, 0160000000x, 0170000000x, 0180000000x) may ask as often as they like.
+        $tester = app()->environment('staging') && preg_match('/^01[3678]0000000\d$/', $phone);
+        if (! $tester && $latest && $latest->created_at->diffInSeconds(now()) < self::RESEND_AFTER) {
             throw new OtpThrottledException(self::RESEND_AFTER - (int) $latest->created_at->diffInSeconds(now()));
         }
 
         $sentLastHour = OtpCode::where('phone', $phone)->where('created_at', '>', now()->subHour())->count();
-        if ($sentLastHour >= self::MAX_PER_HOUR) {
+        if (! $tester && $sentLastHour >= self::MAX_PER_HOUR) {
             throw new OtpThrottledException(3600);
         }
 

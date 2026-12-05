@@ -131,15 +131,18 @@ final class CallRequestActions
                 ->required(fn ($get) => $when($get) && $role($get) !== 'skip')
                 ->visible(fn ($get) => $when($get) && $role($get) !== 'skip'),
             // F111: a customer — only where delivery runs now; a cook — anywhere
+            // F151: a cook's area comes from her location instead.
             Select::make('area_id')->label('এলাকা')->live()
                 ->options(fn ($get) => $role($get) === 'customer' ? Area::customerOptions() : Area::active()->orderBy('sort_order')->pluck('name', 'id')->all())->searchable()
-                ->required(fn ($get) => $when($get) && in_array($role($get), ['cook', 'customer'], true))
-                ->visible(fn ($get) => $when($get) && in_array($role($get), ['cook', 'customer'], true)),
+                ->required(fn ($get) => $when($get) && $role($get) === 'customer')
+                ->visible(fn ($get) => $when($get) && $role($get) === 'customer'),
             Select::make('area_ids')->label('কোন এলাকায় কাজ করবেন')->options(fn () => Area::active()->orderBy('sort_order')->pluck('name', 'id'))->multiple()->searchable()
                 ->required(fn ($get) => $when($get) && $role($get) === 'shahidar')
                 ->visible(fn ($get) => $when($get) && $role($get) === 'shahidar'),
             TextInput::make('display_name')->label('রান্নাঘরের নাম (না দিলে "নাম-এর রান্নাঘর")')->maxLength(60)
                 ->visible(fn ($get) => $when($get) && $role($get) === 'cook'),
+            // F151: a cook's address and home location; her area comes from the location.
+            ...QuickAddActions::cookPlaceFields(fn ($get) => $when($get) && $role($get) === 'cook'),
             TextInput::make('address')->label('ডেলিভারির ঠিকানা')->maxLength(255)
                 ->required(fn ($get) => $when($get) && $role($get) === 'customer')
                 ->visible(fn ($get) => $when($get) && $role($get) === 'customer'),

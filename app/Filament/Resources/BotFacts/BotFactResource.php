@@ -50,7 +50,7 @@ class BotFactResource extends Resource
                     ->placeholder('যেমন: টাকা কখন পাবেন'),
                 Select::make('audience')->label('কার জন্য')->options(BotFact::AUDIENCES)->default('all')->required(),
                 Textarea::make('body')->label('বট কী বলবে')->required()->rows(6)->columnSpanFull()
-                    ->helperText('বাংলায় সহজ করে লিখুন — বট নিজে বাংলিশে বলবে। শুধু যা সত্যি তাই লিখুন; বট এর বাইরে কিছু বানিয়ে বলবে না। কোনো বিষয়ে টিমকে দেখাতে চাইলে লিখুন "মানুষ লাগবে চিহ্ন দিন"।'),
+                    ->helperText('বাংলায় সহজ করে লিখুন — বট নিজে বাংলিশে বলবে। শুধু যা সত্যি তাই লিখুন; বট এর বাইরে কিছু বানিয়ে বলবে না। কোনো বিষয়ে টিমকে দেখাতে চাইলে লিখুন "মানুষ লাগবে চিহ্ন দিন"। সময়সীমা পাতার সময় লিখতে {{menu_until}}-এর মতো শব্দ দিন — বট সবসময় চালু সময়টা বলবে (তালিকা সময়সীমা পাতায়)।'),
                 TextInput::make('feature')->label('ফিচার নম্বর')->maxLength(40)->placeholder('যেমন F61'),
                 TextInput::make('sort_order')->label('ক্রম')->numeric()->default(fn () => (int) BotFact::max('sort_order') + 10),
                 Toggle::make('is_active')->label('চালু')->default(true),

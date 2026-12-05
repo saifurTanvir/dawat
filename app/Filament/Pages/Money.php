@@ -8,6 +8,7 @@ use App\Models\RoundStop;
 use App\Models\Settlement;
 use App\Models\User;
 use App\Services\Money\CookFees;
+use App\Services\Money\ShahidarPay;
 use App\Services\Orders\Billing;
 use App\Services\Orders\Settlements;
 use BackedEnum;
@@ -43,6 +44,9 @@ class Money extends Page
 
         return [
             'shahidars' => $money->shahidarCash(),
+            // Owner, 3 Dec: what each area manager has earned and not been paid yet
+            'amPay' => ShahidarPay::owed()->map(fn ($r) => ['shahidar' => User::find($r->shahidar_id), 'owed' => (int) $r->owed, 'boxes' => (int) $r->n])->filter(fn ($r) => $r['shahidar'])->values(),
+            'amPayRule' => ShahidarPay::text(),
             'cooks' => $money->cooksDue(),
             'owing' => $money->customersOwing(),
             'dues' => app(Billing::class)->dues()->filter(fn (array $r) => $r['customer']->paysByBill() || $r['billed_due'] > 0)->values(),
@@ -71,6 +75,20 @@ class Money extends Page
             ->action(function (array $arguments, array $data) {
                 app(Settlements::class)->receiveFromShahidar(User::findOrFail($arguments['shahidar']), auth()->user(), $data['note'] ?? null);
                 Notification::make()->title('জমা নেওয়া হয়েছে')->success()->send();
+            });
+    }
+
+    public function payShahidarAction(): Action
+    {
+        return Action::make('payShahidar')
+            ->label('আয় দিয়েছি')
+            ->color('primary')
+            ->requiresConfirmation()
+            ->modalDescription('এই এলাকা ম্যানেজারের এখন পর্যন্ত সব আয় দেওয়া হিসেবে লেখা হবে। উনি অ্যাপে "আমার আয়"-এ দেখবেন।')
+            ->schema([TextInput::make('note')->label('কীভাবে দিলেন (নগদ/বিকাশ, নোট)')->maxLength(200)])
+            ->action(function (array $arguments, array $data) {
+                app(ShahidarPay::class)->pay(User::findOrFail($arguments['shahidar']), auth()->user(), $data['note'] ?? null);
+                Notification::make()->title('আয় দেওয়া লেখা হয়েছে')->success()->send();
             });
     }
 

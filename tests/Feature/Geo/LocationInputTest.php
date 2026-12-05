@@ -75,7 +75,7 @@ class LocationInputTest extends TestCase
         $area = Area::factory()->create(['is_active' => true, 'for_customers' => true]);
 
         Livewire::test(Dashboard::class)
-            ->callAction('addCook', ['phone' => '01711223344', 'name' => 'সুমা', 'display_name' => 'সুমার রান্না', 'area_id' => $area->id, 'where' => 'https://maps.app.goo.gl/AbCd123'])
+            ->callAction('addCook', ['phone' => '01711223344', 'name' => 'সুমা', 'display_name' => 'সুমার রান্না', 'pickup_address' => 'বাসা ৯, রোড ১', 'where' => 'https://maps.app.goo.gl/AbCd123'])
             ->assertHasNoActionErrors();
         $this->assertEqualsWithDelta(23.7812345, Kitchen::sole()->location->lat, 0.000001);
 

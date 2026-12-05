@@ -37,29 +37,48 @@ const routes = [
         component: () => import('./pages/LoginPage.vue'),
         meta: { guestOnly: true },
     },
+    // Simple cook journey (owner, 3 Dec; staging first). Plates are set by the admin; her
+    // address, pin and more numbers are in সেটিংস (F151); the old pages lead here.
     {
         path: '/cook',
         name: 'cook',
+        component: () => import('./pages/CookTodayPage.vue'),
+        meta: { requiresAuth: true },
+    },
+    {
+        path: '/cook/money',
+        name: 'cook-money',
+        component: () => import('./pages/CookMoneyPage.vue'),
+        meta: { requiresAuth: true },
+    },
+    {
+        path: '/cook/paid',
+        name: 'cook-paid',
+        component: () => import('./pages/CookPaidPage.vue'),
+        meta: { requiresAuth: true },
+    },
+    {
+        // F151: her address, home pin and more numbers
+        path: '/cook/settings',
+        name: 'cook-settings',
+        component: () => import('./pages/CookSettingsPage.vue'),
+        meta: { requiresAuth: true },
+    },
+    {
+        // Sign-up for someone who is not a cook yet.
+        path: '/cook/join',
+        name: 'cook-join',
         component: () => import('./pages/CookPage.vue'),
         meta: { requiresAuth: true },
     },
+    { path: '/cook/setup', name: 'cook-setup', redirect: '/cook/settings' },
+    { path: '/cook/new', name: 'new-post', redirect: '/cook' },
+    { path: '/cook/sales', name: 'sales', redirect: '/cook/money' },
     {
-        path: '/cook/setup',
-        name: 'cook-setup',
-        component: () => import('./pages/KitchenSetupPage.vue'),
-        meta: { requiresAuth: true },
-    },
-    {
-        path: '/cook/new',
-        name: 'new-post',
-        component: () => import('./pages/NewPostPage.vue'),
-        meta: { requiresAuth: true },
-    },
-    {
-        // F47
-        path: '/cook/sales',
-        name: 'sales',
-        component: () => import('./pages/SalesPage.vue'),
+        // F145
+        path: '/cook/prices',
+        name: 'price-guide',
+        component: () => import('./pages/PriceGuidePage.vue'),
         meta: { requiresAuth: true },
     },
     {
@@ -68,15 +87,21 @@ const routes = [
         component: () => import('./pages/HistoryPage.vue'),
         meta: { requiresAuth: true },
     },
+    { path: '/cook/posts', name: 'my-posts', redirect: '/cook' },
     {
-        path: '/cook/posts',
-        name: 'my-posts',
-        component: () => import('./pages/MyPostsPage.vue'),
-        meta: { requiresAuth: true },
-    },
-    {
+        // Simple customer journey: four pages for a regular customer.
         path: '/regular',
         name: 'regular',
+        component: () => import('./pages/CustomerTodayPage.vue'),
+        meta: { requiresAuth: true },
+    },
+    { path: '/regular/money', name: 'regular-money', component: () => import('./pages/CustomerMoneyPage.vue'), meta: { requiresAuth: true } },
+    { path: '/regular/paid', name: 'regular-paid', component: () => import('./pages/CustomerPaidPage.vue'), meta: { requiresAuth: true } },
+    { path: '/regular/settings', name: 'regular-settings', component: () => import('./pages/CustomerSettingsPage.vue'), meta: { requiresAuth: true } },
+    {
+        // Sign-up for someone who is not a regular customer yet (or whose food is stopped).
+        path: '/regular/join',
+        name: 'regular-join',
         component: () => import('./pages/RegularPage.vue'),
         meta: { requiresAuth: true },
     },
@@ -87,8 +112,21 @@ const routes = [
         meta: { requiresAuth: true },
     },
     {
+        // Simple area-manager journey: four pages.
         path: '/shahidar',
         name: 'shahidar',
+        component: () => import('./pages/AmTodayPage.vue'),
+        meta: { requiresAuth: true },
+    },
+    { path: '/shahidar/box-round/:id(\\d+)', name: 'shahidar-box-round', component: () => import('./pages/AmBoxRoundPage.vue'), meta: { requiresAuth: true } },
+    { path: '/shahidar/boxes', name: 'shahidar-boxes', component: () => import('./pages/AmBoxesPage.vue'), meta: { requiresAuth: true } },
+    { path: '/shahidar/cash', name: 'shahidar-cash', component: () => import('./pages/AmCashPage.vue'), meta: { requiresAuth: true } },
+    { path: '/shahidar/income', name: 'shahidar-income', component: () => import('./pages/AmIncomePage.vue'), meta: { requiresAuth: true } },
+    { path: '/shahidar/people', name: 'shahidar-people', component: () => import('./pages/AmPeoplePage.vue'), meta: { requiresAuth: true } },
+    {
+        // The old full list, kept for the team while the simple pages settle in.
+        path: '/shahidar/all',
+        name: 'shahidar-all',
         component: () => import('./pages/ShahidarPage.vue'),
         meta: { requiresAuth: true },
     },

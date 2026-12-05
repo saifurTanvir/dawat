@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\AreaController;
 use App\Http\Controllers\Api\V1\Auth\OtpController;
 use App\Http\Controllers\Api\V1\CommentController;
 use App\Http\Controllers\Api\V1\ContactController;
+use App\Http\Controllers\Api\V1\CookedLatelyController;
 use App\Http\Controllers\Api\V1\FeedController;
 use App\Http\Controllers\Api\V1\GeocodeController;
 use App\Http\Controllers\Api\V1\GuestMealController;
@@ -14,12 +15,16 @@ use App\Http\Controllers\Api\V1\HomeController;
 use App\Http\Controllers\Api\V1\ImpersonationController;
 use App\Http\Controllers\Api\V1\KitchenContactController;
 use App\Http\Controllers\Api\V1\KitchenController;
+use App\Http\Controllers\Api\V1\KitchenSettingsController;
 use App\Http\Controllers\Api\V1\MeController;
+use App\Http\Controllers\Api\V1\My\CookDayController;
+use App\Http\Controllers\Api\V1\My\CustomerDayController;
 use App\Http\Controllers\Api\V1\My\MyBookingController;
 use App\Http\Controllers\Api\V1\My\MyMenuController;
 use App\Http\Controllers\Api\V1\My\MyMenuNoticeController;
 use App\Http\Controllers\Api\V1\My\MyPostController;
 use App\Http\Controllers\Api\V1\My\MySalesController;
+use App\Http\Controllers\Api\V1\My\PriceGuideController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PostController;
@@ -31,6 +36,7 @@ use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\ShahidarApplicationController;
 use App\Http\Controllers\Api\V1\ShahidarController;
 use App\Http\Controllers\Api\V1\ShahidarDropController;
+use App\Http\Controllers\Api\V1\ShahidarHomeController;
 use App\Http\Controllers\Api\V1\ShahidarKitchenController;
 use App\Http\Controllers\Api\V1\StickerController;
 use App\Http\Controllers\Api\V1\TagController;
@@ -62,6 +68,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // F52: the first screen for new visitors
     Route::get('/home', HomeController::class)->middleware('throttle:feed')->name('home');
     Route::get('/feed', [FeedController::class, 'index'])->middleware('throttle:feed')->name('feed');
+    // Owner, 3 Dec: real meals our cooks sent lately — photo, dish, what the customer paid
+    Route::get('/cooked-lately', [CookedLatelyController::class, 'index'])->middleware('throttle:feed')->name('cooked-lately');
     // F15: printed QR codes
     Route::get('/qr/{code}', [QrController::class, 'show'])->middleware('throttle:feed')->name('qr.show');
     // F16, F18: call / message / share — guests too; reveals the number only on tap
@@ -110,6 +118,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/kitchen', [KitchenController::class, 'store'])->name('kitchen.store');
         // F4–F5: location, area and contact preferences
         Route::patch('/kitchen', [KitchenController::class, 'update'])->name('kitchen.update');
+        // F151: her own settings — address, home pin (area follows it), more numbers
+        Route::get('/kitchen/settings', [KitchenSettingsController::class, 'show'])->name('kitchen.settings.show');
+        Route::put('/kitchen/settings/address', [KitchenSettingsController::class, 'address'])->middleware('throttle:comments')->name('kitchen.settings.address');
+        Route::put('/kitchen/settings/location', [KitchenSettingsController::class, 'location'])->middleware('throttle:comments')->name('kitchen.settings.location');
+        Route::post('/kitchen/phones', [KitchenSettingsController::class, 'addPhone'])->name('kitchen.phones.store');
+        Route::delete('/kitchen/phones/{phone}', [KitchenSettingsController::class, 'removePhone'])->whereNumber('phone')->name('kitchen.phones.destroy');
         // F5: another contact number, confirmed by OTP or by an admin
         Route::post('/kitchen/contact', [KitchenContactController::class, 'store'])->middleware(['throttle:otp', 'throttle:otp-send'])->name('kitchen.contact.store');
         Route::post('/kitchen/contact/verify', [KitchenContactController::class, 'verify'])->middleware('throttle:otp')->name('kitchen.contact.verify');
@@ -135,6 +149,16 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
 
         // F26: the cook's regular bookings today
+        // Simple cook journey (staging first): আজকের কাজ, টাকার হিসাব, পাওয়া টাকা.
+        Route::get('/my/day', [CookDayController::class, 'show'])->name('my.day');
+        Route::put('/my/day/tomorrow', [CookDayController::class, 'tomorrow'])->name('my.day.tomorrow');
+        Route::post('/my/day/menu', [CookDayController::class, 'menu'])->middleware(['can:publish-posts', 'throttle:comments'])->name('my.day.menu');
+        Route::post('/my/day/public', [CookDayController::class, 'publicPost'])->middleware(['can:publish-posts', 'throttle:comments']);
+        Route::post('/my/day/ready', [CookDayController::class, 'ready'])->middleware(['can:publish-posts', 'throttle:comments'])->name('my.day.ready');
+        Route::get('/my/money', [CookDayController::class, 'money'])->name('my.money');
+        Route::post('/my/money/received-all', [CookDayController::class, 'receivedAll'])->middleware('throttle:comments');
+        Route::post('/my/money/{order}/received', [CookDayController::class, 'received'])->middleware('throttle:comments')->name('my.money.received');
+        Route::post('/my/money/{order}/undo', [CookDayController::class, 'undo'])->middleware('throttle:comments')->name('my.money.undo');
         Route::get('/my/bookings', [MyBookingController::class, 'index'])->name('my.bookings.index');
         Route::post('/my/bookings/ready', [MyBookingController::class, 'ready'])->middleware('can:publish-posts')->name('my.bookings.ready');
         Route::post('/my/bookings/off', [MyBookingController::class, 'off'])->middleware('can:publish-posts')->name('my.bookings.off');
@@ -152,6 +176,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/my/payouts/{settlement}/confirm', [MyBookingController::class, 'payoutConfirm'])->middleware('throttle:comments')->name('my.payouts.confirm');
         Route::get('/my/guest-meals', [GuestMealController::class, 'forCook'])->name('my.guest-meals.index');
         Route::post('/my/guest-meals/{guest}/reply', [GuestMealController::class, 'reply'])->middleware('throttle:comments')->name('my.guest-meals.reply');
+        // F145: which meal might sell for how much
+        Route::get('/price-guide', [PriceGuideController::class, 'index'])->name('price-guide');
         Route::get('/my/menu-notices', [MyMenuNoticeController::class, 'index'])->name('my.menu-notices.index');
         Route::put('/my/menu-notices/{slot}', [MyMenuNoticeController::class, 'save'])->middleware('can:publish-posts')->name('my.menu-notices.save');
         // F47: sales, reviews and history
@@ -170,6 +196,21 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         // F27: the shahidar's day
         Route::middleware('can:work-as-shahidar')->prefix('shahidar')->name('shahidar.')->group(function () {
             Route::get('/today', [ShahidarController::class, 'today'])->name('today');
+            // Simple area-manager journey (staging): হাতের টাকা, আমার আয়, আমার মানুষ
+            Route::get('/cash', [ShahidarHomeController::class, 'cash'])->name('cash');
+            Route::get('/income', [ShahidarHomeController::class, 'income'])->name('income');
+            Route::get('/people', [ShahidarHomeController::class, 'people'])->name('people');
+            Route::get('/boxes', [ShahidarHomeController::class, 'boxes'])->name('boxes');
+            Route::get('/box-round/plan', [ShahidarHomeController::class, 'boxPlan'])->name('box-round.plan');
+            Route::post('/box-round', [ShahidarHomeController::class, 'boxStart'])->middleware('throttle:comments')->name('box-round.start');
+            Route::get('/box-rounds/{round}', [ShahidarHomeController::class, 'boxRound'])->name('box-rounds.show');
+            Route::post('/box-rounds/{round}/finish', [ShahidarHomeController::class, 'boxFinish'])->name('box-rounds.finish');
+            Route::post('/box-round/stops/{stop}/give', [ShahidarHomeController::class, 'boxGive'])->middleware('throttle:comments')->name('box-round.give');
+            Route::post('/box-round/stops/{stop}/skip', [ShahidarHomeController::class, 'boxSkip'])->name('box-round.skip');
+            Route::post('/kitchens/{kitchen}/boxes', [ShahidarHomeController::class, 'giveBoxes'])->middleware('throttle:comments')->name('kitchens.boxes');
+            Route::delete('/boxes/{supply}', [ShahidarHomeController::class, 'undoBoxes'])->middleware('throttle:comments')->name('boxes.undo');
+            Route::get('/kitchens/{kitchen}/day', [ShahidarHomeController::class, 'kitchenDay'])->name('kitchens.day');
+            Route::post('/kitchens/{kitchen}/menu', [ShahidarHomeController::class, 'menu'])->middleware('throttle:comments')->name('kitchens.menu');
             Route::post('/orders/{order}/pickup', [ShahidarController::class, 'pickup'])->name('orders.pickup');
             // F79: named stickers printed before leaving (before {code}, so "printed" isn't read as a code)
             Route::post('/stickers/print', [ShahidarController::class, 'printStickers'])->middleware('throttle:comments')->name('stickers.print');
@@ -219,6 +260,18 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::post('/reviews/{review}/reply', [ShahidarKitchenController::class, 'reply'])->middleware('throttle:comments')->name('reviews.reply');
         });
         Route::post('/stickers/{code}/received', [StickerController::class, 'received'])->name('stickers.received');
+
+        // Simple customer journey (staging): আজকের খাবার, টাকার হিসাব, দেওয়া টাকা, সেটিংস
+        Route::get('/my/meals', [CustomerDayController::class, 'show'])->name('my.meals');
+        Route::put('/my/meals/tomorrow', [CustomerDayController::class, 'tomorrow'])->middleware('throttle:comments');
+        Route::post('/my/meals/orders/{order}/accept', [CustomerDayController::class, 'accept'])->middleware('throttle:comments');
+        Route::get('/my/meals/settings', [CustomerDayController::class, 'settings']);
+        Route::put('/my/meals/settings', [CustomerDayController::class, 'saveSettings'])->middleware('throttle:comments');
+        Route::put('/my/meals/days/{date}', [CustomerDayController::class, 'day'])->middleware('throttle:comments');
+        Route::get('/my/meals/money', [CustomerDayController::class, 'money']);
+        Route::post('/my/meals/money/paid-all', [CustomerDayController::class, 'paidAll'])->middleware('throttle:comments');
+        Route::post('/my/meals/money/{order}/paid', [CustomerDayController::class, 'paid'])->middleware('throttle:comments');
+        Route::post('/my/meals/money/{order}/undo', [CustomerDayController::class, 'undo'])->middleware('throttle:comments');
 
         // F25: regular home food (customer side)
         Route::get('/regular', [RegularController::class, 'show'])->name('regular.show');

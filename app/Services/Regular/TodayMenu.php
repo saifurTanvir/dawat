@@ -291,13 +291,12 @@ class TodayMenu
     /** Regular customers of this cook who eat this meal today (not paused). */
     private function customersFor(Kitchen $kitchen, MealSlot $slot): Collection
     {
-        $weekday = now(DhakaTime::TZ)->dayOfWeek;
 
         return Pairing::open()->where('kitchen_id', $kitchen->id)
             ->whereHas('customer', fn ($query) => $query->where('status', CustomerStatus::Active))
             ->with('customer')->get()
             ->filter(fn (Pairing $p) => in_array($slot->value, $p->customer->meal_slots ?? [], true)
-                && in_array($weekday, array_map('intval', $p->customer->weekdays ?? []), true));
+                && $p->customer->takesOn(BookingPlanner::today()));
     }
 
     /**
@@ -312,8 +311,7 @@ class TodayMenu
             return [];
         }
         $today = BookingPlanner::today();
-        $weekday = now(DhakaTime::TZ)->dayOfWeek;
-        if (! in_array($weekday, array_map('intval', $customer->weekdays ?? []), true)) {
+        if (! $customer->takesOn($today)) {
             return [];
         }
         $notices = MenuNotice::where('kitchen_id', $pairing->kitchen_id)->whereDate('service_date', $today)->get()->keyBy(fn ($n) => $n->meal_slot->value);

@@ -1,0 +1,157 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Enums\MealSlot;
+use App\Http\Controllers\Controller;
+use App\Models\BoxRound;
+use App\Models\BoxRoundStop;
+use App\Models\BoxSupply;
+use App\Models\Kitchen;
+use App\Models\Order;
+use App\Services\Kitchens\CookDay;
+use App\Services\Money\ShahidarPay;
+use App\Services\Shahidars\AmDay;
+use App\Services\Shahidars\BoxRounds;
+use App\Services\Shahidars\BoxStock;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+/** Simple area-manager journey: হাতের টাকা, আমার আয়, আমার মানুষ, and sending a cook's menu for her. */
+class ShahidarHomeController extends Controller
+{
+    public function __construct(private readonly AmDay $am) {}
+
+    /** GET /api/v1/shahidar/cash */
+    public function cash(Request $request): JsonResponse
+    {
+        return response()->json(['data' => $this->am->cash($request->user())]);
+    }
+
+    /** GET /api/v1/shahidar/income */
+    public function income(Request $request, ShahidarPay $pay): JsonResponse
+    {
+        return response()->json(['data' => $pay->income($request->user())]);
+    }
+
+    /** GET /api/v1/shahidar/people */
+    public function people(Request $request): JsonResponse
+    {
+        return response()->json(['data' => $this->am->people($request->user())]);
+    }
+
+    /** GET /api/v1/shahidar/kitchens/{kitchen}/day — her "আজকের কাজ", to send her menu for her. */
+    public function kitchenDay(Request $request, Kitchen $kitchen): JsonResponse
+    {
+        abort_unless(AmDay::hasKitchen($request->user(), $kitchen), 404);
+
+        return response()->json(['data' => AmDay::kitchenDay($kitchen)]);
+    }
+
+    /** POST /api/v1/shahidar/kitchens/{kitchen}/menu — the same as her own "পাঠান", for her. */
+    public function menu(Request $request, Kitchen $kitchen, CookDay $day): JsonResponse
+    {
+        abort_unless(AmDay::hasKitchen($request->user(), $kitchen), 404);
+        $data = $request->validate([
+            'meal_slot' => ['required', Rule::in(array_map(fn (MealSlot $s) => $s->value, CookDay::SLOTS))],
+            'text' => ['required', 'string', 'min:2', 'max:100'],
+            'price_taka' => ['required', 'integer', 'min:1', 'max:1000000'],
+            'images' => ['nullable', 'array', 'max:2'],
+            'images.*' => ['file', 'mimes:jpg,jpeg,png,webp', 'max:12288'],
+            'extra_plates' => ['nullable', 'integer', 'min:0', 'max:20'],
+        ], [
+            'price_taka.required' => 'এক প্লেটের দাম লিখুন।',
+            'price_taka.min' => 'এক প্লেটের দাম লিখুন।',
+            'images.max' => 'সর্বোচ্চ ২টা ছবি দেওয়া যাবে।',
+        ]);
+        $slot = MealSlot::from($data['meal_slot']);
+        $day->sendMenu($kitchen, $slot, $data['text'], (int) $data['price_taka'] * 100, $request->file('images', []), $request->user(), (int) ($data['extra_plates'] ?? 0));
+
+        return response()->json([
+            'data' => AmDay::kitchenDay($kitchen->fresh()),
+            'message' => $kitchen->display_name.'-এর আজ '.$slot->of().' খাবার পাঠানো হলো। গ্রাহক আর গৃহিণী দুজনেই জানবেন।',
+        ]);
+    }
+
+    /** GET /api/v1/shahidar/boxes — "বক্সের হিসাব" */
+    public function boxes(Request $request, BoxStock $stock): JsonResponse
+    {
+        return response()->json(['data' => $stock->forShahidar($request->user())]);
+    }
+
+    /** POST /api/v1/shahidar/kitchens/{kitchen}/boxes {boxes, note} — "বক্স দিয়ে এসেছি" */
+    public function giveBoxes(Request $request, Kitchen $kitchen, BoxStock $stock): JsonResponse
+    {
+        abort_unless(AmDay::hasKitchen($request->user(), $kitchen), 404);
+        $data = $request->validate(['boxes' => ['required', 'integer', 'min:1', 'max:500'], 'note' => ['nullable', 'string', 'max:200']],
+            ['boxes.required' => 'কতটা বক্স দিলেন লিখুন।', 'boxes.min' => 'কতটা বক্স দিলেন লিখুন।']);
+        $stock->give($kitchen, $request->user(), (int) $data['boxes'], $data['note'] ?? null);
+
+        return response()->json(['data' => $stock->forShahidar($request->user()),
+            'message' => $kitchen->display_name.'-কে '.Order::banglaDigits((string) $data['boxes']).'টা বক্স দেওয়া লেখা হলো। ভুল হলে ১০ মিনিটের মধ্যে মুছতে পারবেন।']);
+    }
+
+    /** DELETE /api/v1/shahidar/boxes/{supply} — typed wrong */
+    public function undoBoxes(Request $request, BoxSupply $supply, BoxStock $stock): JsonResponse
+    {
+        $stock->undo($supply, $request->user());
+
+        return response()->json(['data' => $stock->forShahidar($request->user()), 'message' => 'মুছে দেওয়া হলো।']);
+    }
+
+    /** GET /api/v1/shahidar/box-round/plan?per_cook=10 — who needs how many, and the total to carry */
+    public function boxPlan(Request $request, BoxRounds $rounds): JsonResponse
+    {
+        $data = $request->validate(['per_cook' => ['required', 'integer', 'min:1', 'max:200']]);
+        $current = $rounds->current($request->user());
+
+        return response()->json(['data' => $rounds->plan($request->user(), (int) $data['per_cook']) + ['current_id' => $current?->id]]);
+    }
+
+    /** POST /api/v1/shahidar/box-round {per_cook, lat?, lng?} */
+    public function boxStart(Request $request, BoxRounds $rounds): JsonResponse
+    {
+        $data = $request->validate([
+            'per_cook' => ['required', 'integer', 'min:1', 'max:200'],
+            'lat' => ['nullable', 'numeric', 'between:20,27'],
+            'lng' => ['nullable', 'numeric', 'between:88,93'],
+        ]);
+        $round = $rounds->start($request->user(), (int) $data['per_cook'], isset($data['lat']) ? (float) $data['lat'] : null, isset($data['lng']) ? (float) $data['lng'] : null);
+
+        return response()->json(['data' => $rounds->view($round)]);
+    }
+
+    /** GET /api/v1/shahidar/box-rounds/{round} */
+    public function boxRound(Request $request, BoxRound $round, BoxRounds $rounds): JsonResponse
+    {
+        abort_unless($round->shahidar_id === $request->user()->id, 404);
+
+        return response()->json(['data' => $rounds->view($round)]);
+    }
+
+    /** POST /api/v1/shahidar/box-round/stops/{stop}/give {boxes} */
+    public function boxGive(Request $request, BoxRoundStop $stop, BoxRounds $rounds): JsonResponse
+    {
+        $data = $request->validate(['boxes' => ['required', 'integer', 'min:0', 'max:500']]);
+        $rounds->give($request->user(), $stop, (int) $data['boxes']);
+
+        return response()->json(['data' => $rounds->view($stop->round->fresh()), 'message' => $stop->kitchen->display_name.'-কে '.Order::banglaDigits((string) $data['boxes']).'টা বক্স দেওয়া লেখা হলো।']);
+    }
+
+    /** POST /api/v1/shahidar/box-round/stops/{stop}/skip */
+    public function boxSkip(Request $request, BoxRoundStop $stop, BoxRounds $rounds): JsonResponse
+    {
+        $rounds->skip($request->user(), $stop);
+
+        return response()->json(['data' => $rounds->view($stop->round->fresh()), 'message' => $stop->kitchen->display_name.' — এবার বাদ।']);
+    }
+
+    /** POST /api/v1/shahidar/box-rounds/{round}/finish */
+    public function boxFinish(Request $request, BoxRound $round, BoxRounds $rounds): JsonResponse
+    {
+        $rounds->finish($request->user(), $round);
+
+        return response()->json(['data' => $rounds->view($round->fresh()), 'message' => 'বক্সের রাউন্ড শেষ।']);
+    }
+}

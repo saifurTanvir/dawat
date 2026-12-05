@@ -24,9 +24,7 @@
         </RouterLink>
 
         <!-- F110: evening — the empty boxes back to the cooks, and their money -->
-        <RouterLink v-if="!inRound && drop.done" :to="`/shahidar/return/${drop.id}`" class="btn-primary mt-3 flex items-center justify-center gap-2">
-            <span aria-hidden="true">🌙</span> ফেরত রাউন্ড — খালি বক্স আর গৃহিণীর টাকা
-        </RouterLink>
+        <!-- Owner, 3 Dec: one-time boxes — no return round. -->
 
         <!-- Pickup, cook by cook: one tap (and one bag sticker) for all her boxes -->
         <div v-for="k in drop.kitchens" :key="k.id" class="mt-3 border-t border-rule pt-3">
@@ -128,7 +126,7 @@ function openHand() {
 }
 
 async function deliver(c) {
-    if (!c && !(await ask('কোড ছাড়া দিলে দাওয়াত টিম পরে যাচাই করবে। ঠিক আছে?', { danger: true }))) return;
+    if (!c && !(await ask('কোড ছাড়া দিলে এই বক্সগুলোর দায়িত্ব আপনার — কোনো ঝামেলা হলে আপনাকে জিজ্ঞেস করা হবে। দিয়ে দিয়েছেন?', { yes: 'হ্যাঁ, কোড ছাড়া দিয়েছি', no: 'ফিরে যাই', danger: true }))) return;
     if (await post('deliver', { ...(c ? { code: c } : {}), cash_received: cash.value })) handing.value = false;
 }
 </script>

@@ -10,6 +10,7 @@ use App\Filament\RelationManagers\SettlementsRelationManager;
 use App\Filament\Resources\Kitchens\Pages\EditKitchen;
 use App\Filament\Resources\Kitchens\Pages\ListKitchens;
 use App\Filament\Resources\Kitchens\Pages\ViewKitchen;
+use App\Filament\Resources\Kitchens\RelationManagers\PhonesRelationManager;
 use App\Filament\Resources\Kitchens\RelationManagers\ReviewsRelationManager;
 use App\Filament\Resources\Kitchens\Schemas\KitchenForm;
 use App\Filament\Resources\Kitchens\Schemas\KitchenInfolist;
@@ -105,7 +106,7 @@ class KitchenResource extends Resource
 
     public static function getRelations(): array
     {
-        return [KitchenOrdersRelationManager::class, PostsRelationManager::class, SettlementsRelationManager::class, PairingsRelationManager::class, ReviewsRelationManager::class];
+        return [KitchenOrdersRelationManager::class, PhonesRelationManager::class, PostsRelationManager::class, SettlementsRelationManager::class, PairingsRelationManager::class, ReviewsRelationManager::class];
     }
 
     public static function getPages(): array

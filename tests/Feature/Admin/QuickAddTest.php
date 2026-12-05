@@ -8,6 +8,8 @@ use App\Models\Area;
 use App\Models\Customer;
 use App\Models\Kitchen;
 use App\Models\User;
+use App\Services\Kitchens\KitchenPlace;
+use App\Support\Geo\GeoPoint;
 use App\Support\Roles;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -34,12 +36,17 @@ class QuickAddTest extends TestCase
             ->assertSee('webkitSpeechRecognition', false);
     }
 
-    public function test_add_a_cook_pending_without_a_location(): void
+    public function test_add_a_cook_needs_address_and_location_and_her_area_comes_from_it(): void
     {
+        // F151 (owner, 5 Dec): address and location are a must; the area is not asked.
+        Livewire::test(Dashboard::class)
+            ->callAction('addCook', ['phone' => '০১৭১১২২৩৩৪৪', 'name' => 'রহিমা বেগম', 'display_name' => 'রহিমা খালার রান্নাঘর'])
+            ->assertHasActionErrors(['pickup_address', 'where']);
+
         Livewire::test(Dashboard::class)
             ->callAction('addCook', [
                 'phone' => '০১৭১১২২৩৩৪৪', 'name' => 'রহিমা বেগম', 'display_name' => 'রহিমা খালার রান্নাঘর',
-                'area_id' => $this->area->id, 'pickup_address' => 'বাসা ৫, রোড ২',
+                'pickup_address' => 'বাসা ৫, রোড ২', 'where' => 'https://maps.google.com/?q=23.7812,90.4256',
             ])
             ->assertHasNoActionErrors();
 
@@ -48,14 +55,17 @@ class QuickAddTest extends TestCase
         $this->assertSame('রহিমা বেগম', $kitchen->user->name);
         $this->assertTrue($kitchen->user->hasRole(Roles::COOK));
         $this->assertSame(KitchenStatus::Pending, $kitchen->status);
-        $this->assertNull($kitchen->location);
+        $this->assertSame('বাসা ৫, রোড ২', $kitchen->pickup_address);
+        $this->assertNotNull($kitchen->location);
+        $near = app(KitchenPlace::class)->nearest(GeoPoint::make(23.7812, 90.4256))['area'];
+        $this->assertSame($near->id, $kitchen->area_id);
     }
 
     public function test_add_a_cook_with_a_map_link_and_approve_at_once(): void
     {
         Livewire::test(Dashboard::class)
             ->callAction('addCook', [
-                'phone' => '01711223344', 'name' => 'সুমা', 'display_name' => 'সুমার রান্না', 'area_id' => $this->area->id,
+                'phone' => '01711223344', 'name' => 'সুমা', 'display_name' => 'সুমার রান্না', 'pickup_address' => 'বাসা ৯, রোড ১',
                 'where' => 'https://maps.google.com/?q=23.7812,90.4256', 'approve' => true,
             ])
             ->assertHasNoActionErrors();
@@ -67,7 +77,7 @@ class QuickAddTest extends TestCase
 
         // The same number cannot get a second kitchen.
         Livewire::test(Dashboard::class)
-            ->callAction('addCook', ['phone' => '01711223344', 'name' => 'সুমা', 'display_name' => 'আরেকটা', 'area_id' => $this->area->id])
+            ->callAction('addCook', ['phone' => '01711223344', 'name' => 'সুমা', 'display_name' => 'আরেকটা', 'pickup_address' => 'বাসা ৯, রোড ১', 'where' => 'https://maps.google.com/?q=23.7812,90.4256'])
             ->assertHasActionErrors(['phone']);
     }
 

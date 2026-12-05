@@ -20,7 +20,7 @@ class KitchenRegistrationTest extends TestCase
         $user = User::factory()->role(Roles::BUYER)->create();
 
         $this->actingAs($user, 'sanctum')
-            ->postJson('/api/v1/kitchen', ['display_name' => 'রহিমা খালার রান্নাঘর'])
+            ->postJson('/api/v1/kitchen', ['display_name' => 'রহিমা খালার রান্নাঘর', 'pickup_address' => 'বাড়ি ১২, রোড ৩, মেরুল বাড্ডা', 'lat' => 23.773, 'lng' => 90.426])
             ->assertCreated()
             ->assertJsonPath('data.status', 'pending')
             ->assertJsonPath('data.can_post', false)
@@ -33,9 +33,9 @@ class KitchenRegistrationTest extends TestCase
     public function test_a_cook_without_a_name_gives_her_own_name_at_sign_up(): void
     {
         $user = User::factory()->create(['name' => null]);
-        $this->actingAs($user, 'sanctum')->postJson('/api/v1/kitchen', ['display_name' => 'সালমার রান্নাঘর'])
+        $this->actingAs($user, 'sanctum')->postJson('/api/v1/kitchen', ['display_name' => 'সালমার রান্নাঘর', 'pickup_address' => 'বাড়ি ১২, রোড ৩, মেরুল বাড্ডা', 'lat' => 23.773, 'lng' => 90.426])
             ->assertUnprocessable()->assertJsonValidationErrors('name');
-        $this->postJson('/api/v1/kitchen', ['display_name' => 'সালমার রান্নাঘর', 'name' => 'সালমা আক্তার'])->assertCreated();
+        $this->postJson('/api/v1/kitchen', ['display_name' => 'সালমার রান্নাঘর', 'pickup_address' => 'বাড়ি ১২, রোড ৩, মেরুল বাড্ডা', 'lat' => 23.773, 'lng' => 90.426, 'name' => 'সালমা আক্তার'])->assertCreated();
         $this->assertSame('সালমা আক্তার', $user->fresh()->name);
     }
 
@@ -68,13 +68,13 @@ class KitchenRegistrationTest extends TestCase
         $kitchen = Kitchen::factory()->create();
 
         $this->actingAs($kitchen->user, 'sanctum')
-            ->postJson('/api/v1/kitchen', ['display_name' => 'আরেকটা'])
+            ->postJson('/api/v1/kitchen', ['display_name' => 'আরেকটা', 'pickup_address' => 'বাড়ি ১২, রোড ৩, মেরুল বাড্ডা', 'lat' => 23.773, 'lng' => 90.426])
             ->assertStatus(409);
     }
 
     public function test_guests_cannot_register(): void
     {
-        $this->postJson('/api/v1/kitchen', ['display_name' => 'x x'])->assertUnauthorized();
+        $this->postJson('/api/v1/kitchen', ['display_name' => 'x x', 'pickup_address' => 'বাড়ি ১২, রোড ৩, মেরুল বাড্ডা', 'lat' => 23.773, 'lng' => 90.426])->assertUnauthorized();
     }
 
     public function test_me_shows_kitchen_status(): void

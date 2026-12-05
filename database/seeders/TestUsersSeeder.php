@@ -47,6 +47,17 @@ class TestUsersSeeder extends Seeder
         ]);
         $kitchen->approve($admin);
 
+        // Owner, 3 Dec: a second approved Badda cook, to see staging-only cook screens (F145).
+        $cook2 = $this->user('01700000002', 'টেস্ট গৃহিণী ২', Roles::COOK, 'cook2@dawat.test');
+        Kitchen::updateOrCreate(['user_id' => $cook2->id], [
+            'display_name' => 'টেস্ট রান্নাঘর ২',
+            'area_id' => $area->id,
+            'location' => GeoPoint::make(23.7868, 90.4262),
+            'allow_call' => true,
+            'allow_message' => true,
+            'allow_comment' => true,
+        ])->approve($admin);
+
         // Fresh sign-up waiting in the admin's approval queue.
         $pending = $this->user('01700000006', 'অপেক্ষমাণ গৃহিণী', Roles::COOK, 'pending-cook@dawat.test');
         Kitchen::updateOrCreate(['user_id' => $pending->id], [
@@ -64,6 +75,7 @@ class TestUsersSeeder extends Seeder
         $this->command?->table(['ভূমিকা', 'ফোন', 'ইমেইল', 'পাসওয়ার্ড'], [
             ['admin', '01300000001', 'admin@dawat.test', self::PASSWORD],
             ['cook (অনুমোদিত)', '01700000001', 'cook@dawat.test', self::PASSWORD],
+            ['cook ২ (অনুমোদিত)', '01700000002', 'cook2@dawat.test', self::PASSWORD],
             ['cook (অপেক্ষমাণ)', '01700000006', 'pending-cook@dawat.test', self::PASSWORD],
             ['area manager', '01600000001', 'shahidar@dawat.test', self::PASSWORD],
             ['buyer', '01800000018', 'buyer@dawat.test', self::PASSWORD],

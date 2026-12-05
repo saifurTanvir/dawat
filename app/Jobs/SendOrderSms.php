@@ -8,6 +8,7 @@ use App\Services\Otp\OtpDeliveryFailedException;
 use App\Services\Otp\OtpPurpose;
 use App\Services\Otp\OtpSender;
 use App\Services\Push\OrderPushes;
+use App\Services\Settings\Cutoffs;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
@@ -55,7 +56,7 @@ class SendOrderSms implements ShouldQueue
                 'price' => Order::banglaDigits(intdiv(CustomerPrice::plate(intdiv($order->food_paisa, max(1, $order->plates)), $order->customer?->area), 100)),
                 'limit' => Order::banglaDigits(intdiv((int) $order->customer?->max_price_paisa, 100)),
                 'receive' => $order->isSelfPickup() ? 'ক্রেতা নিজে নেবেন, তাঁকে ফোন করে জায়গা বলুন।' : 'এলাকা ম্যানেজার নিতে আসবেন।',
-                'minutes' => Order::banglaDigits((int) config('dawat.orders.ask_minutes', 45)),
+                'minutes' => Order::banglaDigits(Cutoffs::number('price_ask_minutes')),
                 'manager' => $order->shahidar?->name ?? '',
                 // F29: a one-off buyer's name and note go to the cook.
                 'buyer' => $order->isOneOff() ? trim((string) $order->recipient()->name) : '',

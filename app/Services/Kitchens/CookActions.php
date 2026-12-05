@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Otp\OtpPurpose;
 use App\Services\Push\Push;
+use App\Services\Settings\Cutoffs;
 use App\Support\Seo;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
@@ -26,6 +27,7 @@ class CookActions
     /** The most plates one post can grow to. */
     public const MAX_PLATES = 60;
 
+    /** Default only; the admin sets it (Cutoffs: decline_minutes). */
     public const DECLINE_MINUTES = 10;
 
     public function __construct(private readonly BookingPlanner $planner) {}
@@ -66,6 +68,20 @@ class CookActions
         return $this->planner->cookOff($kitchen, $slot);
     }
 
+    /** "বুক হয়ে আছে ৩ প্লেট (নিয়মিত গ্রাহক ১, ক্রেতা ২)" — regular customers and feed buyers counted apart. */
+    private static function bookedText(Post $post): string
+    {
+        $open = $post->orders()->open();
+        $regular = (int) (clone $open)->where('kind', 'regular')->sum('plates');
+        $buyers = (int) (clone $open)->where('kind', '!=', 'regular')->sum('plates');
+        $parts = array_filter([
+            $regular ? 'নিয়মিত গ্রাহক '.Order::banglaDigits($regular) : null,
+            $buyers ? 'ক্রেতা '.Order::banglaDigits($buyers) : null,
+        ]);
+
+        return 'বুক হয়ে আছে '.Order::banglaDigits($regular + $buyers).' প্লেট ('.implode(', ', $parts).')';
+    }
+
     /** How many plates are left on the feed; regular customers' plates are not for sale. */
     /** @param  bool  $cookedMore  her "+" button: she cooked more, so the post may grow past its first total */
     public function setPlates(Post $post, int $left, bool $cookedMore = false): Post
@@ -78,7 +94,7 @@ class CookActions
         $max = $post->plates_total - $booked;
         if ($left < 0 || $left > $max) {
             throw ValidationException::withMessages(['plates_left' => $booked
-                ? 'নিয়মিত গ্রাহকদের '.Order::banglaDigits($booked).' প্লেট বাদে সর্বোচ্চ '.Order::banglaDigits($max).' প্লেট বাকি রাখা যাবে।'
+                ? self::bookedText($post).' — তাই ফিডে সর্বোচ্চ '.Order::banglaDigits($max).' প্লেট বাকি রাখা যাবে।'
                 : 'মোট '.Order::banglaDigits($max).' প্লেটের বেশি হতে পারবে না।']);
         }
 
@@ -122,8 +138,8 @@ class CookActions
     public function decline(Order $order, bool $timeLimit = true): void
     {
         abort_unless($order->isOneOff(), 404);
-        if ($timeLimit && $order->created_at->lte(now()->subMinutes(self::DECLINE_MINUTES))) {
-            throw ValidationException::withMessages(['order' => '১০ মিনিট পেরিয়ে গেছে। দিতে না পারলে দাওয়াত টিম বা এলাকা ম্যানেজারকে জানান।']);
+        if ($timeLimit && $order->created_at->lte(now()->subMinutes(Cutoffs::number('decline_minutes')))) {
+            throw ValidationException::withMessages(['order' => Order::banglaDigits(Cutoffs::number('decline_minutes')).' মিনিট পেরিয়ে গেছে। দিতে না পারলে দাওয়াত টিম বা এলাকা ম্যানেজারকে জানান।']);
         }
 
         $this->planner->cancel($order, 'cook', 'গৃহিণী দিতে পারছেন না');

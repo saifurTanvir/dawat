@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Kitchen\UpdateKitchenRequest;
 use App\Http\Resources\OwnKitchenResource;
 use App\Models\Kitchen;
+use App\Services\Kitchens\KitchenPlace;
 use App\Services\Meta\MetaEvents;
 use App\Support\Geo\GeoPoint;
 use App\Support\Roles;
@@ -46,8 +47,14 @@ class KitchenController extends Controller
                 'display_name' => ['required', 'string', 'min:2', 'max:60'],
                 // Her own name: how the team addresses her on the phone (asked when the account has none).
                 'name' => [Rule::requiredIf(fn () => blank($user->name)), 'nullable', 'string', 'min:2', 'max:60'],
+                // F151 (owner, 5 Dec): address and home pin at sign-up; her area comes from the pin.
+                'pickup_address' => ['required', 'string', 'min:5', 'max:255'],
+                ...KitchenSettingsController::pinRules(),
             ],
             [
+                ...KitchenSettingsController::pinMessages(),
+                'pickup_address.required' => 'বাসার ঠিকানা লিখুন — এলাকা ম্যানেজার এখান থেকে খাবার নেবেন।',
+                'pickup_address.min' => 'ঠিকানা একটু খুলে লিখুন — বাড়ি, রোড, এলাকা।',
                 'name.required' => 'আপনার নিজের নাম লিখুন — দাওয়াত টিম ফোনে এই নামে ডাকবে।',
                 'display_name.required' => 'রান্নাঘরের একটা নাম দিন, যেমন "রহিমা খালার রান্নাঘর"।',
                 'display_name.min' => 'নাম কমপক্ষে ২ অক্ষরের হতে হবে।',
@@ -63,8 +70,10 @@ class KitchenController extends Controller
             $kitchen = Kitchen::create([
                 'user_id' => $user->id,
                 'display_name' => $data['display_name'],
+                'pickup_address' => trim($data['pickup_address']),
                 'status' => KitchenStatus::Pending,
             ]);
+            app(KitchenPlace::class)->moveTo($kitchen, GeoPoint::make($data['lat'], $data['lng']));
             $user->assignRole(Roles::COOK);
             $user->setRelation('kitchen', $kitchen);
 

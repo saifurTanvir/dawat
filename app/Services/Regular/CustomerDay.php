@@ -1,0 +1,306 @@
+<?php
+
+namespace App\Services\Regular;
+
+use App\Enums\CustomerStatus;
+use App\Enums\MealSlot;
+use App\Enums\OrderStatus;
+use App\Models\Customer;
+use App\Models\CustomerPause;
+use App\Models\Kitchen;
+use App\Models\MealChoice;
+use App\Models\Order;
+use App\Models\Pairing;
+use App\Models\User;
+use App\Services\Kitchens\CookDay;
+use App\Services\Orders\BookingPlanner;
+use App\Services\Orders\BoxLabels;
+use App\Services\Push\Push;
+use App\Services\Settings\Cutoffs;
+use App\Support\DhakaTime;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Simple customer journey (owner, 3 Dec; staging first). Four pages:
+ * আজকের খাবার, টাকার হিসাব, দেওয়া টাকা, সেটিংস.
+ *
+ * - Home: today's boxes, and "কাল খাবার নেবেন?" per meal — until midnight
+ *   (a "no" is a MealChoice skip for tomorrow). Unanswered means yes.
+ * - Settings: which days of the week, what they don't eat, what they like, and
+ *   whole days off (both meals). Everything counts from the next day: it must be
+ *   told by midnight the day before.
+ * - Just after midnight the cook and the area manager hear who is not eating today.
+ */
+class CustomerDay
+{
+    // How far ahead days off can be set, and until when tomorrow can change, are the admin's: Cutoffs.
+
+    public function __construct(private readonly BookingPlanner $planner) {}
+
+    public static function now(): Carbon
+    {
+        return now(DhakaTime::TZ);
+    }
+
+    public static function tomorrow(): string
+    {
+        return self::now()->addDay()->toDateString();
+    }
+
+    /** Can tomorrow still change? Until the admin's time today (midnight by default). */
+    public static function tomorrowOpen(): bool
+    {
+        return ! Cutoffs::passed('customer_tomorrow_until', self::now());
+    }
+
+    /** The first day the customer can still change: tomorrow, or the day after once tomorrow is closed. */
+    public static function firstOpenDay(): string
+    {
+        return self::now()->addDays(self::tomorrowOpen() ? 1 : 2)->toDateString();
+    }
+
+    public static function daysAhead(): int
+    {
+        return Cutoffs::number('customer_days_ahead');
+    }
+
+    private static function closedMessage(): string
+    {
+        return 'কালকের কথা আজ '.Cutoffs::clockOf('customer_tomorrow_until').' মধ্যে জানাতে হয়। এখন বদলাতে এলাকা ম্যানেজারকে ফোন করুন।';
+    }
+
+    /** Everything the home page shows. */
+    public function page(Customer $customer): array
+    {
+        $pairing = $customer->pairing()->with('shahidar')->first();
+        $tomorrow = self::tomorrow();
+        $days = $customer->weekdaysOn($tomorrow);
+
+        return [
+            'status' => $customer->status->value,
+            'status_label' => $customer->status->getLabel(),
+            'paired' => (bool) $pairing,
+            'needs_days' => $days === [],
+            'today' => $this->today($customer),
+            'tomorrow' => [
+                'date' => $tomorrow,
+                'label' => 'কাল '.CookDay::dayName($tomorrow),
+                'day_off' => CustomerPause::where('customer_id', $customer->id)->covering($tomorrow)->exists(),
+                'not_a_day' => $days !== [] && ! $customer->takesOn($tomorrow),
+                'meals' => $this->tomorrowMeals($customer),
+                'open' => self::tomorrowOpen(),
+                'until' => Cutoffs::clock('customer_tomorrow_until'),
+                'until_of' => Cutoffs::clockOf('customer_tomorrow_until'),
+            ],
+            'shahidar' => $pairing?->shahidar ? ['name' => $pairing->shahidar->name, 'phone' => $pairing->shahidar->phone] : null,
+        ];
+    }
+
+    /** "কাল দুপুরে নেবেন?" — a no is a skip for tomorrow; a yes takes it back. */
+    public function setTomorrow(Customer $customer, MealSlot $slot, bool $taking): void
+    {
+        $tomorrow = self::tomorrow();
+        if (! self::tomorrowOpen()) {
+            throw ValidationException::withMessages(['meal_slot' => self::closedMessage()]);
+        }
+        if (! in_array($slot->value, $customer->meal_slots ?? [], true)) {
+            throw ValidationException::withMessages(['meal_slot' => 'এই বেলার খাবার আপনার বুকিংয়ে নেই।']);
+        }
+        if (CustomerPause::where('customer_id', $customer->id)->covering($tomorrow)->exists() || ! $customer->takesOn($tomorrow)) {
+            throw ValidationException::withMessages(['meal_slot' => 'কাল আপনার খাবারের দিন বন্ধ আছে — সেটিংসে গিয়ে বদলান।']);
+        }
+
+        $choice = MealChoice::where('customer_id', $customer->id)->whereDate('service_date', $tomorrow)->where('meal_slot', $slot->value)->first();
+        if ($taking) {
+            if ($choice?->choice === 'skip') {
+                $choice->delete();
+            }
+
+            return;
+        }
+        $pairing = $customer->pairing()->first();
+        MealChoice::updateOrCreate(
+            ['customer_id' => $customer->id, 'service_date' => $tomorrow, 'meal_slot' => $slot->value],
+            [
+                'choice' => 'skip', 'wish' => null, 'menu_title' => null,
+                'kitchen_id' => $pairing?->kitchen_id, 'shahidar_id' => $pairing?->shahidar_id,
+                // Told the day before: nothing for the area manager to arrange.
+                'status' => 'handled', 'handled_at' => now(), 'handled_note' => 'আগের দিন অ্যাপে জানিয়েছেন',
+            ],
+        );
+    }
+
+    /** The settings page. */
+    public function settings(Customer $customer): array
+    {
+        $tomorrow = self::tomorrow();
+        $weekdays = $customer->weekdaysOn($tomorrow);
+        $pauses = CustomerPause::where('customer_id', $customer->id)->whereDate('ends_on', '>=', $tomorrow)->get();
+        $days = [];
+        $first = self::firstOpenDay();
+        for ($i = 1; $i <= self::daysAhead(); $i++) {
+            $d = self::now()->addDays($i);
+            $date = $d->toDateString();
+            $days[] = [
+                'date' => $date,
+                'label' => ($i === 1 ? 'কাল, ' : '').CookDay::dayName($date),
+                'weekday' => $d->dayOfWeek,
+                'off' => $pauses->contains(fn (CustomerPause $p) => $p->starts_on->toDateString() <= $date && $p->ends_on->toDateString() >= $date),
+                'locked' => $date < $first,
+            ];
+        }
+
+        return [
+            'weekdays' => $weekdays,
+            'food_avoid' => $customer->food_avoid,
+            'food_prefs' => $customer->food_prefs,
+            'meals' => collect(MealSlot::cases())->filter(fn (MealSlot $s) => in_array($s->value, $customer->meal_slots ?? [], true))->map(fn (MealSlot $s) => $s->label())->values(),
+            'days' => $days,
+            'weekday_labels' => Customer::WEEKDAY_LABELS,
+            'until' => Cutoffs::clock('customer_tomorrow_until'),
+            'until_of' => Cutoffs::clockOf('customer_tomorrow_until'),
+        ];
+    }
+
+    /** Days of the week (from tomorrow), and the two notes for the cook. */
+    public function saveSettings(Customer $customer, array $weekdays, ?string $avoid, ?string $prefs): void
+    {
+        $weekdays = collect($weekdays)->map(fn ($d) => (int) $d)->unique()->sort()->values()->all();
+        $current = $customer->weekdaysOn(BookingPlanner::today());
+        $same = $weekdays === collect($current)->sort()->values()->all();
+
+        $customer->forceFill([
+            'food_avoid' => filled($avoid) ? mb_substr(trim($avoid), 0, 300) : null,
+            'food_prefs' => filled($prefs) ? mb_substr(trim($prefs), 0, 300) : null,
+            'weekdays_next' => $same ? null : $weekdays,
+            'weekdays_next_from' => $same ? null : self::firstOpenDay(),
+        ])->save();
+    }
+
+    /** One whole day off (both meals), or back on. From tomorrow only. */
+    public function setDayOff(Customer $customer, string $date, bool $off, ?User $by): void
+    {
+        $tomorrow = self::tomorrow();
+        $last = self::now()->addDays(self::daysAhead())->toDateString();
+        if ($date === $tomorrow && ! self::tomorrowOpen()) {
+            throw ValidationException::withMessages(['date' => self::closedMessage()]);
+        }
+        if ($date < $tomorrow || $date > $last) {
+            throw ValidationException::withMessages(['date' => 'কাল থেকে সামনের '.Order::banglaDigits(self::daysAhead()).' দিনের মধ্যে একটা দিন বাছুন। কোনো দিনের কথা আগের দিন '.Cutoffs::clockOf('customer_tomorrow_until').' মধ্যে জানাতে হয়।']);
+        }
+
+        DB::transaction(function () use ($customer, $date, $off, $by) {
+            $covering = CustomerPause::where('customer_id', $customer->id)->covering($date)->lockForUpdate()->first();
+            if ($off) {
+                if (! $covering) {
+                    $this->planner->pause($customer, $date, $date, $by?->id, 'অ্যাপে দিন বন্ধ');
+                }
+
+                return;
+            }
+            if (! $covering) {
+                return;
+            }
+            // Back on: the day comes out of the days off around it.
+            $start = $covering->starts_on->toDateString();
+            $end = $covering->ends_on->toDateString();
+            $before = Carbon::parse($date)->subDay()->toDateString();
+            $after = Carbon::parse($date)->addDay()->toDateString();
+            if ($start < $date) {
+                $covering->replicate()->fill(['starts_on' => $start, 'ends_on' => $before])->save();
+            }
+            if ($end > $date) {
+                $covering->replicate()->fill(['starts_on' => $after, 'ends_on' => $end])->save();
+            }
+            $covering->delete();
+        });
+    }
+
+    /**
+     * Just after midnight: the day changes promised by midnight take effect, and
+     * each cook and area manager hears who is not eating today.
+     *
+     * @return int customers not eating a meal today
+     */
+    public function applyMidnight(): int
+    {
+        $today = BookingPlanner::today();
+        Customer::whereNotNull('weekdays_next_from')->whereDate('weekdays_next_from', '<=', $today)->get()
+            ->each(fn (Customer $c) => $c->forceFill(['weekdays' => $c->weekdays_next, 'weekdays_next' => null, 'weekdays_next_from' => null])->save());
+
+        $off = 0;
+        $byKitchen = [];
+        $byShahidar = [];
+        Pairing::open()->whereHas('customer', fn ($q) => $q->where('status', CustomerStatus::Active))->with(['customer.user'])->get()
+            ->each(function (Pairing $p) use ($today, &$off, &$byKitchen, &$byShahidar) {
+                $c = $p->customer;
+                if (! $c->takesOn($today)) {
+                    return; // not one of their days anyway
+                }
+                $paused = CustomerPause::where('customer_id', $c->id)->covering($today)->exists();
+                $skips = MealChoice::where('customer_id', $c->id)->whereDate('service_date', $today)->where('choice', 'skip')
+                    ->pluck('meal_slot')->map(fn ($s) => $s instanceof MealSlot ? $s->value : $s)->all();
+                foreach ($c->meal_slots ?? [] as $slot) {
+                    if (! $paused && ! in_array($slot, $skips, true)) {
+                        continue;
+                    }
+                    $off++;
+                    $byKitchen[$p->kitchen_id][$slot] = ($byKitchen[$p->kitchen_id][$slot] ?? 0) + 1;
+                    $byShahidar[$p->shahidar_id][] = ($c->user?->name ?? 'একজন গ্রাহক').' ('.MealSlot::from($slot)->label().')';
+                }
+            });
+
+        foreach ($byKitchen as $kitchenId => $slots) {
+            $kitchen = Kitchen::find($kitchenId);
+            $what = collect($slots)->map(fn ($n, $slot) => MealSlot::from($slot)->of().' '.Order::banglaDigits((string) $n).' জন')->implode(', ');
+            Push::toUser($kitchen->user_id, 'আজ কয়েকজন গ্রাহক খাবেন না', "আজ {$what} গ্রাহক খাবার নেবেন না — সেই মতো রান্না করুন।", '/cook', 'cook-offs-'.$today);
+        }
+        foreach ($byShahidar as $userId => $names) {
+            Push::toUser($userId, 'আজ যাঁরা খাবেন না', implode(', ', $names), '/shahidar', 'am-offs-'.$today);
+        }
+
+        return $off;
+    }
+
+    /** What the cook reads before cooking: each customer's notes, without names. */
+    public static function tastes(iterable $customers): array
+    {
+        return collect($customers)
+            ->filter(fn (Customer $c) => filled($c->food_avoid) || filled($c->food_prefs))
+            ->map(fn (Customer $c) => ['avoid' => $c->food_avoid, 'prefs' => $c->food_prefs])
+            ->values()->all();
+    }
+
+    private function today(Customer $customer): array
+    {
+        return Order::where('customer_id', $customer->id)->whereDate('service_date', BookingPlanner::today())
+            ->where('status', '!=', OrderStatus::Cancelled)->orderBy('meal_slot')->get()
+            ->map(fn (Order $o) => [
+                'id' => $o->id,
+                'meal' => $o->meal_slot->label(),
+                'title' => $o->title,
+                'plates' => $o->plates,
+                'total_paisa' => $o->totalPaisa(),
+                'status' => $o->status->value,
+                'status_label' => $o->status->label(),
+                'spot' => BoxLabels::spot($o),
+                'delivery_code' => in_array($o->status, [OrderStatus::Booked, OrderStatus::PickedUp], true) ? $o->delivery_code : null,
+                // F30: today's price is above their limit — "নেব" until ask_until.
+                'can_accept' => $o->status === OrderStatus::Asking,
+            ])->values()->all();
+    }
+
+    public function tomorrowMeals(Customer $customer): array
+    {
+        $tomorrow = self::tomorrow();
+        $skips = MealChoice::where('customer_id', $customer->id)->whereDate('service_date', $tomorrow)->where('choice', 'skip')
+            ->pluck('meal_slot')->map(fn ($s) => $s instanceof MealSlot ? $s->value : $s)->all();
+
+        return collect(MealSlot::cases())
+            ->filter(fn (MealSlot $s) => in_array($s->value, $customer->meal_slots ?? [], true))
+            ->map(fn (MealSlot $s) => ['meal_slot' => $s->value, 'label' => $s->label(), 'taking' => ! in_array($s->value, $skips, true)])
+            ->values()->all();
+    }
+}

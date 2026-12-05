@@ -21,10 +21,9 @@ export const MODES = {
         icon: '🍳',
         home: '/cook',
         links: [
-            { to: '/cook', label: 'আমার রান্নাঘর' },
-            { to: '/cook/new', label: 'আজকের রান্না পোস্ট' },
-            { to: '/cook/posts', label: 'আমার পোস্ট' },
-            { to: '/cook/sales', label: 'যা বিক্রি করেছি' },
+            { to: '/cook', label: 'আজকের কাজ' },
+            { to: '/cook/money', label: 'টাকার হিসাব' },
+            { to: '/cook/paid', label: 'পাওয়া টাকা' },
         ],
     },
     shahidar: {
@@ -32,7 +31,13 @@ export const MODES = {
         short: 'ম্যানেজার', // narrow phones: the full label pushes the header off screen
         icon: '🛵',
         home: '/shahidar',
-        links: [{ to: '/shahidar', label: 'আজকের তালিকা' }],
+        links: [
+            { to: '/shahidar', label: 'আজকের কাজ' },
+            { to: '/shahidar/boxes', label: 'বক্সের হিসাব' },
+            { to: '/shahidar/cash', label: 'হাতের টাকা' },
+            { to: '/shahidar/income', label: 'আমার আয়' },
+            { to: '/shahidar/people', label: 'আমার মানুষ' },
+        ],
     },
     admin: {
         label: 'অ্যাডমিন',

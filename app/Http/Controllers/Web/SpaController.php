@@ -21,10 +21,10 @@ use Illuminate\Support\Str;
 class SpaController extends Controller
 {
     /** Screens behind a login or a QR code: useful to people, not to search. */
-    private const PRIVATE = ['login', 'cook', 'cook/setup', 'cook/new', 'cook/posts', 'cook/sales', 'history', 'regular', 'orders', 'shahidar', 'notifications'];
+    private const PRIVATE = ['login', 'cook', 'cook/money', 'cook/paid', 'cook/settings', 'cook/join', 'cook/setup', 'cook/new', 'cook/posts', 'cook/sales', 'cook/prices', 'history', 'regular', 'regular/money', 'regular/paid', 'regular/settings', 'regular/join', 'orders', 'shahidar', 'shahidar/boxes', 'shahidar/cash', 'shahidar/income', 'shahidar/people', 'shahidar/all', 'notifications'];
 
     /** Same screens with an id or code in the path (keep in step with resources/js/router.js). */
-    private const PRIVATE_PATTERN = '#^(q|s|l|as)/[^/]+$|^shahidar/kitchens/\d+$|^shahidar/(round|return)/\d+$|^n/\d+$#';
+    private const PRIVATE_PATTERN = '#^(q|s|l|as)/[^/]+$|^shahidar/kitchens/\d+$|^shahidar/(round|return|box-round)/\d+$|^n/\d+$#';
 
     /** The area-manager job page and its older link: public, so ads and link previews can open it. */
     private const JOIN = ['join/area-manager', 'join/shahidar'];

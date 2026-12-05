@@ -72,10 +72,16 @@ class AppServiceProvider extends ServiceProvider
         FilamentTimezone::set(config('app.display_timezone'));
 
         // Per-IP cap on OTP endpoints, on top of the per-phone limits in OtpService.
-        RateLimiter::for('otp', fn (Request $request) => [
-            Limit::perMinute(10)->by($request->ip()),
-            Limit::perDay(config('dawat.otp.per_ip_per_day'))->by('day:'.$request->ip()),
-        ]);
+        // Staging (owner, 3 Dec): no per-IP cap, so testers are never locked out; and the message is Bangla.
+        RateLimiter::for('otp', fn (Request $request) => app()->environment('staging') ? Limit::none() : array_map(
+            fn (Limit $limit) => $limit->response(fn () => response()->json([
+                'message' => 'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।',
+            ], 429)),
+            [
+                Limit::perMinute(10)->by($request->ip()),
+                Limit::perDay(config('dawat.otp.per_ip_per_day'))->by('day:'.$request->ip()),
+            ],
+        ));
         // Only sending a code costs money, so the app-wide cap applies to that route alone.
         RateLimiter::for('otp-send', fn () => Limit::perHour(config('dawat.otp.global_per_hour'))->by('otp-global')
             ->response(fn () => response()->json([

@@ -29,7 +29,7 @@ class MetaEventsTest extends TestCase
         $user = User::factory()->role(Roles::BUYER)->create();
 
         $this->actingAs($user, 'sanctum')
-            ->postJson('/api/v1/kitchen', ['display_name' => 'রহিমা খালার রান্নাঘর'])
+            ->postJson('/api/v1/kitchen', ['display_name' => 'রহিমা খালার রান্নাঘর', 'pickup_address' => 'বাড়ি ১২, রোড ৩, মেরুল বাড্ডা', 'lat' => 23.773, 'lng' => 90.426])
             ->assertCreated()
             ->assertJsonPath('meta_event', null);
 
@@ -52,7 +52,7 @@ class MetaEventsTest extends TestCase
 
         $response = $this->actingAs($user, 'sanctum')
             ->withCookie('_fbp', 'fb.1.123.456')
-            ->postJson('/api/v1/kitchen', ['display_name' => 'রহিমা খালার রান্নাঘর'])
+            ->postJson('/api/v1/kitchen', ['display_name' => 'রহিমা খালার রান্নাঘর', 'pickup_address' => 'বাড়ি ১২, রোড ৩, মেরুল বাড্ডা', 'lat' => 23.773, 'lng' => 90.426])
             ->assertCreated()
             ->assertJsonPath('meta_event.name', 'CompleteRegistration');
 
@@ -76,7 +76,7 @@ class MetaEventsTest extends TestCase
         $user = User::factory()->role(Roles::BUYER)->create();
 
         $this->actingAs($user, 'sanctum')
-            ->postJson('/api/v1/kitchen', ['display_name' => 'রহিমা খালার রান্নাঘর'])
+            ->postJson('/api/v1/kitchen', ['display_name' => 'রহিমা খালার রান্নাঘর', 'pickup_address' => 'বাড়ি ১২, রোড ৩, মেরুল বাড্ডা', 'lat' => 23.773, 'lng' => 90.426])
             ->assertJsonPath('meta_event.name', 'CompleteRegistration');
 
         Bus::assertNotDispatched(SendMetaEvent::class);

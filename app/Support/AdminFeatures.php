@@ -2,9 +2,11 @@
 
 namespace App\Support;
 
+use App\Filament\Pages\AreaManagerBoxesPage;
 use App\Filament\Pages\BaddaAdsReport;
 use App\Filament\Pages\CookFeesPage;
 use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\DeliveryFeesPage;
 use App\Filament\Pages\DeliveryQuality;
 use App\Filament\Pages\ImportPeople;
 use App\Filament\Pages\Money;
@@ -20,6 +22,7 @@ use App\Filament\Resources\Kitchens\KitchenResource;
 use App\Filament\Resources\MessengerThreads\MessengerThreadResource;
 use App\Filament\Resources\Orders\OrderResource;
 use App\Filament\Resources\Posts\PostResource;
+use App\Filament\Resources\PriceGuides\PriceGuideResource;
 use App\Filament\Resources\QrCodes\QrCodeResource;
 use App\Filament\Resources\Reports\ReportResource;
 use App\Filament\Resources\ShahidarApplications\ShahidarApplicationResource;
@@ -30,6 +33,11 @@ use App\Filament\Resources\Users\UserResource;
 use App\Filament\Widgets\CallList;
 use App\Filament\Widgets\CallOnboardingPending;
 use App\Filament\Widgets\DailyActivityChart;
+use App\Filament\Widgets\Dashboard\AttentionNow;
+use App\Filament\Widgets\Dashboard\PeopleCards;
+use App\Filament\Widgets\Dashboard\TodayBoard;
+use App\Filament\Widgets\Dashboard\TrendChart;
+use App\Filament\Widgets\Dashboard\ZoneTable;
 use App\Filament\Widgets\DawatStats;
 use App\Filament\Widgets\FocusSplitWidget;
 use App\Filament\Widgets\FollowUps;
@@ -55,12 +63,12 @@ final class AdminFeatures
         'contacts' => ['যোগাযোগ ও ফলো-আপ', 'যোগাযোগ করতে হবে, আজকের ফলো-আপ, রিমার্কস, Messenger চ্যাট, বটের জ্ঞান'],
         'kitchens' => ['রান্নাঘর ও পোস্ট', 'রান্নাঘর, পোস্ট, ট্যাগ, জোনের হিসাব, পিন যাচাই'],
         'customers' => ['নিয়মিত গ্রাহক ও অফিস', 'নিয়মিত গ্রাহক, অফিস, অন্য খাবার ও অতিথির খাবারের অনুরোধ'],
-        'orders' => ['অর্ডার ও ডেলিভারি', 'অর্ডার (বক্স), বক্স স্টিকার, ডেলিভারির হিসাব, আজকের প্লেট'],
+        'orders' => ['অর্ডার ও ডেলিভারি', 'অর্ডার (বক্স), বক্স স্টিকার, ডেলিভারির হিসাব, আজকের প্লেট, ড্যাশবোর্ডের "আজ" ও "এখনই দেখুন"'],
         'shahidars' => ['এলাকা ম্যানেজার', 'এলাকা ম্যানেজার, এলাকা ম্যানেজার আবেদন'],
-        'money' => ['টাকা ও বিল', 'টাকার হিসাব, বিল, গৃহিণীর ফি, দামের হিসাব'],
+        'money' => ['টাকা ও বিল', 'টাকার হিসাব, বিল, গৃহিণীর ফি, দামের হিসাব, সম্ভাব্য দামের তালিকা'],
         'import' => ['নতুন মানুষ যোগ', 'তালিকা থেকে যোগ, ড্যাশবোর্ডের দ্রুত যোগের বাটন'],
         'reports' => ['রিপোর্ট ও ইউজার', 'রিপোর্ট, ইউজার, কোড না আসার সমস্যা'],
-        'stats' => ['পরিসংখ্যান ও QR', 'ড্যাশবোর্ডের সংখ্যা ও চার্ট, QR কোড'],
+        'stats' => ['পরিসংখ্যান ও QR', 'ড্যাশবোর্ডের সংখ্যা, জোনের হিসাব ও চার্ট, হিসাবের রিপোর্ট, QR কোড'],
     ];
 
     /** Panel page/resource/widget class => feature key. */
@@ -86,17 +94,25 @@ final class AdminFeatures
         DeliveryQuality::class => 'orders',
         DeliveryQualityTable::class => 'orders',
         TodayPlates::class => 'orders',
+        AttentionNow::class => 'orders',
+        TodayBoard::class => 'orders',
         ShahidarResource::class => 'shahidars',
         ShahidarApplicationResource::class => 'shahidars',
         Money::class => 'money',
         BillResource::class => 'money',
         CookFeesPage::class => 'money',
+        AreaManagerBoxesPage::class => 'money',
+        DeliveryFeesPage::class => 'money',
+        PriceGuideResource::class => 'money',
         PriceCalculatorPage::class => 'money',
         ImportPeople::class => 'import',
         ReportResource::class => 'reports',
         UserResource::class => 'reports',
         SmsProblems::class => 'reports',
         DawatStats::class => 'stats',
+        PeopleCards::class => 'stats',
+        ZoneTable::class => 'stats',
+        TrendChart::class => 'stats',
         FocusSplitWidget::class => 'stats',
         BaddaAdsReport::class => 'stats',
         DailyActivityChart::class => 'stats',

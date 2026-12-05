@@ -40,8 +40,15 @@
                 aria-describedby="name-help name-error"
             />
             <p id="name-help" class="mt-2 text-sm text-muted">ক্রেতারা এই নামটা দেখবেন। নিজের নাম না দিতে চাইলে ডাকনাম দিন।</p>
+            <!-- F151 (owner, 5 Dec): address and home pin at sign-up; her area comes from the pin. -->
+            <label for="pickup_address" class="mt-6 mb-2 block font-semibold">বাসার ঠিকানা</label>
+            <textarea id="pickup_address" v-model="address" class="field" rows="2" maxlength="255" placeholder="যেমন: বাড়ি ১২, রোড ৩, মেরুল বাড্ডা"></textarea>
+            <p class="mt-2 text-sm text-muted">এলাকা ম্যানেজার এখান থেকে খাবার নেবেন। কোনো ক্রেতা দেখবেন না।</p>
+            <p class="mt-6 mb-2 font-semibold">ম্যাপে বাসার লোকেশন</p>
+            <p class="mb-2 text-sm text-muted">আপনার এলাকা এই লোকেশন থেকে নিজে থেকেই ঠিক হবে। ক্রেতারা শুধু দেখবেন খাবারটা কত দূরে।</p>
+            <MapPicker v-model="point" />
             <p v-if="error" id="name-error" class="error-text" role="alert">{{ error }}</p>
-            <button type="submit" class="btn-primary mt-6" :disabled="busy">
+            <button type="submit" class="btn-primary mt-6" :disabled="busy || !point || address.trim().length < 5">
                 {{ busy ? 'নিবন্ধন হচ্ছে…' : 'দাওয়াতে যোগ দিন' }}
             </button>
         </form>
@@ -115,7 +122,9 @@
                 <!-- F119: posts only where area managers work (Badda for now) -->
                 <p v-else class="rounded-[var(--radius-plate)] bg-turmeric-soft p-4 text-sm leading-relaxed" role="status">{{ kitchen.posts_closed_message }}</p>
                 <RouterLink :to="{ name: 'my-posts' }" class="btn-quiet mt-2 w-full border border-rule">আমার পোস্ট ও প্লেট বাকি</RouterLink>
-                <RouterLink :to="{ name: 'sales' }" class="btn-quiet mt-2 mb-6 w-full border border-rule">যা বিক্রি করেছি · পাওনা · রিভিউ</RouterLink>
+                <RouterLink :to="{ name: 'sales' }" class="btn-quiet mt-2 w-full border border-rule">যা বিক্রি করেছি · পাওনা · রিভিউ</RouterLink>
+                <!-- F145 -->
+                <RouterLink :to="{ name: 'price-guide' }" class="btn-quiet mt-2 mb-6 w-full border border-rule">💡 কোন খাবারের সম্ভাব্য দাম কত রাখবেন</RouterLink>
                 <MenuNoticeCard v-if="kitchen?.status === 'approved' && notices" :rows="notices" endpoint="/my/menu-notices" @saved="notices = $event" />
                 <DailyMenu :fees="kitchen?.fees" />
             </template>
@@ -185,18 +194,23 @@ import MenuNoticeCard from '@/components/MenuNoticeCard.vue';
 import CookGuestRequests from '@/components/CookGuestRequests.vue';
 import CookRoundCard from '@/components/CookRoundCard.vue';
 import CookPayCard from '@/components/CookPayCard.vue';
+import MapPicker from '@/components/MapPicker.vue';
 import PushToggle from '@/components/PushToggle.vue';
 import { api, errorMessage } from '@/lib/api';
 import { bn, placeOf } from '@/lib/bn';
 import { clockText, taka } from '@/lib/format';
 import { useAuthStore } from '@/stores/auth';
+import { useRouter } from 'vue-router';
 
 const auth = useAuthStore();
+const router = useRouter();
 const kitchen = ref(null);
 const notices = ref(null); // F61: today's dish, told to the regular customer
 const loading = ref(true);
 const displayName = ref('');
 const ownName = ref('');
+const address = ref('');
+const point = ref(null);
 const error = ref('');
 const busy = ref(false);
 const bookings = ref(null);
@@ -306,13 +320,9 @@ onMounted(async () => {
         return;
     }
     try {
-        const { data } = await api.get('/kitchen');
-        kitchen.value = data.data;
-        if (kitchen.value.status === 'approved') {
-            loadBookings();
-            // F61
-            api.get('/my/menu-notices').then(({ data: n }) => (notices.value = n.data)).catch(() => {});
-        }
+        await api.get('/kitchen');
+        // Simple cook journey: a cook who already signed up uses the three pages.
+        router.replace('/cook');
     } catch (e) {
         if (e.response?.status !== 404) {
             error.value = errorMessage(e);
@@ -326,10 +336,16 @@ async function register() {
     error.value = '';
     busy.value = true;
     try {
-        const { data } = await api.post('/kitchen', { display_name: displayName.value, ...(auth.user?.name ? {} : { name: ownName.value }) });
+        const { data } = await api.post('/kitchen', {
+            display_name: displayName.value,
+            pickup_address: address.value,
+            ...(point.value ?? {}),
+            ...(auth.user?.name ? {} : { name: ownName.value }),
+        });
         kitchen.value = data.data;
         auth.loaded = false;
         await auth.load();
+        router.replace('/cook');
     } catch (e) {
         error.value = errorMessage(e);
     } finally {

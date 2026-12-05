@@ -12,12 +12,12 @@ use App\Filament\Support\LocationField;
 use App\Filament\Support\PhoneField;
 use App\Models\Area;
 use App\Models\Kitchen;
+use App\Services\Kitchens\KitchenPlace;
 use App\Support\Geo\Geocoder;
 use App\Support\PhoneNumber;
 use App\Support\Roles;
 use Closure;
 use Filament\Actions\Action;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
@@ -117,15 +117,27 @@ final class QuickAddActions
             TextInput::make('name')->label('গৃহিণীর নাম')->required()->maxLength(60),
             TextInput::make('display_name')->label('রান্নাঘরের নাম')->required()->minLength(2)->maxLength(60)
                 ->placeholder('যেমন: রহিমা খালার রান্নাঘর'),
-            Select::make('area_id')->label('এলাকা')->required()
-                ->options(fn () => Area::active()->orderBy('sort_order')->pluck('name', 'id')),
-            TextInput::make('pickup_address')->label('পিকআপের ঠিকানা')->maxLength(255)
-                ->helperText('এলাকা ম্যানেজার এখান থেকে খাবার তুলবেন। ক্রেতারা কখনো দেখেন না।'),
-            // F62: link, current location or address search
-            LocationField::make('where')->live(onBlur: true),
+            ...self::cookPlaceFields(),
             Toggle::make('approve')->label('এখনই অনুমোদন দিন (ফোনে কথা হয়েছে)')
                 ->visible(fn (Get $get) => filled($get('where')))
                 ->helperText('লোকেশন ছাড়া অনুমোদন দেওয়া যায় না।'),
+        ];
+    }
+
+    /**
+     * F151 (owner, 5 Dec): address and home location are needed when a cook is added;
+     * her area comes from the location (nearest area), so it is not asked.
+     *
+     * @param  Closure|bool  $when  only when this is true (e.g. the call team chose "গৃহিণী")
+     */
+    public static function cookPlaceFields(Closure|bool $when = true): array
+    {
+        return [
+            TextInput::make('pickup_address')->label('বাসার ঠিকানা')->maxLength(255)->required($when)->visible($when)
+                ->helperText('এলাকা ম্যানেজার এখান থেকে খাবার তুলবেন। ক্রেতারা কখনো দেখেন না।'),
+            // F62: link, current location or address search
+            LocationField::make('where', 'বাসার লোকেশন', true)->required($when)->visible($when)->live(onBlur: true)
+                ->helperText('গুগল ম্যাপের লিংক দিন, ঠিকানা খুঁজুন, বা ম্যাপে পিন বসান। ফোনে থাকলে WhatsApp-এ লোকেশন পাঠাতে বলুন। এলাকা ও জোন এই লোকেশন থেকে নিজে থেকে বসবে।'),
         ];
     }
 
@@ -140,14 +152,19 @@ final class QuickAddActions
             $kitchen = new Kitchen([
                 'user_id' => $user->id,
                 'display_name' => trim($data['display_name']),
-                'area_id' => $data['area_id'],
+                'area_id' => $data['area_id'] ?? null,
                 'pickup_address' => filled($data['pickup_address'] ?? null) ? trim($data['pickup_address']) : null,
                 'status' => KitchenStatus::Pending,
             ]);
-            if ($point = app(Geocoder::class)->point($data['where'] ?? null)) {
-                $kitchen->location = $point;
+            $point = app(Geocoder::class)->point($data['where'] ?? null);
+            if (! $point && empty($data['area_id'])) {
+                throw ValidationException::withMessages(['where' => 'বাসার লোকেশন দিন — এলাকা এখান থেকেই ঠিক হয়।']);
             }
             $kitchen->save();
+            if ($point) {
+                // F151: her area follows the pin.
+                app(KitchenPlace::class)->moveTo($kitchen, $point);
+            }
 
             if (! empty($data['approve']) && $kitchen->location) {
                 $kitchen->approve(auth()->user());

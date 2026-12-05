@@ -124,6 +124,8 @@
             <button type="button" class="-mr-2 grid size-10 place-items-center text-muted" aria-label="আর দেখাবেন না" @click="hideInstallCard">✕</button>
         </div>
 
+        <CookedLately />
+
         <template v-if="!showIntro">
         <aside class="mt-12 border-t border-rule pt-6">
             <p class="font-semibold">প্রতিদিন ঘরের খাবার চান?</p>
@@ -182,6 +184,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import ChoiceChip from '@/components/ChoiceChip.vue';
 import ContactButtons from '@/components/ContactButtons.vue';
+import CookedLately from '@/components/CookedLately.vue';
 import HomeIntro from '@/components/HomeIntro.vue';
 import PostCard from '@/components/PostCard.vue';
 import WhereAmI from '@/components/WhereAmI.vue';
