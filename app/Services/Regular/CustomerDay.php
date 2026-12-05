@@ -16,6 +16,7 @@ use App\Services\Kitchens\CookDay;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Orders\BoxLabels;
 use App\Services\Push\Push;
+use App\Services\Settings\Cutoffs;
 use App\Support\DhakaTime;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -34,8 +35,7 @@ use Illuminate\Validation\ValidationException;
  */
 class CustomerDay
 {
-    /** How far ahead days off can be set in settings. */
-    public const DAYS_AHEAD = 14;
+    // How far ahead days off can be set, and until when tomorrow can change, are the admin's: Cutoffs.
 
     public function __construct(private readonly BookingPlanner $planner) {}
 
@@ -47,6 +47,28 @@ class CustomerDay
     public static function tomorrow(): string
     {
         return self::now()->addDay()->toDateString();
+    }
+
+    /** Can tomorrow still change? Until the admin's time today (midnight by default). */
+    public static function tomorrowOpen(): bool
+    {
+        return ! Cutoffs::passed('customer_tomorrow_until', self::now());
+    }
+
+    /** The first day the customer can still change: tomorrow, or the day after once tomorrow is closed. */
+    public static function firstOpenDay(): string
+    {
+        return self::now()->addDays(self::tomorrowOpen() ? 1 : 2)->toDateString();
+    }
+
+    public static function daysAhead(): int
+    {
+        return Cutoffs::number('customer_days_ahead');
+    }
+
+    private static function closedMessage(): string
+    {
+        return 'কালকের কথা আজ '.Cutoffs::clockOf('customer_tomorrow_until').' মধ্যে জানাতে হয়। এখন বদলাতে এলাকা ম্যানেজারকে ফোন করুন।';
     }
 
     /** Everything the home page shows. */
@@ -68,6 +90,9 @@ class CustomerDay
                 'day_off' => CustomerPause::where('customer_id', $customer->id)->covering($tomorrow)->exists(),
                 'not_a_day' => $days !== [] && ! $customer->takesOn($tomorrow),
                 'meals' => $this->tomorrowMeals($customer),
+                'open' => self::tomorrowOpen(),
+                'until' => Cutoffs::clock('customer_tomorrow_until'),
+                'until_of' => Cutoffs::clockOf('customer_tomorrow_until'),
             ],
             'shahidar' => $pairing?->shahidar ? ['name' => $pairing->shahidar->name, 'phone' => $pairing->shahidar->phone] : null,
         ];
@@ -77,6 +102,9 @@ class CustomerDay
     public function setTomorrow(Customer $customer, MealSlot $slot, bool $taking): void
     {
         $tomorrow = self::tomorrow();
+        if (! self::tomorrowOpen()) {
+            throw ValidationException::withMessages(['meal_slot' => self::closedMessage()]);
+        }
         if (! in_array($slot->value, $customer->meal_slots ?? [], true)) {
             throw ValidationException::withMessages(['meal_slot' => 'এই বেলার খাবার আপনার বুকিংয়ে নেই।']);
         }
@@ -111,7 +139,8 @@ class CustomerDay
         $weekdays = $customer->weekdaysOn($tomorrow);
         $pauses = CustomerPause::where('customer_id', $customer->id)->whereDate('ends_on', '>=', $tomorrow)->get();
         $days = [];
-        for ($i = 1; $i <= self::DAYS_AHEAD; $i++) {
+        $first = self::firstOpenDay();
+        for ($i = 1; $i <= self::daysAhead(); $i++) {
             $d = self::now()->addDays($i);
             $date = $d->toDateString();
             $days[] = [
@@ -119,6 +148,7 @@ class CustomerDay
                 'label' => ($i === 1 ? 'কাল, ' : '').CookDay::dayName($date),
                 'weekday' => $d->dayOfWeek,
                 'off' => $pauses->contains(fn (CustomerPause $p) => $p->starts_on->toDateString() <= $date && $p->ends_on->toDateString() >= $date),
+                'locked' => $date < $first,
             ];
         }
 
@@ -129,6 +159,8 @@ class CustomerDay
             'meals' => collect(MealSlot::cases())->filter(fn (MealSlot $s) => in_array($s->value, $customer->meal_slots ?? [], true))->map(fn (MealSlot $s) => $s->label())->values(),
             'days' => $days,
             'weekday_labels' => Customer::WEEKDAY_LABELS,
+            'until' => Cutoffs::clock('customer_tomorrow_until'),
+            'until_of' => Cutoffs::clockOf('customer_tomorrow_until'),
         ];
     }
 
@@ -143,7 +175,7 @@ class CustomerDay
             'food_avoid' => filled($avoid) ? mb_substr(trim($avoid), 0, 300) : null,
             'food_prefs' => filled($prefs) ? mb_substr(trim($prefs), 0, 300) : null,
             'weekdays_next' => $same ? null : $weekdays,
-            'weekdays_next_from' => $same ? null : self::tomorrow(),
+            'weekdays_next_from' => $same ? null : self::firstOpenDay(),
         ])->save();
     }
 
@@ -151,9 +183,12 @@ class CustomerDay
     public function setDayOff(Customer $customer, string $date, bool $off, ?User $by): void
     {
         $tomorrow = self::tomorrow();
-        $last = self::now()->addDays(self::DAYS_AHEAD)->toDateString();
+        $last = self::now()->addDays(self::daysAhead())->toDateString();
+        if ($date === $tomorrow && ! self::tomorrowOpen()) {
+            throw ValidationException::withMessages(['date' => self::closedMessage()]);
+        }
         if ($date < $tomorrow || $date > $last) {
-            throw ValidationException::withMessages(['date' => 'কাল থেকে সামনের '.Order::banglaDigits(self::DAYS_AHEAD).' দিনের মধ্যে একটা দিন বাছুন। আজকের কথা আগের রাত ১২টার মধ্যে জানাতে হয়।']);
+            throw ValidationException::withMessages(['date' => 'কাল থেকে সামনের '.Order::banglaDigits(self::daysAhead()).' দিনের মধ্যে একটা দিন বাছুন। কোনো দিনের কথা আগের দিন '.Cutoffs::clockOf('customer_tomorrow_until').' মধ্যে জানাতে হয়।']);
         }
 
         DB::transaction(function () use ($customer, $date, $off, $by) {

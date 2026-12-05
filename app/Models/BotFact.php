@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Settings\Cutoffs;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -48,7 +49,7 @@ class BotFact extends Model
     {
         return Cache::rememberForever(self::CACHE, function () {
             $lines = static::query()->active()->get()
-                ->map(fn (self $f) => '- ['.(self::AUDIENCE_EN[$f->audience] ?? 'anyone').'] '.trim($f->topic).': '.preg_replace('/\s+/u', ' ', trim($f->body)));
+                ->map(fn (self $f) => '- ['.(self::AUDIENCE_EN[$f->audience] ?? 'anyone').'] '.trim($f->topic).': '.preg_replace('/\s+/u', ' ', str_replace('টা-এর', 'টার', strtr(trim($f->body), Cutoffs::botTokens()))));
 
             return $lines->isEmpty()
                 ? '- (No facts are listed yet: answer only how to join — name, area, mobile — and set needs_human for anything else.)'

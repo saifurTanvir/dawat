@@ -34,8 +34,8 @@
                     </button>
                 </div>
                 <p class="mt-2 text-sm text-muted">
-                    <template v-if="day.tomorrow.editable">রাত ১২টা পর্যন্ত বদলাতে পারবেন।</template>
-                    <template v-else>কালকের কথা আজ {{ day.tomorrow.opens }} থেকে রাত ১২টা পর্যন্ত বদলানো যাবে।</template>
+                    <template v-if="day.tomorrow.editable">{{ day.tomorrow.closes || 'রাত ১২টা' }} পর্যন্ত বদলাতে পারবেন।</template>
+                    <template v-else>কালকের কথা আজ {{ day.tomorrow.opens }} থেকে {{ day.tomorrow.closes || 'রাত ১২টা' }} পর্যন্ত বদলানো যাবে।</template>
                 </p>
                 <ul v-if="day.tomorrow.serving && tomorrowSlots.length" class="mt-2 space-y-0.5 text-sm font-semibold">
                     <li v-for="t in tomorrowSlots" :key="t.label">কাল {{ t.label }}: {{ bn(t.people) }} জন গ্রাহক</li>

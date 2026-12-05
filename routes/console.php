@@ -2,6 +2,7 @@
 
 use App\Models\AppNotification;
 use App\Models\OtpCode;
+use App\Services\Settings\Cutoffs;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -29,10 +30,11 @@ Schedule::command('menus:announce')->everyFiveMinutes()->withoutOverlapping();
 
 // F95: on office rounds, cooks hear about 30 minutes before the area manager comes.
 Schedule::command('rounds:tick')->everyMinute()->withoutOverlapping();
-// Simple cook journey: days off after midnight, menu reminder at 9, unsent menus posted at 10.
+// Simple cook journey: days off after midnight; the menu reminder and the posting of unsent menus
+// run at the admin's times (admin → সময়সীমা; 9am and 10am by default).
 Schedule::command('cook-days apply')->dailyAt('00:01')->timezone('Asia/Dhaka')->withoutOverlapping();
-Schedule::command('cook-days remind')->dailyAt('09:00')->timezone('Asia/Dhaka')->withoutOverlapping();
-Schedule::command('cook-days close')->dailyAt('10:00')->timezone('Asia/Dhaka')->withoutOverlapping();
+Schedule::command('cook-days remind')->everyMinute()->when(fn () => Cutoffs::isNow('menu_reminder'))->withoutOverlapping();
+Schedule::command('cook-days close')->everyMinute()->when(fn () => Cutoffs::isNow('menu_until'))->withoutOverlapping();
 
 // F64: the cook has 5 minutes to answer a guest-meal request.
 Schedule::command('guests:follow-up')->everyMinute()->withoutOverlapping();

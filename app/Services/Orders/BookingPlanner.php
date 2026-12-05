@@ -19,6 +19,7 @@ use App\Services\Money\CustomerPrice;
 use App\Services\Otp\OtpPurpose;
 use App\Services\Push\Push;
 use App\Services\Regular\OfficeDrops;
+use App\Services\Settings\Cutoffs;
 use App\Support\DhakaTime;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
@@ -110,7 +111,7 @@ class BookingPlanner
             'post_id' => $post->id,
             'title' => $post->title,
             'food_paisa' => $post->price_paisa * $p->customer->plates,
-            'ask_until' => $ask ? now()->addMinutes((int) config('dawat.orders.ask_minutes', 45)) : null,
+            'ask_until' => $ask ? now()->addMinutes(Cutoffs::number('price_ask_minutes')) : null,
         ]);
     }
 

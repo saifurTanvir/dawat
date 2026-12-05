@@ -18,6 +18,7 @@ use App\Services\Orders\BookingPlanner;
 use App\Services\Orders\Settlements;
 use App\Services\Posts\SlotLimit;
 use App\Services\Regular\OfficeRounds;
+use App\Services\Settings\Cutoffs;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -80,7 +81,7 @@ class MyBookingController extends Controller
                     'receive' => $o->receive,
                     'phone' => $o->isSelfPickup() && $o->status === OrderStatus::Booked ? $o->recipient()->phone : null,
                     'total_paisa' => $o->totalPaisa(),
-                    'can_decline' => $o->isOneOff() && $o->status === OrderStatus::Booked && $o->created_at->gt(now()->subMinutes(self::DECLINE_MINUTES)),
+                    'can_decline' => $o->isOneOff() && $o->status === OrderStatus::Booked && $o->created_at->gt(now()->subMinutes(Cutoffs::number('decline_minutes'))),
                     'can_hand' => $o->isSelfPickup() && $o->status === OrderStatus::Booked,
                     'plates' => $o->plates,
                     'status' => $o->status->value,

@@ -70,14 +70,17 @@
                                 :aria-checked="m.taking === opt.v"
                                 class="min-h-12 rounded-xl border-2 px-3 font-semibold"
                                 :class="m.taking === opt.v ? (opt.v ? 'border-leaf bg-leaf text-white' : 'border-chili bg-chili text-white') : 'border-rule bg-steel text-ink'"
-                                :disabled="busy === m.meal_slot"
+                                :disabled="busy === m.meal_slot || day.tomorrow.open === false"
                                 @click="setTomorrow(m, opt.v)"
                             >
                                 {{ opt.t }}
                             </button>
                         </div>
                     </div>
-                    <p class="mt-2 text-sm text-muted">রাত ১২টা পর্যন্ত বদলাতে পারবেন। কিছু না চাপলে খাবার আসবে।</p>
+                    <p v-if="day.tomorrow.open === false" class="mt-2 text-sm font-semibold text-chili">
+                        কালকের কথা আজ {{ day.tomorrow.until_of }} মধ্যে জানাতে হয়। এখন বদলাতে এলাকা ম্যানেজারকে ফোন করুন।
+                    </p>
+                    <p v-else class="mt-2 text-sm text-muted">{{ day.tomorrow.until || 'রাত ১২টা' }} পর্যন্ত বদলাতে পারবেন। কিছু না চাপলে খাবার আসবে।</p>
                 </template>
             </section>
 

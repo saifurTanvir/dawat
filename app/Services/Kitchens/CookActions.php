@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Otp\OtpPurpose;
 use App\Services\Push\Push;
+use App\Services\Settings\Cutoffs;
 use App\Support\Seo;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
@@ -26,6 +27,7 @@ class CookActions
     /** The most plates one post can grow to. */
     public const MAX_PLATES = 60;
 
+    /** Default only; the admin sets it (Cutoffs: decline_minutes). */
     public const DECLINE_MINUTES = 10;
 
     public function __construct(private readonly BookingPlanner $planner) {}
@@ -136,8 +138,8 @@ class CookActions
     public function decline(Order $order, bool $timeLimit = true): void
     {
         abort_unless($order->isOneOff(), 404);
-        if ($timeLimit && $order->created_at->lte(now()->subMinutes(self::DECLINE_MINUTES))) {
-            throw ValidationException::withMessages(['order' => '১০ মিনিট পেরিয়ে গেছে। দিতে না পারলে দাওয়াত টিম বা এলাকা ম্যানেজারকে জানান।']);
+        if ($timeLimit && $order->created_at->lte(now()->subMinutes(Cutoffs::number('decline_minutes')))) {
+            throw ValidationException::withMessages(['order' => Order::banglaDigits(Cutoffs::number('decline_minutes')).' মিনিট পেরিয়ে গেছে। দিতে না পারলে দাওয়াত টিম বা এলাকা ম্যানেজারকে জানান।']);
         }
 
         $this->planner->cancel($order, 'cook', 'গৃহিণী দিতে পারছেন না');

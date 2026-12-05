@@ -49,17 +49,18 @@
             <!-- Whole days off, from tomorrow -->
             <section class="mt-6 rounded-[var(--radius-plate)] bg-plate p-5" aria-labelledby="off-h">
                 <h2 id="off-h" class="font-semibold">কোনো দিন খাবার লাগবে না?</h2>
-                <p class="text-sm text-muted">দিন বন্ধ করলে দুই বেলার কোনো খাবার আসবে না। আগের দিন রাত ১২টার মধ্যে জানাতে হয়।</p>
+                <p class="text-sm text-muted">দিন বন্ধ করলে দুই বেলার কোনো খাবার আসবে না। আগের দিন {{ s.until_of || 'রাত ১২টার' }} মধ্যে জানাতে হয়।</p>
                 <ul class="mt-3 divide-y divide-rule">
                     <li v-for="d in s.days" :key="d.date" class="flex min-h-14 items-center justify-between gap-3 py-2">
                         <span :class="isMealDay(d) ? '' : 'text-muted'">
                             <span class="block font-semibold">{{ d.label }}</span>
                             <span v-if="!isMealDay(d)" class="text-xs">খাবারের বার না</span>
+                            <span v-else-if="d.locked" class="text-xs">{{ d.off ? 'খাবার আসবে না' : 'খাবার আসবে' }} · বদলানোর সময় শেষ</span>
                             <span v-else-if="d.off" class="text-xs font-semibold text-chili">খাবার আসবে না</span>
                             <span v-else class="text-xs text-leaf-deep">খাবার আসবে</span>
                         </span>
                         <button
-                            v-if="isMealDay(d)"
+                            v-if="isMealDay(d) && !d.locked"
                             type="button"
                             class="min-h-10 shrink-0 rounded-xl border-2 px-3 text-sm font-semibold"
                             :class="d.off ? 'border-leaf text-leaf-deep' : 'border-chili text-chili'"
