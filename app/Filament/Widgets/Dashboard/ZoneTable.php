@@ -26,6 +26,6 @@ class ZoneTable extends Widget
             $zones = array_values(array_filter($zones, fn ($z) => $z['key'] === $this->zone()));
         }
 
-        return ['zones' => $zones, 'isToday' => $this->isToday(), 'open' => $this->zone() !== null];
+        return ['day' => $this->isToday() ? null : 'yesterday', 'zones' => $zones, 'isToday' => $this->isToday(), 'open' => $this->zone() !== null];
     }
 }

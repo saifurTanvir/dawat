@@ -1,6 +1,7 @@
 @php($bn = fn ($n) => \App\Models\Order::banglaDigits((string) $n))
+@php($go = fn (string $list, ?int $zone = null, ?int $area = null) => \App\Filament\Pages\DashboardList::link($list, $zone, $day, null, $area))
 <x-filament-widgets::widget>
-    <x-filament::section>
+    <x-filament::section id="dw-zones">
         <x-slot name="heading">জোনের হিসাব</x-slot>
         <x-slot name="description">জোনে চাপ দিলে এলাকা ধরে ভাগ দেখাবে। বক্স গোনা হয় গৃহিণীর এলাকা ধরে; বাড্ডার এলাকাগুলো শুধু বাড্ডা জোনে।</x-slot>
         <style>
@@ -19,6 +20,7 @@
             .dw-z th, .dw-z td { padding: 6px 8px 6px 0; text-align: left; }
             .dw-z th { opacity: .65; font-weight: 500; }
             .dw-z tbody tr { border-top: 1px solid rgba(128, 128, 128, .2); }
+            .dw-z a.n { text-decoration: underline; text-underline-offset: 3px; color: inherit; }
         </style>
         <div class="dw-z">
             @forelse ($zones as $z)
@@ -28,13 +30,13 @@
                     <summary>
                         <div class="name"><span>{{ $z['name'] }}</span><span style="font-weight: 500; font-size: .8rem; opacity: .7">প্লেট ভরা {{ $bn($pct) }}% ▾</span></div>
                         <div class="nums">
-                            <span>গৃহিণী <b>{{ $bn($r['cooks']) }}</b></span>
-                            <span>গ্রাহক <b>{{ $bn($r['customers']) }}</b></span>
-                            <span>ম্যানেজার <b>{{ $bn($r['managers']) }}</b></span>
-                            <span>{{ $isToday ? 'আজ' : 'গতকাল' }} বক্স <b>{{ $bn($r['today']) }}</b></span>
-                            <span>পৌঁছেছে <b>{{ $bn($r['delivered']) }}</b></span>
-                            <span>বাকি <b @if ($r['left']) style="color: #d97706" @endif>{{ $bn($r['left']) }}</b></span>
-                            <span>কাল <b>{{ $bn($r['tomorrow']) }}</b></span>
+                            <a class="n" href="{{ $go('cooks', $z['key'] >= 0 ? $z['key'] : null) }}">গৃহিণী <b>{{ $bn($r['cooks']) }}</b></a>
+                            <a class="n" href="{{ $go('customers', $z['key'] >= 0 ? $z['key'] : null) }}">গ্রাহক <b>{{ $bn($r['customers']) }}</b></a>
+                            <a class="n" href="{{ $go('managers', $z['key'] >= 0 ? $z['key'] : null) }}">ম্যানেজার <b>{{ $bn($r['managers']) }}</b></a>
+                            <a class="n" href="{{ $go('boxes_total', $z['key'] >= 0 ? $z['key'] : null) }}">{{ $isToday ? 'আজ' : 'গতকাল' }} বক্স <b>{{ $bn($r['today']) }}</b></a>
+                            <a class="n" href="{{ $go('boxes_delivered', $z['key'] >= 0 ? $z['key'] : null) }}">পৌঁছেছে <b>{{ $bn($r['delivered']) }}</b></a>
+                            <a class="n" href="{{ $go('boxes_left', $z['key'] >= 0 ? $z['key'] : null) }}">বাকি <b @if ($r['left']) style="color: #d97706" @endif>{{ $bn($r['left']) }}</b></a>
+                            <a class="n" href="{{ $go('customers_tomorrow', $z['key'] >= 0 ? $z['key'] : null) }}">কাল <b>{{ $bn($r['tomorrow']) }}</b></a>
                         </div>
                         <div class="fill"><i class="{{ $pct >= 90 ? 'full' : '' }}" style="width: {{ $pct }}%"></i></div>
                     </summary>
@@ -44,9 +46,10 @@
                             <tbody>
                                 @foreach ($z['areas'] as $a)
                                     <tr>
-                                        <td>{{ $a['name'] }}</td><td>{{ $bn($a['cooks']) }}</td><td>{{ $bn($a['customers']) }}</td>
-                                        <td>{{ $bn($a['today']) }}</td><td>{{ $bn($a['delivered']) }}</td><td>{{ $bn($a['left']) }}</td>
-                                        <td>{{ $bn($a['cancelled']) }}</td><td>{{ $bn($a['tomorrow']) }}</td><td>{{ $bn($a['booked']) }}/{{ $bn($a['plates']) }}</td>
+                                        <td>{{ $a['name'] }}</td>
+                                        @foreach (['cooks' => 'cooks', 'customers' => 'customers', 'today' => 'boxes_total', 'delivered' => 'boxes_delivered', 'left' => 'boxes_left', 'cancelled' => 'boxes_cancelled', 'tomorrow' => 'customers_tomorrow'] as $f => $list)
+                                            <td><a class="n" href="{{ $go($list, null, $a['id']) }}">{{ $bn($a[$f]) }}</a></td>
+                                        @endforeach<td>{{ $bn($a['booked']) }}/{{ $bn($a['plates']) }}</td>
                                     </tr>
                                 @endforeach
                             </tbody>

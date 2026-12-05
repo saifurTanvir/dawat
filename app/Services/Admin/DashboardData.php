@@ -6,8 +6,8 @@ use App\Enums\CustomerStatus;
 use App\Enums\KitchenStatus;
 use App\Enums\MealSlot;
 use App\Enums\OrderStatus;
+use App\Filament\Pages\DashboardList;
 use App\Filament\Pages\Money;
-use App\Filament\Resources\Orders\OrderResource;
 use App\Filament\Support\Links;
 use App\Models\Area;
 use App\Models\Customer;
@@ -25,6 +25,7 @@ use App\Services\Orders\Settlements;
 use App\Services\Settings\Cutoffs;
 use App\Support\DhakaTime;
 use App\Support\Roles;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -89,33 +90,136 @@ class DashboardData
 
     // ---------- people ----------
 
+    /** Labels of the lists a dashboard number opens (F149 follow-up: "সবগুলো নম্বর ক্লিকেবল"). */
+    public const LISTS = [
+        'cooks' => 'অনুমোদিত গৃহিণী',
+        'cooks_pending' => 'অনুমোদনের অপেক্ষায় গৃহিণী',
+        'cooks_new' => 'এ সপ্তাহে নতুন গৃহিণী',
+        'cooks_no_menu' => 'রান্নার কথা জানাননি এমন গৃহিণী',
+        'cooks_off_tomorrow' => 'কাল খাবার দেবেন না এমন গৃহিণী',
+        'customers' => 'নিয়মিত গ্রাহক',
+        'customers_paused' => 'আজ বিরতিতে থাকা গ্রাহক',
+        'customers_waiting' => 'গৃহিণী খোঁজা বাকি এমন গ্রাহক',
+        'customers_new' => 'এ সপ্তাহে নতুন গ্রাহক',
+        'customers_off_tomorrow' => 'কাল খাবেন না বা বিরতিতে থাকা গ্রাহক',
+        'customers_tomorrow' => 'কাল যাঁদের বক্স যাবে',
+        'managers' => 'এলাকা ম্যানেজার',
+        'managers_today' => 'বক্স নিয়ে কাজ করছেন এমন এলাকা ম্যানেজার',
+        'managers_cash' => 'হাতে বেশি টাকা আছে এমন এলাকা ম্যানেজার',
+        'boxes_total' => 'সব বক্স',
+        'boxes_waiting' => 'রান্না চলছে এমন বক্স',
+        'boxes_ready' => 'রেডি, নেওয়া বাকি এমন বক্স',
+        'boxes_picked' => 'পথে থাকা বক্স',
+        'boxes_delivered' => 'পৌঁছেছে এমন বক্স',
+        'boxes_left' => 'এখনো পৌঁছায়নি এমন বক্স',
+        'boxes_cancelled' => 'বাতিল বা ব্যর্থ বক্স',
+        'boxes_self' => 'গ্রাহক নিজে নেবেন এমন বক্স',
+        'boxes_late' => 'অনেকক্ষণ রেডি, কেউ নেয়নি এমন বক্স',
+        'boxes_nocode' => 'কোড ছাড়া দেওয়া বক্স',
+    ];
+
+    /** Area ids for a list: one area if given, else the zone's, else null (all). @return list<int>|null */
+    public function scopeAreas(?int $zone, ?int $area = null): ?array
+    {
+        return $area !== null ? [$area] : $this->areaIds($zone);
+    }
+
+    /** Cooks behind a dashboard number. */
+    public function kitchenQuery(string $list, ?int $zone, ?int $area = null, ?string $slot = null): Builder
+    {
+        $areas = $this->scopeAreas($zone, $area);
+        $q = Kitchen::query()->when($areas !== null, fn ($q) => $q->whereIn('area_id', $areas));
+
+        return match ($list) {
+            'cooks_pending' => $q->where('status', KitchenStatus::Pending),
+            'cooks_new' => $q->where('status', KitchenStatus::Approved)->where('approved_at', '>=', now()->subDays(7)),
+            'cooks_no_menu' => $q->whereIn('id', collect($this->menus($zone))
+                ->when($slot !== null, fn ($c) => $c->only($slot))
+                ->flatMap(fn ($m) => collect($m['missing'])->map(fn ($r) => $r['kitchen']->id))->unique()->all()),
+            'cooks_off_tomorrow' => $q->whereIn('id', $this->cooksOffTomorrow($zone)->pluck('id')),
+            default => $q->where('status', KitchenStatus::Approved),
+        };
+    }
+
+    /** Regular customers behind a dashboard number. */
+    public function customerQuery(string $list, ?int $zone, string $date, ?int $area = null): Builder
+    {
+        $areas = $this->scopeAreas($zone, $area);
+        $q = Customer::query()->when($areas !== null, fn ($q) => $q->whereIn('area_id', $areas));
+        $tomorrow = now(DhakaTime::TZ)->addDay()->toDateString();
+
+        return match ($list) {
+            'customers_paused' => $q->where('status', CustomerStatus::Active)->whereIn('id', CustomerPause::covering($date)->select('customer_id')),
+            'customers_waiting' => $q->where('status', CustomerStatus::Waiting),
+            'customers_new' => $q->where('created_at', '>=', now()->subDays(7)),
+            'customers_off_tomorrow' => $q->where('status', CustomerStatus::Active)->where(fn ($w) => $w
+                ->whereIn('id', MealChoice::whereDate('service_date', $tomorrow)->where('choice', 'skip')->select('customer_id'))
+                ->orWhereIn('id', CustomerPause::covering($tomorrow)->select('customer_id'))),
+            // Counted where the cook is, like the boxes.
+            'customers_tomorrow' => Customer::query()->whereIn('id', $this->expectedOn($tomorrow, $areas)->pluck('customer_id')->unique()->all()),
+            default => $q->where('status', CustomerStatus::Active),
+        };
+    }
+
+    /** Area managers behind a dashboard number. */
+    public function managerQuery(string $list, ?int $zone, string $date, ?int $area = null): Builder
+    {
+        $areas = $this->scopeAreas($zone, $area);
+        $q = User::role(Roles::SHAHIDAR)->when($areas !== null, fn ($q) => $q->whereHas('shahidarAreas', fn ($a) => $a->whereIn('areas.id', $areas)));
+
+        return match ($list) {
+            'managers_today' => $q->whereIn('id', $this->orders($zone, $date)->whereNotNull('shahidar_id')->select('shahidar_id')),
+            'managers_cash' => $q->whereIn('id', app(Settlements::class)->shahidarCash()->filter(fn ($r) => $r['cash'] >= self::CASH_ALERT_PAISA)->map(fn ($r) => $r['shahidar']->id)->all()),
+            default => $q,
+        };
+    }
+
+    /** Boxes behind a dashboard number; $list is boxes_<step>. */
+    public function orderQuery(string $list, ?int $zone, string $date, ?string $slot = null, ?int $area = null): Builder
+    {
+        $areas = $this->scopeAreas($zone, $area);
+        $dead = [OrderStatus::Cancelled, OrderStatus::Failed];
+        $open = [OrderStatus::Booked, OrderStatus::Asking];
+        $q = Order::query()->whereDate('service_date', $date)
+            ->when($areas !== null, fn ($q) => $q->whereHas('kitchen', fn ($k) => $k->whereIn('area_id', $areas)))
+            ->when($slot !== null && MealSlot::tryFrom($slot), fn ($q) => $q->where('meal_slot', $slot));
+
+        return match ($list) {
+            'boxes_waiting' => $q->whereIn('status', $open)->whereNull('ready_at'),
+            'boxes_ready' => $q->whereIn('status', $open)->whereNotNull('ready_at'),
+            'boxes_picked' => $q->where('status', OrderStatus::PickedUp),
+            'boxes_delivered' => $q->where('status', OrderStatus::Delivered),
+            'boxes_left' => $q->whereNotIn('status', [...$dead, OrderStatus::Delivered]),
+            'boxes_cancelled' => $q->whereIn('status', $dead),
+            'boxes_self' => $q->where('receive', 'self')->whereNotIn('status', $dead),
+            'boxes_late' => $q->where('status', OrderStatus::Booked)->whereNotNull('shahidar_id')
+                ->where(fn ($w) => $w->whereNull('receive')->orWhere('receive', '!=', 'self'))
+                ->where('ready_at', '<=', now()->subMinutes(self::READY_WAIT_MINUTES)),
+            'boxes_nocode' => $q->where('status', OrderStatus::Delivered)->where('confirm_method', Delivery::BY_SHAHIDAR_TAP),
+            default => $q->whereNotIn('status', $dead),
+        };
+    }
+
     /** @return array{cooks: int, cooks_pending: int, cooks_new: int, customers: int, customers_waiting: int, customers_paused: int, customers_new: int, managers: int, managers_today: int, zones_live: int} */
     public function people(?int $zone, string $date): array
     {
-        $areas = $this->areaIds($zone);
-        $weekAgo = now()->subDays(7);
-        $kitchens = Kitchen::query()->when($areas !== null, fn ($q) => $q->whereIn('area_id', $areas));
-        $customers = Customer::query()->when($areas !== null, fn ($q) => $q->whereIn('area_id', $areas));
-        $managers = User::role(Roles::SHAHIDAR)->when($areas !== null, fn ($q) => $q->whereHas('shahidarAreas', fn ($a) => $a->whereIn('areas.id', $areas)));
-        $pausedToday = CustomerPause::covering($date)->pluck('customer_id')->unique();
-
         $liveZones = collect($this->zoneOfArea())->only(
             Kitchen::where('status', KitchenStatus::Approved)->pluck('area_id')
                 ->merge(Customer::where('status', CustomerStatus::Active)->pluck('area_id'))->filter()->unique()->all()
         )->unique()->count();
 
-        return [
-            'cooks' => (clone $kitchens)->where('status', KitchenStatus::Approved)->count(),
-            'cooks_pending' => (clone $kitchens)->where('status', KitchenStatus::Pending)->count(),
-            'cooks_new' => (clone $kitchens)->where('status', KitchenStatus::Approved)->where('approved_at', '>=', $weekAgo)->count(),
-            'customers' => (clone $customers)->where('status', CustomerStatus::Active)->count(),
-            'customers_waiting' => (clone $customers)->where('status', CustomerStatus::Waiting)->count(),
-            'customers_paused' => (clone $customers)->where('status', CustomerStatus::Active)->whereIn('id', $pausedToday)->count(),
-            'customers_new' => (clone $customers)->where('created_at', '>=', $weekAgo)->count(),
-            'managers' => (clone $managers)->count(),
-            'managers_today' => $this->orders($zone, $date)->whereNotNull('shahidar_id')->distinct()->count('shahidar_id'),
-            'zones_live' => $zone === null ? $liveZones : 1,
-        ];
+        $out = [];
+        foreach (['cooks', 'cooks_pending', 'cooks_new'] as $k) {
+            $out[$k] = $this->kitchenQuery($k, $zone)->count();
+        }
+        foreach (['customers', 'customers_waiting', 'customers_paused', 'customers_new'] as $k) {
+            $out[$k] = $this->customerQuery($k, $zone, $date)->count();
+        }
+        foreach (['managers', 'managers_today'] as $k) {
+            $out[$k] = $this->managerQuery($k, $zone, $date)->count();
+        }
+
+        return $out + ['zones_live' => $zone === null ? $liveZones : 1];
     }
 
     /** Plates cooks give per meal vs plates promised to regular customers. @return array<string, array{label: string, capacity: int, booked: int, free: int}> */
@@ -226,17 +330,43 @@ class DashboardData
     public function tomorrow(?int $zone): array
     {
         $date = now(DhakaTime::TZ)->addDay()->toDateString();
-        $areas = $this->areaIds($zone);
-        $active = Customer::where('status', CustomerStatus::Active)->when($areas !== null, fn ($q) => $q->whereIn('area_id', $areas))->pluck('id');
-        $off = MealChoice::whereDate('service_date', $date)->where('choice', 'skip')->whereIn('customer_id', $active)->pluck('customer_id')
-            ->merge(CustomerPause::covering($date)->whereIn('customer_id', $active)->pluck('customer_id'))->unique();
-        $cooksOff = $this->cooksWithCustomers($zone)->reject(fn (Kitchen $k) => CookDay::serving($k, $date));
 
         return [
-            'customers_off' => $off->count(),
-            'cooks_off' => $cooksOff->count(),
-            'boxes' => $this->boxesOn($zone, $date),
+            'customers_off' => $this->customerQuery('customers_off_tomorrow', $zone, $date)->count(),
+            'cooks_off' => $this->cooksOffTomorrow($zone)->count(),
+            'boxes' => $this->expectedOn($date, $this->areaIds($zone))->count(),
         ];
+    }
+
+    /** Cooks with regular customers who said they will not cook tomorrow. @return Collection<int, Kitchen> */
+    public function cooksOffTomorrow(?int $zone): Collection
+    {
+        $tomorrow = now(DhakaTime::TZ)->addDay()->toDateString();
+
+        return $this->cooksWithCustomers($zone)->reject(fn (Kitchen $k) => CookDay::serving($k, $tomorrow))->values();
+    }
+
+    /**
+     * One pairing per box due on a day (a customer with lunch and dinner counts twice),
+     * from cooks in these areas who are serving.
+     *
+     * @param  list<int>|null  $areas
+     * @return Collection<int, Pairing>
+     */
+    public function expectedOn(string $date, ?array $areas): Collection
+    {
+        $planner = app(BookingPlanner::class);
+        $kitchens = Kitchen::where('status', KitchenStatus::Approved)->whereIn('id', Pairing::open()->select('kitchen_id'))
+            ->when($areas !== null, fn ($q) => $q->whereIn('area_id', $areas))->get()
+            ->filter(fn (Kitchen $k) => CookDay::serving($k, $date));
+        $out = collect();
+        foreach ($kitchens as $k) {
+            foreach (self::SLOTS as $slot) {
+                $out = $out->merge($planner->expected($k, $slot, $date));
+            }
+        }
+
+        return $out;
     }
 
     // ---------- zones table ----------
@@ -326,7 +456,7 @@ class DashboardData
                 foreach ($fields as $f) {
                     $sum[$f] += $row[$f];
                 }
-                $areas[] = ['name' => $areaNames[$areaId] ?? '—'] + $row;
+                $areas[] = ['id' => $areaId, 'name' => $areaNames[$areaId] ?? '—'] + $row;
             }
             usort($areas, fn ($a, $b) => [$b['customers'], $b['cooks']] <=> [$a['customers'], $a['cooks']]);
             $out[] = ['key' => $z, 'name' => $names[$z] ?? 'অন্য এলাকা', 'row' => $sum + ['managers' => $data['managers'] ?? 0], 'areas' => $areas];
@@ -355,7 +485,7 @@ class DashboardData
                 $names = $missing->take(4)->map(fn ($r) => $r['kitchen']->display_name)->implode(', ').($missing->count() > 4 ? ' ও আরও '.Order::banglaDigits($missing->count() - 4).' জন' : '');
                 $items[] = ['kind' => 'menu', 'title' => Order::banglaDigits($missing->count()).' জন গৃহিণী '.self::ofSlot($slot).' রান্নার কথা জানাননি',
                     'detail' => $names.' · '.Order::banglaDigits($missing->sum('people')).' জন গ্রাহক অপেক্ষায় · শেষ সময় ছিল '.Cutoffs::clock('menu_until'),
-                    'url' => $missing->count() === 1 ? Links::kitchen($missing->first()['kitchen']->id) : null];
+                    'url' => DashboardList::link('cooks_no_menu', $zone, null, $slot)];
             }
         }
 
@@ -365,7 +495,7 @@ class DashboardData
             ->with(['kitchen:id,display_name', 'shahidar:id,name'])->get();
         if ($late->count() > 3) {
             $items[] = ['kind' => 'late', 'title' => Order::banglaDigits($late->count()).'টা বক্স '.Order::banglaDigits(self::READY_WAIT_MINUTES).' মিনিটের বেশি রেডি, কেউ নিতে আসেনি',
-                'detail' => $late->pluck('shahidar.name')->filter()->unique()->map(fn ($n) => 'এলাকা ম্যানেজার '.$n)->implode(', '), 'url' => null];
+                'detail' => $late->pluck('shahidar.name')->filter()->unique()->map(fn ($n) => 'এলাকা ম্যানেজার '.$n)->implode(', '), 'url' => DashboardList::link('boxes_late', $zone)];
             $late = collect();
         }
         foreach ($late as $o) {
@@ -377,7 +507,7 @@ class DashboardData
         $noCode = $this->orders($zone, $today)->where('status', OrderStatus::Delivered)->where('confirm_method', Delivery::BY_SHAHIDAR_TAP)->count();
         if ($noCode > 0) {
             $items[] = ['kind' => 'nocode', 'title' => 'আজ '.Order::banglaDigits($noCode).'টা বক্স কোড ছাড়া দেওয়া হয়েছে',
-                'detail' => 'গ্রাহক সত্যি পেয়েছেন কিনা একবার ফোনে জেনে নিন।', 'url' => rescue(fn () => OrderResource::getUrl('index'), null, false)];
+                'detail' => 'গ্রাহক সত্যি পেয়েছেন কিনা একবার ফোনে জেনে নিন।', 'url' => DashboardList::link('boxes_nocode', $zone)];
         }
 
         foreach (app(Settlements::class)->shahidarCash() as $row) {
@@ -388,7 +518,7 @@ class DashboardData
         }
 
         $tomorrow = now(DhakaTime::TZ)->addDay()->toDateString();
-        foreach ($this->cooksWithCustomers($zone)->reject(fn (Kitchen $k) => CookDay::serving($k, $tomorrow)) as $k) {
+        foreach ($this->cooksOffTomorrow($zone) as $k) {
             $people = Pairing::open()->where('kitchen_id', $k->id)->count();
             $items[] = ['kind' => 'off', 'title' => $k->display_name.' কাল খাবার দেবেন না',
                 'detail' => Order::banglaDigits($people).' জন নিয়মিত গ্রাহকের জন্য অন্য ব্যবস্থা লাগবে।', 'url' => Links::kitchen($k->id)];
@@ -460,18 +590,5 @@ class DashboardData
     private function servingKitchens(?int $zone, string $date): Collection
     {
         return $this->cooksWithCustomers($zone)->filter(fn (Kitchen $k) => CookDay::serving($k, $date))->values();
-    }
-
-    private function boxesOn(?int $zone, string $date): int
-    {
-        $planner = app(BookingPlanner::class);
-        $n = 0;
-        foreach ($this->servingKitchens($zone, $date) as $k) {
-            foreach (self::SLOTS as $slot) {
-                $n += $planner->expected($k, $slot, $date)->count();
-            }
-        }
-
-        return $n;
     }
 }

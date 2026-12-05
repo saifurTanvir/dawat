@@ -26,6 +26,8 @@ class TodayBoard extends Widget
 
         return [
             'isToday' => $today,
+            'zone' => $this->zone(),
+            'day' => $today ? null : 'yesterday',
             'zoneName' => $this->zoneName(),
             'funnel' => $d->funnel($this->zone(), $this->day()),
             'menus' => $today ? $d->menus($this->zone()) : null,

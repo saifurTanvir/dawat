@@ -6,6 +6,7 @@ use App\Enums\CustomerStatus;
 use App\Enums\KitchenStatus;
 use App\Enums\MealSlot;
 use App\Enums\OrderStatus;
+use App\Filament\Pages\DashboardList;
 use App\Filament\Widgets\Dashboard\AttentionNow;
 use App\Filament\Widgets\Dashboard\PeopleCards;
 use App\Filament\Widgets\Dashboard\TodayBoard;
@@ -159,5 +160,39 @@ class DashboardOverviewTest extends TestCase
         Livewire::test(AttentionNow::class)->assertOk();
 
         $this->get('/admin/stats')->assertOk()->assertSeeLivewire(DawatStats::class);
+    }
+
+    public function test_every_number_opens_its_list(): void
+    {
+        $this->order(OrderStatus::Booked, ['ready_at' => now()->subMinutes(45)]);
+        $this->order(OrderStatus::Delivered, ['confirm_method' => Delivery::BY_SHAHIDAR_TAP]);
+        $zone = $this->baddaZone();
+
+        foreach (array_keys(DashboardData::LISTS) as $list) {
+            $this->get(DashboardList::link($list, $zone, null, 'lunch'))->assertOk()->assertSee(DashboardData::LISTS[$list]);
+        }
+
+        // The rows are the ones the number counted.
+        Livewire::withQueryParams(['list' => 'boxes_late', 'zone' => $zone])->test(DashboardList::class)
+            ->assertCountTableRecords(1)->assertSee($this->kitchen->display_name);
+        Livewire::withQueryParams(['list' => 'cooks_pending'])->test(DashboardList::class)->assertCountTableRecords(1);
+        Livewire::withQueryParams(['list' => 'customers_waiting'])->test(DashboardList::class)->assertCountTableRecords(1);
+        Livewire::withQueryParams(['list' => 'cooks_no_menu', 'slot' => 'lunch'])->test(DashboardList::class)->assertCountTableRecords(1);
+        Livewire::withQueryParams(['list' => 'managers_today'])->test(DashboardList::class)->assertCountTableRecords(1);
+        Livewire::withQueryParams(['list' => 'boxes_delivered', 'day' => 'yesterday'])->test(DashboardList::class)->assertCountTableRecords(0);
+
+        // The dashboard links to them.
+        Livewire::test(TodayBoard::class, ['pageFilters' => ['zone' => (string) $zone]])
+            ->assertSee(e(DashboardList::link('boxes_ready', $zone, null, 'lunch')), false);
+        Livewire::test(PeopleCards::class)->assertSee(e(DashboardList::link('cooks_pending')), false);
+        Livewire::test(ZoneTable::class)->assertSee(e(DashboardList::link('customers', $zone)), false);
+        $this->assertSame(DashboardList::link('boxes_nocode', null), collect(app(DashboardData::class)->attention(null))->firstWhere('kind', 'nocode')['url']);
+    }
+
+    public function test_lists_are_closed_to_staff_without_the_feature(): void
+    {
+        $staff = User::factory()->create();
+        $this->actingAs($staff);
+        $this->get(DashboardList::getUrl(['list' => 'customers']))->assertForbidden();
     }
 }
