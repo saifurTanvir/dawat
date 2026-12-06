@@ -1,0 +1,49 @@
+name: Live errors
+
+# Read-only look at the live app when something breaks: the last errors in the Laravel log
+# (class, first line, file:line only — long digit runs masked, no request data) and how long each
+# dashboard number takes. Nothing is changed on the server.
+on:
+  workflow_dispatch:
+
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 15
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '/var/www/dawat' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          key="$(printf '%s' "$DEPLOY_SSH_KEY" | tr -d '\r')"
+          case "$key" in
+            *"-----BEGIN"*) printf '%s\n' "$key" > ~/.ssh/deploy_key ;;
+            *) printf '%s' "$key" | tr -d ' \n' | base64 -d > ~/.ssh/deploy_key 2>/dev/null || true ;;
+          esac
+          chmod 600 ~/.ssh/deploy_key
+          if [ -n "$DEPLOY_KNOWN_HOSTS" ]; then printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts; else ssh-keyscan -p "$DEPLOY_PORT" -H "$DEPLOY_HOST" > ~/.ssh/known_hosts; fi
+          chmod 600 ~/.ssh/known_hosts
+      - name: Last errors and dashboard timings
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" "cd $DEPLOY_PATH/current && bash -s" <<'SH'
+          echo "== last errors (newest last)"
+          ls -1t storage/logs/*.log 2>/dev/null | head -2 | tac | xargs -r cat \
+            | grep -E '^\[[0-9-]+ [0-9:]+\] [a-z]+\.(ERROR|CRITICAL|ALERT|EMERGENCY)' \
+            | sed -E 's/\{.*$//; s/[0-9]{6,}/#/g' | cut -c1-260 | tail -25
+          echo "== php limits"
+          php -r 'echo "cli max_execution_time=", ini_get("max_execution_time"), " memory_limit=", ini_get("memory_limit"), PHP_EOL;'
+          grep -hE '^(request_terminate_timeout|max_execution_time)' /etc/php/*/fpm/pool.d/*.conf /etc/php/*/fpm/php.ini 2>/dev/null | head -4
+          echo "== dashboard timings"
+          SH
+          scp -i ~/.ssh/deploy_key -P "$DEPLOY_PORT" -q deploy/ops-dashboard-check.php "$DEPLOY_USER@$DEPLOY_HOST:/tmp/dawat-dashboard-check.php"
+          ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd $DEPLOY_PATH/current && cp /tmp/dawat-dashboard-check.php deploy/ops-dashboard-check.php.tmp && php -d max_execution_time=120 deploy/ops-dashboard-check.php.tmp; rm -f deploy/ops-dashboard-check.php.tmp /tmp/dawat-dashboard-check.php"
