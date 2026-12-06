@@ -85,6 +85,14 @@ class DashboardOverviewTest extends TestCase
         $this->assertSame(1, $zones[0]['row']['managers']);
     }
 
+    public function test_zone_table_survives_cooks_with_no_area(): void
+    {
+        // Live, 6 Dec: approved cooks without an area broke the zone card ("" as an area id).
+        Kitchen::factory()->approved()->create(['area_id' => null, 'daily_plates' => 2]);
+        $zones = app(DashboardData::class)->zoneTable('2026-12-05');
+        $this->assertNotEmpty($zones);
+    }
+
     public function test_people_and_capacity(): void
     {
         $data = app(DashboardData::class);
