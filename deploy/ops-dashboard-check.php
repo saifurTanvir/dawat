@@ -1,13 +1,18 @@
 <?php
+
+use App\Services\Admin\DashboardData;
+use App\Support\DhakaTime;
+use Illuminate\Contracts\Console\Kernel;
+
 // Live dashboard check (run by the "Live errors" workflow, read-only): times every number the admin
 // dashboard asks for and shows which one fails. Prints only names, seconds and error class/line —
 // never data. php deploy/ops-dashboard-check.php  (from the release folder)
 require __DIR__.'/../vendor/autoload.php';
 $app = require __DIR__.'/../bootstrap/app.php';
-$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+$app->make(Kernel::class)->bootstrap();
 
-$d = app(App\Services\Admin\DashboardData::class);
-$today = now(App\Support\DhakaTime::TZ)->toDateString();
+$d = app(DashboardData::class);
+$today = now(DhakaTime::TZ)->toDateString();
 $checks = [
     'people' => fn () => $d->people(null, $today),
     'capacity' => fn () => $d->capacity(null),
