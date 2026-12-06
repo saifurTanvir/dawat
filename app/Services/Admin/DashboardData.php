@@ -399,7 +399,9 @@ class DashboardData
         }
 
         $byArea = [];
-        $add = function (?int $areaId, string $field, int $n = 1) use (&$byArea) {
+        // Live has cooks and customers with no area: grouped keys then come back as "" — count them nowhere.
+        $add = function (int|string|null $areaId, string $field, int $n = 1) use (&$byArea) {
+            $areaId = (int) $areaId;
             if ($areaId) {
                 $byArea[$areaId][$field] = ($byArea[$areaId][$field] ?? 0) + $n;
             }
