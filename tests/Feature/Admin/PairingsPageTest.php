@@ -12,6 +12,7 @@ use App\Models\Pairing;
 use App\Models\User;
 use App\Services\Admin\DashboardData;
 use App\Support\Roles;
+use Filament\Pages\Dashboard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -58,6 +59,8 @@ class PairingsPageTest extends TestCase
         Livewire::test(PairingsPage::class)
             ->assertCanSeeTableRecords([$this->paired])->assertCountTableRecords(1)
             ->assertSee('সালমার রান্নাঘর')->assertSee('করিম')
+            ->assertTableActionVisible('cookDetails', $this->paired)
+
             ->set('tab', 'unpaired')
             ->assertCountTableRecords(2)->assertCanSeeTableRecords([$this->waiting])
             ->assertTableActionExists('pair', record: $this->waiting);
@@ -80,5 +83,20 @@ class PairingsPageTest extends TestCase
     {
         $this->actingAs(User::factory()->create());
         $this->get(PairingsPage::getUrl())->assertForbidden();
+    }
+
+    public function test_cook_details_card(): void
+    {
+        $card = (string) (new \ReflectionMethod(PairingsPage::class, 'cookCard'))->invoke(null, $this->kitchen);
+        $this->assertStringContainsString('বাসার ঠিকানা', $card);
+        $this->assertStringContainsString('নিয়মিত গ্রাহক (১)', $card);
+        $this->assertStringContainsString('করিম', $card);
+        $this->assertStringNotContainsString('lat', $card);
+    }
+
+    public function test_it_is_the_first_link_in_the_menu(): void
+    {
+        $this->assertNull(PairingsPage::getNavigationGroup());
+        $this->assertLessThan(Dashboard::getNavigationSort(), PairingsPage::getNavigationSort());
     }
 }

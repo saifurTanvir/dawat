@@ -33,8 +33,15 @@ class Impersonate
         return $actor->isShahidar() && $target->kitchen !== null && ShahidarController::worksWith($actor, $target->kitchen);
     }
 
-    /** Returns the URL that opens the app as $target (one-time). */
-    public function start(User $actor, User $target): string
+    /** Which side of the app to open someone in, when they have more than one. */
+    public const MODES = ['customer', 'cook', 'shahidar'];
+
+    /**
+     * Returns the URL that opens the app as $target (one-time). $mode — owner, 8 Dec: the
+     * side you came from decides (a customer's page opens the customer app even when the
+     * same number is a cook too).
+     */
+    public function start(User $actor, User $target, ?string $mode = null): string
     {
         if (! self::canOpen($actor, $target)) {
             throw ValidationException::withMessages(['target' => 'এই মানুষের অ্যাপ আপনি খুলতে পারবেন না।']);
@@ -48,7 +55,7 @@ class Impersonate
             'ends_at' => now()->addMinutes(self::MINUTES),
         ]);
 
-        return url('/as/'.$code);
+        return url('/as/'.$code).(in_array($mode, self::MODES, true) ? '?as='.$mode : '');
     }
 
     /** Exchanges the one-time code for an API token of the target. */

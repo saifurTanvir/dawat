@@ -149,7 +149,7 @@ class ShahidarResource extends Resource
             ])
             ->recordActions([
                 // F158 (owner, 7 Dec): open his app straight from the list, as on his page.
-                ViewAsAction::make(fn (User $u) => $u, 'অ্যাপ দেখুন'),
+                ViewAsAction::make(fn (User $u) => $u, 'অ্যাপ দেখুন', 'shahidar'),
                 RemarkActions::add(fn (User $u) => $u),
                 EditAction::make(),
                 CloneActions::shahidar(), // F155

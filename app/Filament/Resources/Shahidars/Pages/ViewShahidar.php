@@ -23,6 +23,6 @@ class ViewShahidar extends ViewRecord
 
     protected function getHeaderActions(): array
     {
-        return [ViewAsAction::make(fn ($record) => $record, 'এলাকা ম্যানেজারের অ্যাপ দেখুন'), LoginHelpActions::group(fn ($record) => $record), RemarkActions::add(fn ($record) => $record), EditAction::make(), CloneActions::shahidar(), RemovalActions::removeShahidar()];
+        return [ViewAsAction::make(fn ($record) => $record, 'এলাকা ম্যানেজারের অ্যাপ দেখুন', 'shahidar'), LoginHelpActions::group(fn ($record) => $record), RemarkActions::add(fn ($record) => $record), EditAction::make(), CloneActions::shahidar(), RemovalActions::removeShahidar()];
     }
 }

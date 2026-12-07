@@ -46,7 +46,7 @@ class ImpersonationTest extends TestCase
 
     private function claim(string $url): string
     {
-        return $this->postJson('/api/v1/impersonate/claim', ['code' => basename($url)])->assertOk()->json('token');
+        return $this->postJson('/api/v1/impersonate/claim', ['code' => basename((string) parse_url($url, PHP_URL_PATH))])->assertOk()->json('token');
     }
 
     public function test_who_may_open_whose_app(): void
@@ -66,7 +66,7 @@ class ImpersonationTest extends TestCase
         Queue::fake();
         $url = app(Impersonate::class)->start($this->admin, $this->kitchen->user);
         $token = $this->claim($url);
-        $this->postJson('/api/v1/impersonate/claim', ['code' => basename($url)])->assertUnprocessable();
+        $this->postJson('/api/v1/impersonate/claim', ['code' => basename((string) parse_url($url, PHP_URL_PATH))])->assertUnprocessable();
         Queue::assertPushed(SendWebPush::class, fn ($j) => $j->userId === $this->kitchen->user_id && str_contains($j->title, 'দাওয়াত টিম (রাশেদ)'));
 
         $this->withToken($token)->getJson('/api/v1/me')
@@ -115,5 +115,15 @@ class ImpersonationTest extends TestCase
         Livewire::test(ViewShahidar::class, ['record' => $this->shahidar->id])->callAction('viewAs')->assertNotified();
         Livewire::test(ManageShahidars::class)->callTableAction('viewAs', $this->shahidar)->assertNotified();
         $this->assertSame(2, Impersonation::where('target_id', $this->shahidar->id)->count());
+    }
+
+    public function test_the_side_opened_follows_the_page_it_came_from(): void
+    {
+        // Owner, 8 Dec: one number, both a cook and a customer — the customer's page opens the customer app.
+        $imp = app(Impersonate::class);
+        $this->assertStringEndsWith('?as=customer', $imp->start($this->admin, $this->kitchen->user, 'customer'));
+        $this->assertStringEndsWith('?as=cook', $imp->start($this->admin, $this->kitchen->user, 'cook'));
+        $this->assertStringNotContainsString('?as=', $imp->start($this->admin, $this->kitchen->user, 'boss'));
+        $this->assertStringNotContainsString('?as=', $imp->start($this->admin, $this->kitchen->user));
     }
 }

@@ -58,7 +58,7 @@ class ViewKitchen extends ViewRecord
             LoginHelpActions::group(fn ($record) => $record->user),
             ActionGroup::make([
                 PostForCookActions::postFor(),
-                ViewAsAction::make(fn ($record) => $record->user, 'গৃহিণীর অ্যাপ দেখুন'),
+                ViewAsAction::make(fn ($record) => $record->user, 'গৃহিণীর অ্যাপ দেখুন', 'cook'),
                 PinLinkActions::make(), // F68
                 PinLinkActions::renew(), // F76
                 RemarkActions::add(fn ($record) => $record->user),

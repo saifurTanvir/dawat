@@ -50,9 +50,10 @@ class PairingsPage extends Page implements HasTable
 
     protected static ?string $title = 'গ্রাহক–গৃহিণী জুটি';
 
-    protected static string|UnitEnum|null $navigationGroup = 'নিয়মিত খাবার';
+    // Owner, 8 Dec: the first link in the menu, above every group.
+    protected static string|UnitEnum|null $navigationGroup = null;
 
-    protected static ?int $navigationSort = 0;
+    protected static ?int $navigationSort = -3;
 
     /** "paired" or "unpaired" */
     #[Url]
@@ -110,12 +111,57 @@ class PairingsPage extends Page implements HasTable
     {
         $line = e(collect([$c->user?->phone, $c->area?->name, $c->company?->name])->filter()->implode(' · '));
         if ($paired && $c->pairing) {
-            $line .= '<br><span style="font-weight: 600">🍲 '.e($c->pairing->kitchen?->display_name ?? '—').'</span>'
+            $cook = e($c->pairing->kitchen?->display_name ?? '—');
+            $url = Links::kitchen($c->pairing->kitchen_id);
+            $line .= '<br><span style="font-weight: 600">🍲 '.($url ? '<a href="'.e($url).'" style="text-decoration: underline">'.$cook.'</a>' : $cook).'</span>'
                 .($c->pairing->shahidar ? ' · 🛵 '.e($c->pairing->shahidar->name) : '')
                 .(($d = self::distance($c)) ? ' · '.e($d) : '');
         }
 
         return new HtmlString($line);
+    }
+
+    /** F165 (owner, 8 Dec): the cook's details right here, as the customer's are. */
+    private static function cookDetailsAction(): Action
+    {
+        return Action::make('cookDetails')
+            ->label('গৃহিণী')
+            ->icon(Heroicon::OutlinedUser)
+            ->color('gray')
+            ->visible(fn (Customer $c) => $c->pairing?->kitchen !== null)
+            ->slideOver()
+            ->modalHeading(fn (Customer $c) => $c->pairing->kitchen->display_name)
+            ->modalDescription(fn (Customer $c) => 'যিনি '.($c->user?->name ?? 'এই গ্রাহক').'-কে খাবার দেন')
+            ->modalContent(fn (Customer $c) => self::cookCard($c->pairing->kitchen))
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('বন্ধ করুন')
+            ->extraModalFooterActions(fn (Customer $c) => [
+                Action::make('openCook')->label('গৃহিণীর পুরো পাতা')->icon(Heroicon::OutlinedArrowTopRightOnSquare)
+                    ->url(Links::kitchen($c->pairing->kitchen_id)),
+            ]);
+    }
+
+    private static function cookCard(Kitchen $k): HtmlString
+    {
+        $k->loadMissing(['user', 'area', 'phones']);
+        $bn = fn ($n) => Order::banglaDigits((string) $n);
+        $customers = Customer::query()->whereHas('pairings', fn ($p) => $p->whereNull('ended_at')->where('kitchen_id', $k->id))
+            ->with(['user:id,name,phone', 'area:id,name'])->get();
+        $managers = User::query()->whereIn('id', Pairing::open()->where('kitchen_id', $k->id)->select('shahidar_id'))->get(['id', 'name', 'phone']);
+        $tel = fn (?string $p) => $p ? '<a href="tel:+'.e(PhoneNumber::international($p)).'" style="text-decoration: underline">'.e($p).'</a>' : '—';
+        $row = fn (string $label, string $html) => '<div style="display: flex; gap: 12px; padding: 7px 0; border-top: 1px solid rgba(128,128,128,.2)"><div style="min-width: 7.5rem; opacity: .7">'.e($label).'</div><div style="flex: 1">'.$html.'</div></div>';
+
+        $html = $row('নাম', e($k->user?->name ?? '—'))
+            .$row('মোবাইল', $tel($k->user?->phone))
+            .$row('আরও নম্বর', $k->phones->isEmpty() ? '—' : $k->phones->map(fn ($p) => $tel($p->phone).($p->note ? ' ('.e($p->note).')' : '').' · '.e(collect([$p->whatsapp ? 'WhatsApp' : null, $p->calls ? 'কল' : null])->filter()->implode(', ')))->implode('<br>'))
+            .$row('অবস্থা', e($k->status?->getLabel() ?? (string) $k->status?->value))
+            .$row('এলাকা', e($k->area?->name ?? '—'))
+            .$row('বাসার ঠিকানা', e($k->pickup_address ?: '—'))
+            .$row('দিনে প্লেট', $bn($k->platesPerDay()).' (প্রতি বেলা)')
+            .$row('এলাকা ম্যানেজার', $managers->isEmpty() ? '—' : $managers->map(fn ($m) => e($m->name).' · '.$tel($m->phone))->implode('<br>'))
+            .$row('নিয়মিত গ্রাহক ('.$bn($customers->count()).')', $customers->map(fn (Customer $c) => e($c->user?->name ?? '—').' <span style="opacity: .7">· '.e($c->area?->name ?? '').'</span>')->implode('<br>') ?: '—');
+
+        return new HtmlString('<div style="font-size: .9rem">'.$html.'</div>');
     }
 
     /** Rounded distance between her home and the cook's — admin only, never coordinates. */
@@ -206,6 +252,7 @@ class PairingsPage extends Page implements HasTable
                     Action::make('callCook')->label('গৃহিণীকে কল')->icon(Heroicon::OutlinedPhone)->url(fn (Customer $c) => self::tel($c->pairing?->kitchen?->user?->phone)),
                     Action::make('callManager')->label('এলাকা ম্যানেজারকে কল')->icon(Heroicon::OutlinedPhone)->url(fn (Customer $c) => self::tel($c->pairing?->shahidar?->phone)),
                 ])->label('কল')->icon(Heroicon::OutlinedPhone)->color('success')->button(),
+                self::cookDetailsAction(),
                 CustomerResource::pairAction(),
             ]);
     }

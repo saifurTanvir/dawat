@@ -42,6 +42,6 @@ class ImpersonationController extends Controller
     {
         abort_unless($request->user()->isShahidar() && ShahidarController::worksWith($request->user(), $kitchen), 404);
 
-        return response()->json(['url' => $impersonate->start($request->user(), $kitchen->user)]);
+        return response()->json(['url' => $impersonate->start($request->user(), $kitchen->user, 'cook')]);
     }
 }

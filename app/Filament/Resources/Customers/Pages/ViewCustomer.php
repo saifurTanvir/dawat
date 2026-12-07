@@ -17,7 +17,7 @@ class ViewCustomer extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
-            ViewAsAction::make(fn ($record) => $record->user, 'গ্রাহকের অ্যাপ দেখুন'),
+            ViewAsAction::make(fn ($record) => $record->user, 'গ্রাহকের অ্যাপ দেখুন', 'customer'),
             LoginHelpActions::group(fn ($record) => $record->user),
             RemarkActions::add(fn ($record) => $record->user),
             CustomerResource::pairAction(),

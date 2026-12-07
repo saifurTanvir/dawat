@@ -13,7 +13,7 @@
 import { onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { errorMessage } from '@/lib/api';
-import { rememberMode } from '@/lib/mode';
+import { availableModes, MODES, rememberMode } from '@/lib/mode';
 import { useAuthStore } from '@/stores/auth';
 
 const route = useRoute();
@@ -26,6 +26,14 @@ onMounted(async () => {
     try {
         const user = await auth.startImpersonation(String(route.params.code));
         const roles = user.roles ?? [];
+        // Owner, 8 Dec: the admin page it was opened from decides the side — a customer's page
+        // opens the customer app even when the same number is also a cook.
+        const asked = String(route.query.as ?? '');
+        if (MODES[asked] && availableModes(user).includes(asked)) {
+            rememberMode(asked);
+            router.replace(asked === 'customer' ? (user.is_regular ? '/regular' : '/') : MODES[asked].home);
+            return;
+        }
         const to = user.kitchen ? '/cook' : roles.includes('shahidar') ? '/shahidar' : '/regular';
         rememberMode(to === '/cook' ? 'cook' : to === '/shahidar' ? 'shahidar' : 'customer');
         router.replace(to);
