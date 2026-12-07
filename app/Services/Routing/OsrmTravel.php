@@ -35,7 +35,7 @@ class OsrmTravel implements TravelTimes
     public function matrix(array $points): array
     {
         $n = count($points);
-        $factor = max(0.2, (float) config('dawat.rounds.time_factor', 1.0));
+        $factor = max(0.2, TimeFactor::get());
         $keys = array_map(fn (GeoPoint $p) => sprintf('%.5f,%.5f', $p->lng, $p->lat), $points);
 
         // 1) What we already know.

@@ -2,11 +2,12 @@ name: Build road map
 
 # F134: builds the Dhaka road map for the office-round router (OSRM) from
 # OpenStreetMap — free — and copies it to the server, where dawat-osrm restarts
-# on it (deploy/setup-osrm.sh). Runs on the 3rd of every month, or by hand.
+# on it (deploy/setup-osrm.sh). Runs on the 3rd and 10th of every month, or by hand.
 on:
   workflow_dispatch:
   schedule:
     - cron: '17 21 3 * *' # 3rd, 03:17 Dhaka
+    - cron: '17 21 10 * *' # and the 10th — a second chance if the 3rd failed (a rebuild does no harm)
 
 concurrency:
   group: osrm-build
@@ -28,7 +29,17 @@ jobs:
       - name: Download Bangladesh from OpenStreetMap (Geofabrik)
         run: |
           mkdir -p map && cd map
-          curl -fsSL -o bangladesh.osm.pbf https://download.geofabrik.de/asia/bangladesh-latest.osm.pbf
+          # F162: Geofabrik sometimes refuses the connection from GitHub's runners (curl exit 7).
+          # Try for about a quarter of an hour before giving up; check the file is whole.
+          url=https://download.geofabrik.de/asia/bangladesh-latest.osm.pbf
+          got=
+          for i in 1 2 3 4 5; do
+            if curl -fsSL --connect-timeout 30 --retry 3 --retry-all-errors --retry-delay 20 -o bangladesh.osm.pbf "$url" \
+               && [ "$(stat -c %s bangladesh.osm.pbf)" -gt 100000000 ]; then got=$url; break; fi
+            echo "::warning::download failed (try $i of 5), waiting 2 minutes"; rm -f bangladesh.osm.pbf; sleep 120
+          done
+          [ -n "$got" ] || { echo "::error::Could not download the Bangladesh map from Geofabrik. The server keeps last month's map; run this again later."; exit 1; }
+          echo "downloaded from $got"
           du -h bangladesh.osm.pbf
 
       - name: Cut out Dhaka

@@ -3,10 +3,15 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Support\FeatureGate;
+use App\Models\Order;
 use App\Models\RoundLeg;
 use App\Services\Routing\OsrmTravel;
 use App\Services\Routing\RoundLegs;
+use App\Services\Routing\TimeFactor;
 use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Cache;
@@ -36,6 +41,39 @@ class RoundRoutes extends Page
 
     protected ?string $subheading = 'রাউন্ডে প্রতিটা বাসায় যেতে আসলে কত লাগল, আর আমাদের হিসাব কত বলেছিল। এখান থেকে বোঝা যায় পথের হিসাব কতটা ঠিক, আর কোথায় ঠিক করতে হবে।';
 
+    /** F162 (owner, 8 Dec): set the time factor here instead of in the server's .env. */
+    protected function getHeaderActions(): array
+    {
+        $suggest = fn () => app(RoundLegs::class)->summary()['suggest'];
+        $bn = fn ($n) => Order::banglaDigits((string) $n);
+
+        return [
+            Action::make('useSuggestion')
+                ->label(fn () => 'প্রস্তাবিত গুণক বসান ('.$bn($suggest()).')')
+                ->icon(Heroicon::OutlinedSparkles)->color('success')
+                ->visible(fn () => ($s = $suggest()) !== null && abs($s - TimeFactor::get()) >= 0.05)
+                ->requiresConfirmation()
+                ->modalDescription(fn () => 'গত ৩০ দিনের আসল রাউন্ড দেখে প্রস্তাব '.$bn($suggest()).'। এখন আছে '.$bn(TimeFactor::get()).'। বসালে এখন থেকে রাউন্ডের আনুমানিক সময় আর গৃহিণীকে আগাম খবর এই হিসাবে হবে।')
+                ->action(function () use ($suggest, $bn) {
+                    $v = TimeFactor::set((float) $suggest(), auth()->user());
+                    Notification::make()->title('সময়ের গুণক এখন '.$bn($v))->success()->send();
+                }),
+            Action::make('setFactor')
+                ->label('গুণক বদলান')
+                ->icon(Heroicon::OutlinedAdjustmentsHorizontal)->color('gray')
+                ->fillForm(fn () => ['factor' => TimeFactor::get()])
+                ->schema([
+                    TextInput::make('factor')->label('সময়ের গুণক')->numeric()->required()
+                        ->minValue(TimeFactor::MIN)->maxValue(TimeFactor::MAX)->step(0.05)
+                        ->helperText('রাউটারের সময় × এই গুণক = আনুমানিক সময়। ১ মানে ফাঁকা রাস্তা; ১.৫ মানে দেড় গুণ সময় ধরে। '.$bn(TimeFactor::MIN).' থেকে '.$bn(TimeFactor::MAX).'।'),
+                ])
+                ->action(function (array $data) use ($bn) {
+                    $v = TimeFactor::set((float) $data['factor'], auth()->user());
+                    Notification::make()->title('সময়ের গুণক এখন '.$bn($v))->success()->send();
+                }),
+        ];
+    }
+
     protected function getViewData(): array
     {
         $router = config('dawat.rounds.router');
@@ -59,7 +97,8 @@ class RoundRoutes extends Page
             'router' => $router,
             'status' => $status,
             'ms' => $ms,
-            'factor' => (float) config('dawat.rounds.time_factor', 1.0),
+            'factor' => TimeFactor::get(),
+            'factorSet' => TimeFactor::isSet(),
             'summary' => app(RoundLegs::class)->summary(),
             'legs' => RoundLeg::with(['kitchen:id,display_name', 'shahidar:id,name'])->latest('id')->limit(60)->get(),
         ];

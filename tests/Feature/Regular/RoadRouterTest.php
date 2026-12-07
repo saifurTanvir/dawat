@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Regular;
 
+use App\Filament\Pages\RoundRoutes;
 use App\Models\Company;
 use App\Models\Kitchen;
 use App\Models\OfficeDrop;
@@ -10,11 +11,13 @@ use App\Models\RoundStop;
 use App\Models\User;
 use App\Services\Routing\OsrmTravel;
 use App\Services\Routing\StraightLineTravel;
+use App\Services\Routing\TimeFactor;
 use App\Services\Routing\TravelTimes;
 use App\Support\Geo\GeoPoint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 /** F134: our own road router (OSRM) for office rounds, with a cache and a straight-line fallback. */
@@ -51,6 +54,12 @@ class RoadRouterTest extends TestCase
         // The time factor learnt from real rounds scales road times.
         config(['dawat.rounds.time_factor' => 1.5]);
         $this->assertSame([[0, 450], [465, 0]], app(OsrmTravel::class)->matrix([$this->pts[0], $this->pts[1]]));
+
+        // F162: one set from the admin wins over the server default.
+        TimeFactor::set(2.0);
+        $this->assertSame([[0, 600], [620, 0]], app(OsrmTravel::class)->matrix([$this->pts[0], $this->pts[1]]));
+        TimeFactor::reset();
+        $this->assertSame(1.5, TimeFactor::get());
     }
 
     public function test_when_the_router_is_down_rounds_use_straight_lines_and_it_is_not_asked_again_for_a_while(): void
@@ -91,6 +100,16 @@ class RoadRouterTest extends TestCase
         }
         $this->get('/admin/round-routes')->assertOk()->assertSee('রিনার রান্না')
             ->assertSee('আসল সময় = হিসাবের ১.৩ গুণ')->assertSee('আসল রাউন্ড দেখে প্রস্তাব: ১.৩');
+
+        // F162: the admin sets the factor here — the suggestion in one tap, or by hand.
+        Livewire::test(RoundRoutes::class)->assertActionVisible('useSuggestion')->callAction('useSuggestion');
+        $this->assertSame(1.3, TimeFactor::get());
+        $this->assertTrue(TimeFactor::isSet());
+        Livewire::test(RoundRoutes::class)->assertActionHidden('useSuggestion')
+            ->callAction('setFactor', ['factor' => 1.6])->assertHasNoActionErrors();
+        $this->assertSame(1.6, TimeFactor::get());
+        Livewire::test(RoundRoutes::class)->callAction('setFactor', ['factor' => 9])->assertHasActionErrors(['factor']);
+        $this->assertSame(1.6, TimeFactor::get());
 
         config(['dawat.rounds.osrm_url' => 'http://down.test']);
         Http::fake(['down.test/*' => Http::response('', 500)]);

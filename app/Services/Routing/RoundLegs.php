@@ -45,6 +45,7 @@ class RoundLegs
             RoundLeg::create([
                 'round_stop_id' => $stop->id, 'shahidar_id' => $stop->shahidar_id, 'kitchen_id' => $stop->kitchen_id,
                 'kind' => $stop->kind, 'from' => $kind, 'straight_s' => $straight, 'road_s' => $road, 'road_source' => $source,
+                'time_factor' => in_array($source, ['osrm', 'cache'], true) ? TimeFactor::get() : null,
                 'actual_s' => $actual, 'cook_late' => $stop->cook_reply === 'late',
             ]);
         } catch (Throwable $e) {
@@ -74,7 +75,18 @@ class RoundLegs
             'straight' => $stat($legs, 'straight_s'),
             'road' => $road,
             // Only once there is enough to go on.
-            'suggest' => $road && $road['n'] >= 20 ? round($road['ratio'] * (float) config('dawat.rounds.time_factor', 1.0), 2) : null,
+            // F162: from empty-road times (each leg's estimate ÷ the factor it was made with), so
+            // changing the factor does not throw the next suggestion off.
+            'suggest' => $road && $road['n'] >= 20 ? self::emptyRoadRatio($legs) : null,
         ];
+    }
+
+    /** Median of real ÷ empty-road time over road-routed legs. */
+    private static function emptyRoadRatio(Collection $legs): ?float
+    {
+        $r = $legs->whereIn('road_source', ['osrm', 'cache'])->filter(fn (RoundLeg $l) => $l->road_s > 30)
+            ->map(fn (RoundLeg $l) => $l->actual_s / ($l->road_s / max(0.2, (float) ($l->time_factor ?? 1.0))))->sort()->values();
+
+        return $r->isEmpty() ? null : round(min(TimeFactor::MAX, max(TimeFactor::MIN, $r[intdiv($r->count(), 2)])), 2);
     }
 }

@@ -48,11 +48,12 @@
             @endif
         </div>
         <div class="rr-card">
-            <span class="rr-muted">সময়ের গুণক (ROUND_TIME_FACTOR)</span>
+            <span class="rr-muted">সময়ের গুণক</span>
             <b>{{ $bn($factor) }}</b>
             <span class="rr-muted">
-                @if ($summary['suggest'] && abs($summary['suggest'] - $factor) >= 0.1)
-                    আসল রাউন্ড দেখে প্রস্তাব: {{ $bn($summary['suggest']) }} — সার্ভারের .env-এ বসালে আনুমানিক সময় আরও মিলবে।
+                {{ $factorSet ? 'অ্যাডমিন থেকে বসানো।' : 'এখনো বসানো হয়নি (সার্ভারের ডিফল্ট)।' }}
+                @if ($summary['suggest'] && abs($summary['suggest'] - $factor) >= 0.05)
+                    আসল রাউন্ড দেখে প্রস্তাব: {{ $bn($summary['suggest']) }} — ওপরে "প্রস্তাবিত গুণক বসান" চাপলেই হবে।
                 @elseif ($summary['suggest'])
                     ঠিক আছে, আসল সময়ের সাথে মিলছে।
                 @else
