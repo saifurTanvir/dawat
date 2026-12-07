@@ -2,9 +2,11 @@
 
 namespace App\Filament\Pages;
 
+use App\Console\Commands\OpsBackup;
 use App\Enums\KitchenStatus;
 use App\Filament\Resources\Kitchens\KitchenResource;
 use App\Filament\Support\FeatureGate;
+use App\Models\AppSetting;
 use App\Models\Kitchen;
 use App\Models\OpsHeartbeat;
 use App\Services\Geo\Zones;
@@ -65,6 +67,8 @@ class OpsStatus extends Page
                 'plates' => self::kitchensUrl(['status' => ['value' => KitchenStatus::Approved->value], 'plates_known' => ['isActive' => true]]),
             ],
             'bn' => fn ($n) => Zones::bn($n),
+            // F163: the nightly backup to Google Drive.
+            'backup' => AppSetting::get(OpsBackup::KEY),
         ];
     }
 
