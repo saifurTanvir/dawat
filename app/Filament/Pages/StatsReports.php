@@ -25,9 +25,11 @@ class StatsReports extends Page
 
     protected static ?string $navigationLabel = 'হিসাবের রিপোর্ট';
 
+    protected static string|\UnitEnum|null $navigationGroup = 'হিসাব ও রিপোর্ট';
+
     protected static ?string $title = 'হিসাবের রিপোর্ট';
 
-    protected static ?int $navigationSort = -9;
+    protected static ?int $navigationSort = 1;
 
     protected ?string $subheading = 'পোস্ট ও যোগাযোগ, আজকের প্লেট, সেরা রান্নাঘর, QR কোড আর বাড্ডার অ্যাড।';
 

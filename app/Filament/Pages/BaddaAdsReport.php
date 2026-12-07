@@ -22,9 +22,11 @@ class BaddaAdsReport extends Page
 
     protected static ?string $navigationLabel = 'বাড্ডা অ্যাডের রিপোর্ট';
 
+    protected static string|\UnitEnum|null $navigationGroup = 'হিসাব ও রিপোর্ট';
+
     protected static ?string $title = 'বাড্ডা অ্যাডের রিপোর্ট';
 
-    protected static ?int $navigationSort = -10;
+    protected static ?int $navigationSort = 2;
 
     protected ?string $subheading = 'বাড্ডার অ্যাডগুলো — গ্রাহকের অ্যাড আগে: কে কোন পথে এলেন (Messenger, WhatsApp, কমেন্ট), আমরা উত্তর দিয়েছি কিনা, আর কতজন যোগ হলেন। প্রতিটায় ওপরে আজকের হিসাব, নিচে মোট। পাতা খুললেই নতুন হিসাব।';
 

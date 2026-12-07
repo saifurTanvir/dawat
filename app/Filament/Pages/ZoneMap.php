@@ -27,13 +27,13 @@ class ZoneMap extends Page
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedMap;
 
-    protected static string|UnitEnum|null $navigationGroup = 'রাঁধুনি ও খাবার';
+    protected static string|UnitEnum|null $navigationGroup = 'প্রধান';
 
-    protected static ?string $navigationLabel = 'জোনের হিসাব';
+    protected static ?string $navigationLabel = 'জোন';
 
     protected static ?string $title = 'জোনের হিসাব (১ কিমি বৃত্ত)';
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 5;
 
     protected ?string $subheading = 'কোন জায়গায় কতজন গৃহিণী, গ্রাহক আর দিনে কত প্লেট আছে — ১ কিমির বৃত্ত ধরে। একটা বৃত্তে ৩+ গৃহিণী হলে সেখানে অফিস/কর্পোরেট নেওয়া যায়।';
 

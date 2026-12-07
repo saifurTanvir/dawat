@@ -36,9 +36,11 @@ class KitchenResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedHome;
 
-    protected static string|UnitEnum|null $navigationGroup = 'রাঁধুনি ও খাবার';
+    protected static string|UnitEnum|null $navigationGroup = 'প্রধান';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?string $navigationLabel = 'গৃহিণী (রান্নাঘর)';
+
+    protected static ?int $navigationSort = 2;
 
     protected static ?string $modelLabel = 'রান্নাঘর';
 

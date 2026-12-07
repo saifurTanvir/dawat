@@ -51,13 +51,13 @@ class ShahidarResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedTruck;
 
-    protected static string|UnitEnum|null $navigationGroup = 'নিয়মিত খাবার';
+    protected static string|UnitEnum|null $navigationGroup = 'প্রধান';
 
     protected static ?string $modelLabel = 'এলাকা ম্যানেজার';
 
     protected static ?string $pluralModelLabel = 'এলাকা ম্যানেজার';
 
-    protected static ?int $navigationSort = 30;
+    protected static ?int $navigationSort = 4;
 
     public static function getEloquentQuery(): Builder
     {

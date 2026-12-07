@@ -81,13 +81,13 @@ class CustomerResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserGroup;
 
-    protected static string|UnitEnum|null $navigationGroup = 'নিয়মিত খাবার';
+    protected static string|UnitEnum|null $navigationGroup = 'প্রধান';
 
     protected static ?string $modelLabel = 'নিয়মিত গ্রাহক';
 
     protected static ?string $pluralModelLabel = 'নিয়মিত গ্রাহক';
 
-    protected static ?int $navigationSort = 10;
+    protected static ?int $navigationSort = 1;
 
     public static function getNavigationBadge(): ?string
     {

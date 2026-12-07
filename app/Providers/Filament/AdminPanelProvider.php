@@ -12,6 +12,7 @@ use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
+use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
@@ -71,7 +72,12 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->font('Noto Sans Bengali')
             ->defaultAvatarProvider(LetterAvatars::class)
-            ->navigationGroups(['রাঁধুনি ও খাবার', 'নিয়মিত খাবার', 'নিরাপত্তা', 'সেটিংস'])
+            // Owner, 7 Dec: the five most used — customers, cooks, offices, area managers,
+            // zones — first, in their own group; the rest below.
+            ->navigationGroups([
+                NavigationGroup::make('প্রধান')->collapsible(false),
+                ...array_map(fn (string $g) => NavigationGroup::make($g), ['রাঁধুনি ও খাবার', 'নিয়মিত খাবার', 'হিসাব ও রিপোর্ট', 'নিরাপত্তা', 'সেটিংস']),
+            ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->pages([

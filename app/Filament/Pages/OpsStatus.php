@@ -31,9 +31,11 @@ class OpsStatus extends Page
 
     protected static ?string $navigationLabel = 'উত্তরের অবস্থা';
 
+    protected static string|\UnitEnum|null $navigationGroup = 'হিসাব ও রিপোর্ট';
+
     protected static ?string $title = 'উত্তর দেওয়ার কাজ চলছে কিনা';
 
-    protected static ?int $navigationSort = -1;
+    protected static ?int $navigationSort = 3;
 
     protected ?string $subheading = 'Messenger আর WhatsApp-এ মেসেজের উত্তর দেওয়ার কাজ এখন চলছে কিনা, আজ কতজনকে উত্তর দেওয়া হলো, কতজন বাকি। পাতা নিজে থেকে প্রতি মিনিটে নতুন হয়।';
 

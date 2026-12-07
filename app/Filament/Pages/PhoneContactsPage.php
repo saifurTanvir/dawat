@@ -24,6 +24,10 @@ class PhoneContactsPage extends Page
 
     protected static ?string $navigationLabel = 'ফোনে কন্টাক্ট';
 
+    protected static string|\UnitEnum|null $navigationGroup = 'হিসাব ও রিপোর্ট';
+
+    protected static ?int $navigationSort = 4;
+
     protected static ?string $title = 'ফোনে দাওয়াতের সবার নাম';
 
     protected ?string $subheading = 'কেউ ফোন বা WhatsApp-এ কল দিলে নাম দেখাবে, যেমন "দাওয়াত গৃহিণী · রহিমা · উত্তর বাড্ডা"। নতুন কেউ যোগ হলে বা কিছু বদলালে ফোনে নিজে থেকে বদলায়।';
