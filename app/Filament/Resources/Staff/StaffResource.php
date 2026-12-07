@@ -7,6 +7,7 @@ use App\Filament\Actions\CloneAction;
 use App\Filament\Resources\Staff\Pages\ManageStaff;
 use App\Filament\Resources\StaffRoles\StaffRoleResource;
 use App\Filament\Support\FeatureGate;
+use App\Filament\Support\LockedNote;
 use App\Filament\Support\PhoneField;
 use App\Models\User;
 use App\Services\Admin\StaffView;
@@ -82,7 +83,9 @@ class StaffResource extends Resource
                 ->afterStateHydrated(fn ($component, ?User $record) => $component->state($record?->isAdmin() ? self::FULL_ADMIN : self::staffRole($record)?->id))
                 ->disabled(fn (?User $record) => $record?->id === auth()->id())
                 ->dehydrated(fn (?User $record) => $record?->id !== auth()->id())
-                ->helperText('"অ্যাডমিন — সব কিছু" দিলে ঠিক অ্যাডমিনের মতো সব দেখবেন ও করবেন, স্টাফ যোগ করাসহ। অন্যগুলো "স্টাফের ভূমিকা" পাতায় বানান। নিজের ভূমিকা নিজে বদলানো যায় না।'),
+                ->helperText(fn (?User $record) => $record?->id === auth()->id()
+                    ? LockedNote::make('নিজের ভূমিকা নিজে বদলানো যায় না — অন্য অ্যাডমিনকে বলুন।')
+                    : '"অ্যাডমিন — সব কিছু" দিলে ঠিক অ্যাডমিনের মতো সব দেখবেন ও করবেন, স্টাফ যোগ করাসহ। অন্যগুলো "স্টাফের ভূমিকা" পাতায় বানান। নিজের ভূমিকা নিজে বদলানো যায় না।'),
         ]);
     }
 

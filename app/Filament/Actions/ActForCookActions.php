@@ -4,6 +4,7 @@ namespace App\Filament\Actions;
 
 use App\Enums\MealSlot;
 use App\Enums\OrderStatus;
+use App\Filament\Support\LockedNote;
 use App\Models\Kitchen;
 use App\Models\Order;
 use App\Models\Post;
@@ -175,7 +176,7 @@ final class ActForCookActions
                 TextInput::make('price_taka')->label('প্লেটের দাম (৳)')->numeric()->required()->minValue(20)->maxValue(2000)
                     ->disabled(fn () => $record->orders()->where('status', '!=', OrderStatus::Cancelled)->exists())
                     ->helperText(fn () => $record->orders()->where('status', '!=', OrderStatus::Cancelled)->exists()
-                        ? 'এই পোস্ট থেকে বক্স বুক হয়ে গেছে, তাই দাম বদলানো যাবে না।' : 'কারো বক্স বুক হওয়ার আগে পর্যন্তই দাম বদলানো যায়।'),
+                        ? LockedNote::make('এই পোস্ট থেকে বক্স বুক হয়ে গেছে, তাই দাম বদলানো যাবে না।') : 'কারো বক্স বুক হওয়ার আগে পর্যন্তই দাম বদলানো যায়।'),
             ])
             ->action(function (Post $record, array $data, Action $action) {
                 $price = isset($data['price_taka']) ? (int) $data['price_taka'] * 100 : null;

@@ -29,7 +29,7 @@
                     >
                         {{ busy === r.order_id ? 'লেখা হচ্ছে…' : '✔ টাকা দিয়েছি' }}
                     </button>
-                    <p v-if="!r.can_confirm" class="mt-1 text-center text-xs text-muted">এলাকা ম্যানেজার টাকা পাওয়ার কথা লিখলে চাপা যাবে।</p>
+                    <p v-if="!r.can_confirm" class="locked-note mt-1 text-center text-xs">এলাকা ম্যানেজার টাকা পাওয়ার কথা লিখলে চাপা যাবে।</p>
                 </li>
             </ul>
 

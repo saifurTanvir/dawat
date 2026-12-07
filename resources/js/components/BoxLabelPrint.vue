@@ -4,7 +4,7 @@
         <div class="flex items-start justify-between gap-3">
             <div>
                 <h2 id="print-title" class="font-semibold"><span aria-hidden="true" class="mr-1">🖨️</span>বক্সের স্টিকার</h2>
-                <p class="text-sm text-muted">
+                <p class="text-sm" :class="fresh || printed.length ? 'text-muted' : 'locked-note'">
                     <template v-if="fresh">নতুন {{ bn(fresh) }}টা বক্সের স্টিকার বাকি।</template>
                     <template v-else-if="printed.length">আজকের সব বক্সের স্টিকার প্রিন্ট হয়েছে।</template>
                     <template v-else>বক্স এলে এখানে প্রিন্ট করবেন।</template>

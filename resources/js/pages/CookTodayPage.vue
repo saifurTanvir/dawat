@@ -33,7 +33,7 @@
                         {{ opt.t }}
                     </button>
                 </div>
-                <p class="mt-2 text-sm text-muted">
+                <p class="mt-2 text-sm" :class="day.tomorrow.editable ? 'text-muted' : 'locked-note'">
                     <template v-if="day.tomorrow.editable">{{ day.tomorrow.closes || 'রাত ১২টা' }} পর্যন্ত বদলাতে পারবেন।</template>
                     <template v-else>কালকের কথা আজ {{ day.tomorrow.opens }} থেকে {{ day.tomorrow.closes || 'রাত ১২টা' }} পর্যন্ত বদলানো যাবে।</template>
                 </p>
@@ -82,7 +82,7 @@
                             <button type="button" class="btn-primary" :disabled="!s.ready_open || !s.can_ready || busy === `ready-${s.meal_slot}`" @click="ready(s)">
                                 ✅ খাবার তৈরি
                             </button>
-                            <p class="mt-1 text-sm text-muted">
+                            <p class="mt-1 text-sm" :class="!s.ready_open || !s.can_ready ? 'locked-note' : 'text-muted'">
                                 <template v-if="!s.ready_open">{{ s.ready_from }} থেকে {{ s.ready_to }}-এর মধ্যে চাপা যাবে।</template>
                                 <template v-else-if="!s.can_ready">বক্স বুক হলে চাপা যাবে।</template>
                                 <template v-else>রান্না শেষ হলে চাপুন — এলাকা ম্যানেজার জানবেন।</template>
@@ -114,7 +114,7 @@
                             @sent="onSent"
                             @failed="(e) => (error = errorMessage(e))"
                         />
-                        <p v-else class="mt-1 text-sm text-muted">আজ {{ p.label }}ের পোস্টের সময় পেরিয়ে গেছে।</p>
+                        <p v-else class="locked-note mt-1 text-sm">আজ {{ p.label }}ের পোস্টের সময় পেরিয়ে গেছে।</p>
                     </div>
                 </section>
 

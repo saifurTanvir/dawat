@@ -77,7 +77,7 @@
                             </button>
                         </div>
                     </div>
-                    <p v-if="day.tomorrow.open === false" class="mt-2 text-sm font-semibold text-chili">
+                    <p v-if="day.tomorrow.open === false" class="locked-note mt-2 text-sm">
                         কালকের কথা আজ {{ day.tomorrow.until_of }} মধ্যে জানাতে হয়। এখন বদলাতে এলাকা ম্যানেজারকে ফোন করুন।
                     </p>
                     <p v-else class="mt-2 text-sm text-muted">{{ day.tomorrow.until || 'রাত ১২টা' }} পর্যন্ত বদলাতে পারবেন। কিছু না চাপলে খাবার আসবে।</p>

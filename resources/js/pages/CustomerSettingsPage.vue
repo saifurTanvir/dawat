@@ -55,7 +55,7 @@
                         <span :class="isMealDay(d) ? '' : 'text-muted'">
                             <span class="block font-semibold">{{ d.label }}</span>
                             <span v-if="!isMealDay(d)" class="text-xs">খাবারের বার না</span>
-                            <span v-else-if="d.locked" class="text-xs">{{ d.off ? 'খাবার আসবে না' : 'খাবার আসবে' }} · বদলানোর সময় শেষ</span>
+                            <span v-else-if="d.locked" class="text-xs">{{ d.off ? 'খাবার আসবে না' : 'খাবার আসবে' }} · <span class="locked-note">বদলানোর সময় শেষ</span></span>
                             <span v-else-if="d.off" class="text-xs font-semibold text-chili">খাবার আসবে না</span>
                             <span v-else class="text-xs text-leaf-deep">খাবার আসবে</span>
                         </span>

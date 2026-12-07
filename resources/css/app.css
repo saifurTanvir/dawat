@@ -70,6 +70,12 @@
         @apply block w-full rounded-xl border border-rule bg-plate px-4 py-3 text-lg text-ink placeholder:text-muted/70 focus:border-leaf focus:outline-none;
     }
 
+    /* Owner, 7 Dec: under a button that is locked, the reason or the time it opens —
+       red, so it is not missed. Every app: cook, customer, area manager. */
+    .locked-note {
+        @apply font-semibold text-chili;
+    }
+
     .error-text {
         @apply mt-2 text-sm text-chili;
     }

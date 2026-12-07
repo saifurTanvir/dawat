@@ -97,11 +97,11 @@
                     <legend class="mb-2 font-semibold">কোন বেলার খাবার</legend>
                     <div class="flex flex-wrap gap-2">
                         <ChoiceChip v-for="slot in mealSlots" :key="slot.value" v-model="form.meal_slot" :value="slot.value" name="meal_slot" :disabled="fullSlots.includes(slot.value)">
-                            {{ slot.label }}<span v-if="fullSlots.includes(slot.value)" class="ml-1 text-xs">· আজ দেওয়া হয়েছে</span>
+                            {{ slot.label }}<span v-if="fullSlots.includes(slot.value)" class="locked-note ml-1 text-xs">· আজ দেওয়া হয়েছে</span>
                         </ChoiceChip>
                     </div>
                     <!-- F125: one meal from a cook per meal of the day -->
-                    <p v-if="fullSlots.length" class="mt-2 text-sm text-muted">{{ slotRule }}</p>
+                    <p v-if="fullSlots.length" class="locked-note mt-2 text-sm">{{ slotRule }}</p>
                     <p v-if="err('meal_slot')" class="error-text" role="alert">{{ err('meal_slot') }}</p>
                 </fieldset>
 
