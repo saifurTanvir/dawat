@@ -53,4 +53,14 @@ class SharedPlaceLinkTest extends TestCase
         $this->assertStringContainsString('নাম থেকে খোঁজা', $found[0]['label']);
         $this->assertEqualsWithDelta(23.7866, $found[0]['lat'], 0.0001);
     }
+
+    public function test_a_short_link_that_answers_with_a_page_that_sends_the_browser_on(): void
+    {
+        Http::fake([
+            'maps.app.goo.gl/Page789' => Http::response('<html><head><meta http-equiv="refresh" content="0; url=https://www.google.com/maps/place/X/data=!3d23.7001!4d90.4002"></head></html>'),
+            'www.google.com/*' => Http::response('<html></html>'),
+        ]);
+
+        $this->assertEqualsWithDelta(23.7001, app(Geocoder::class)->point('https://maps.app.goo.gl/Page789')->lat, 0.0001);
+    }
 }

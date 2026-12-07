@@ -19,6 +19,8 @@ class Geocoder
 {
     private const SHORT_HOSTS = ['maps.app.goo.gl', 'goo.gl', 'g.co', 'g.page', 'maps.google.com', 'www.google.com', 'google.com', 'www.google.com.bd', 'google.com.bd', 'maps.google.com.bd'];
 
+    private const BROWSER = 'Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+
     /** A point from coordinates or a map link (short links are followed), or null. */
     public function point(?string $text): ?GeoPoint
     {
@@ -49,7 +51,7 @@ class Geocoder
      * Follows a map link the way a phone's browser does and reads the point from every
      * address on the way and from the page itself (F157).
      *
-     * @return array{point: ?GeoPoint, url: ?string, hops: list<string>}
+     * @return array{point: ?GeoPoint, url: ?string, hops: list<string>, status?: int, body?: string}
      */
     public function follow(string $url): array
     {
@@ -62,24 +64,38 @@ class Geocoder
             $response = Http::timeout(8)
                 ->withOptions(['allow_redirects' => ['max' => 8, 'track_redirects' => true]])
                 ->withHeaders([
-                    'User-Agent' => 'Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+                    'User-Agent' => self::BROWSER,
                     'Accept-Language' => 'en-US,en;q=0.9,bn;q=0.8',
                 ])
                 ->get($url);
         } catch (Throwable $e) {
             Log::info('map link not followed', ['url' => $url, 'error' => $e->getMessage()]);
 
-            return ['point' => null, 'url' => null, 'hops' => []];
+            return ['point' => null, 'url' => null, 'hops' => [], 'status' => 0, 'body' => $e->getMessage()];
         }
 
         $hops = array_values(array_filter([...explode(', ', (string) $response->header('X-Guzzle-Redirect-History')), (string) $response->effectiveUri()]));
+        $body = mb_substr($response->body(), 0, 3_000_000);
+
+        // Some short links answer with a page that sends the browser on (meta refresh or a
+        // script) instead of a redirect: follow that address once.
+        if (! MapLink::parse(end($hops) ?: '') && preg_match('~(?:http-equiv="refresh"[^>]*url=|location(?:\.href)?\s*=\s*["\'])(https://(?:www\.|maps\.)?google\.[a-z.]+/maps[^"\'<>\s]*)~i', $body, $m)) {
+            $next = html_entity_decode(str_replace(['\\/', '\\u0026', '\\u003d'], ['/', '&', '='], $m[1]));
+            $hops[] = $next;
+            try {
+                $body = mb_substr(Http::timeout(8)->withHeaders(['User-Agent' => self::BROWSER])->get($next)->body(), 0, 3_000_000);
+            } catch (Throwable) {
+                // the address itself may still carry the point
+            }
+        }
+
         $point = null;
         foreach (array_reverse($hops) as $hop) {
             if ($point = MapLink::parse($hop)) {
                 break;
             }
         }
-        $point ??= MapLink::parse(mb_substr($response->body(), 0, 3_000_000));
+        $point ??= MapLink::parse($body);
         $final = end($hops) ?: null;
 
         if ($point) {
@@ -88,7 +104,7 @@ class Geocoder
             Log::info('map link has no point', ['url' => $url, 'final' => $final, 'status' => $response->status()]);
         }
 
-        return ['point' => $point, 'url' => $final, 'hops' => $hops];
+        return ['point' => $point, 'url' => $final, 'hops' => $hops, 'status' => $response->status(), 'body' => mb_substr($body, 0, 600)];
     }
 
     /**

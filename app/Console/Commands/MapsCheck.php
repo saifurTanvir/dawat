@@ -29,6 +29,10 @@ class MapsCheck extends Command
         foreach ($result['hops'] as $i => $hop) {
             $this->line(($i + 1).'. '.mb_substr($hop, 0, 400));
         }
+        $this->line('status: '.($result['status'] ?? 'cached'));
+        if (! $result['point']) {
+            $this->line('page starts: '.preg_replace('/\s+/', ' ', (string) ($result['body'] ?? '')));
+        }
         $this->line('point: '.($result['point'] ? $result['point']->lat.', '.$result['point']->lng : 'none'));
         if (! $result['point']) {
             $this->line('name to look up: '.(MapLink::placeName($result['url'] ?? '') ?? 'none'));
