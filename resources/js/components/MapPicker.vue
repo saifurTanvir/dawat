@@ -7,6 +7,12 @@
                 <input id="map-search" v-model.trim="query" class="field min-w-0 flex-1 text-base" type="text" placeholder="ঠিকানা বা গুগল ম্যাপের লিংক" />
                 <button type="submit" class="btn-quiet shrink-0 border border-rule px-3" :disabled="finding || query.length < 3">{{ finding ? 'খুঁজছি…' : 'খুঁজুন' }}</button>
             </form>
+            <!-- F157: pick the place in Google Maps, share its link, paste it back here. -->
+            <div v-if="search" class="flex flex-wrap gap-2">
+                <a :href="googleUrl" target="_blank" rel="noopener" class="btn-quiet border border-rule px-3">🗺️ গুগল ম্যাপ খুলুন</a>
+                <button type="button" class="btn-quiet border border-rule px-3" :disabled="finding" @click="paste">📋 লিংক পেস্ট করুন</button>
+            </div>
+            <p v-if="search" class="text-sm text-muted">গুগল ম্যাপে জায়গাটায় চেপে ধরুন (লাল পিন পড়বে) → "শেয়ার" → "লিংক কপি" → এখানে ফিরে "লিংক পেস্ট করুন"।</p>
             <ul v-if="results.length > 1" class="divide-y divide-rule rounded-xl border border-rule bg-plate text-sm">
                 <li v-for="r in results" :key="`${r.lat},${r.lng}`">
                     <button type="button" class="block w-full px-3 py-2 text-left" @click="pick(r)">{{ r.label }}</button>
@@ -95,6 +101,28 @@ function pick(r) {
     emitPoint({ lat: r.lat, lng: r.lng });
 }
 
+// F157
+const googleUrl = computed(() => {
+    const p = props.modelValue;
+    return p ? `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}` : 'https://www.google.com/maps/@23.7808,90.4067,13z';
+});
+
+async function paste() {
+    findMessage.value = '';
+    let text = '';
+    try {
+        text = (await navigator.clipboard.readText()).trim();
+    } catch {
+        /* not allowed */
+    }
+    if (!text) {
+        findMessage.value = 'কপি করা লিংক পাওয়া গেল না। ওপরের ঘরে চেপে ধরে "Paste" করে "খুঁজুন" চাপুন।';
+        return;
+    }
+    query.value = text;
+    await find();
+}
+
 async function find() {
     finding.value = true;
     findMessage.value = '';
@@ -103,7 +131,14 @@ async function find() {
         const { data } = await api.get('/geocode', { params: { q: query.value } });
         results.value = data.data;
         if (data.data.length === 1) pick(data.data[0]);
-        if (!data.data.length) findMessage.value = data.message || 'খুঁজে পাওয়া যায়নি। ম্যাপ সরিয়ে নিজের বাড়ি খুঁজুন।';
+        if (data.data.some((r) => r.label.startsWith('নাম থেকে'))) {
+            findMessage.value = 'লিংকে ঠিক পিনটা নেই — জায়গার নাম দিয়ে খোঁজা হয়েছে। ম্যাপ সরিয়ে পিনটা ঠিক জায়গায় আনুন।';
+        }
+        if (!data.data.length) {
+            findMessage.value = /https?:\/\//.test(query.value)
+                ? 'এই লিংক থেকে লোকেশন পড়া গেল না। গুগল ম্যাপে জায়গাটায় চেপে ধরে লাল পিন ফেলে "শেয়ার" থেকে লিংক কপি করুন, অথবা ম্যাপ সরিয়ে পিন বসান।'
+                : data.message || 'খুঁজে পাওয়া যায়নি। ম্যাপ সরিয়ে নিজের বাড়ি খুঁজুন।';
+        }
     } catch {
         findMessage.value = 'এখন খোঁজা যাচ্ছে না। ম্যাপ সরিয়ে পিনটা বাড়ির ওপর আনুন।';
     } finally {

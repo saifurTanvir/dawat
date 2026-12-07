@@ -8,12 +8,20 @@
     >
         <input type="text" class="dl-input" x-model.lazy="state" @change="fromText()"
             placeholder="গুগল ম্যাপ / হোয়াটসঅ্যাপ লোকেশনের লিংক, বা 23.78, 90.42" />
+        {{-- F157: pick the place in Google Maps, share its link, paste it back here. --}}
+        <div class="dl-row">
+            <a class="dl-btn" :href="googleUrl" target="_blank" rel="noopener">🗺️ গুগল ম্যাপ খুলুন</a>
+            <button type="button" class="dl-btn" @click="paste()" :disabled="busy">
+                <span x-text="busy === 'link' ? 'লিংক পড়া হচ্ছে…' : '📋 লিংক পেস্ট করুন'"></span>
+            </button>
+        </div>
+        <p class="dl-hint">গুগল ম্যাপে জায়গাটায় চেপে ধরুন (লাল পিন পড়বে) → "শেয়ার" → "লিংক কপি" → এখানে ফিরে "লিংক পেস্ট করুন"।</p>
         <div class="dl-row">
             <button type="button" class="dl-btn dl-primary" @click="here()" :disabled="busy">
                 <span x-text="busy === 'here' ? 'খোঁজা হচ্ছে…' : '📍 এখানকার লোকেশন'"></span>
             </button>
             <input type="text" class="dl-input dl-grow" x-model="query" @keydown.enter.prevent="search()"
-                placeholder="বা ঠিকানা লিখুন, যেমন: হোসেন মার্কেট, উত্তর বাড্ডা" />
+                placeholder="বা ঠিকানা / লিংক লিখুন, যেমন: হোসেন মার্কেট, উত্তর বাড্ডা" />
             <button type="button" class="dl-btn" @click="search()" :disabled="busy || query.length < 3">
                 <span x-text="busy === 'search' ? 'খোঁজা হচ্ছে…' : 'ঠিকানা খুঁজুন'"></span>
             </button>

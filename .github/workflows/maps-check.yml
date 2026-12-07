@@ -1,0 +1,44 @@
+name: Map link check
+
+# F157: follow a pasted Google Maps link from the live server (as the admin and app forms do)
+# and print where it leads and the point read from it. Reads only; nothing is saved.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'The map link, e.g. https://maps.app.goo.gl/AbCd…'
+        required: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 10
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '/var/www/dawat' }}
+      MAP_URL: ${{ github.event.inputs.url }}
+    steps:
+      - name: Check the link is only a link
+        run: |
+          printf '%s' "$MAP_URL" | grep -Eq '^https://[A-Za-z0-9.-]+/[A-Za-z0-9._~/?=&%+:,@!-]*$' || { echo "Not a plain https link"; exit 1; }
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          key="$(printf '%s' "$DEPLOY_SSH_KEY" | tr -d '\r')"
+          case "$key" in
+            *"-----BEGIN"*) printf '%s\n' "$key" > ~/.ssh/deploy_key ;;
+            *) printf '%s' "$key" | tr -d ' \n' | base64 -d > ~/.ssh/deploy_key 2>/dev/null || true ;;
+          esac
+          chmod 600 ~/.ssh/deploy_key
+          if [ -n "$DEPLOY_KNOWN_HOSTS" ]; then printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts; else ssh-keyscan -p "$DEPLOY_PORT" -H "$DEPLOY_HOST" > ~/.ssh/known_hosts; fi
+          chmod 600 ~/.ssh/known_hosts
+      - name: Follow the link
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd $DEPLOY_PATH/current && php artisan maps:check '$MAP_URL'" || true

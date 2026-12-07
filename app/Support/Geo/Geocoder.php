@@ -17,7 +17,7 @@ use Throwable;
  */
 class Geocoder
 {
-    private const SHORT_HOSTS = ['maps.app.goo.gl', 'goo.gl', 'g.co', 'maps.google.com', 'www.google.com', 'google.com'];
+    private const SHORT_HOSTS = ['maps.app.goo.gl', 'goo.gl', 'g.co', 'g.page', 'maps.google.com', 'www.google.com', 'google.com', 'www.google.com.bd', 'google.com.bd', 'maps.google.com.bd'];
 
     /** A point from coordinates or a map link (short links are followed), or null. */
     public function point(?string $text): ?GeoPoint
@@ -29,33 +29,66 @@ class Geocoder
         if ($point = MapLink::parse($text)) {
             return $point;
         }
+        $url = self::mapUrl($text);
+
+        return $url ? $this->follow($url)['point'] : null;
+    }
+
+    /** The Google Maps / WhatsApp link inside a text, if there is one. */
+    public static function mapUrl(string $text): ?string
+    {
         if (! preg_match('~https?://\S+~u', $text, $m)) {
             return null;
         }
-        $url = $m[0];
-        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
-        if (! in_array($host, self::SHORT_HOSTS, true)) {
-            return null;
+        $host = strtolower((string) parse_url($m[0], PHP_URL_HOST));
+
+        return in_array($host, self::SHORT_HOSTS, true) || str_ends_with($host, '.google.com') ? $m[0] : null;
+    }
+
+    /**
+     * Follows a map link the way a phone's browser does and reads the point from every
+     * address on the way and from the page itself (F157).
+     *
+     * @return array{point: ?GeoPoint, url: ?string, hops: list<string>}
+     */
+    public function follow(string $url): array
+    {
+        $cached = Cache::get('maplink2:'.sha1($url));
+        if ($cached) {
+            return [...$cached, 'point' => GeoPoint::make($cached['lat'], $cached['lng'])];
         }
 
-        return Cache::remember('maplink:'.sha1($url), now()->addDay(), function () use ($url) {
-            try {
-                $response = Http::timeout(6)->withOptions(['allow_redirects' => ['max' => 5, 'track_redirects' => true]])
-                    ->withHeaders(['User-Agent' => 'Mozilla/5.0 (Dawat location reader)'])->get($url);
-                $hops = $response->header('X-Guzzle-Redirect-History');
-                foreach ([...array_reverse(array_filter(explode(', ', (string) $hops))), $response->effectiveUri()?->__toString() ?? ''] as $final) {
-                    if ($point = MapLink::parse(urldecode($final))) {
-                        return $point;
-                    }
-                }
+        try {
+            $response = Http::timeout(8)
+                ->withOptions(['allow_redirects' => ['max' => 8, 'track_redirects' => true]])
+                ->withHeaders([
+                    'User-Agent' => 'Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+                    'Accept-Language' => 'en-US,en;q=0.9,bn;q=0.8',
+                ])
+                ->get($url);
+        } catch (Throwable $e) {
+            Log::info('map link not followed', ['url' => $url, 'error' => $e->getMessage()]);
 
-                return MapLink::parse(mb_substr($response->body(), 0, 200000));
-            } catch (Throwable $e) {
-                Log::info('map link not followed', ['url' => $url, 'error' => $e->getMessage()]);
+            return ['point' => null, 'url' => null, 'hops' => []];
+        }
 
-                return null;
+        $hops = array_values(array_filter([...explode(', ', (string) $response->header('X-Guzzle-Redirect-History')), (string) $response->effectiveUri()]));
+        $point = null;
+        foreach (array_reverse($hops) as $hop) {
+            if ($point = MapLink::parse($hop)) {
+                break;
             }
-        });
+        }
+        $point ??= MapLink::parse(mb_substr($response->body(), 0, 3_000_000));
+        $final = end($hops) ?: null;
+
+        if ($point) {
+            Cache::put('maplink2:'.sha1($url), ['lat' => $point->lat, 'lng' => $point->lng, 'url' => $final, 'hops' => $hops], now()->addDays(30));
+        } else {
+            Log::info('map link has no point', ['url' => $url, 'final' => $final, 'status' => $response->status()]);
+        }
+
+        return ['point' => $point, 'url' => $final, 'hops' => $hops];
     }
 
     /**
@@ -69,8 +102,19 @@ class Geocoder
         if (mb_strlen($query) < 3) {
             return [];
         }
-        if ($point = $this->point($query)) {
+        if ($point = MapLink::parse($query)) {
             return [['label' => 'লিংকের জায়গা', 'lat' => $point->lat, 'lng' => $point->lng]];
+        }
+        if ($url = self::mapUrl($query)) {
+            $followed = $this->follow($url);
+            if ($followed['point']) {
+                return [['label' => 'লিংকের জায়গা', 'lat' => $followed['point']->lat, 'lng' => $followed['point']->lng]];
+            }
+            // F157: a shared place with no numbers in it — look its name up instead, and let
+            // the admin check the pin on the map.
+            $name = MapLink::placeName($followed['url'] ?? '');
+
+            return $name ? array_map(fn (array $r) => [...$r, 'label' => 'নাম থেকে খোঁজা (পিন মিলিয়ে নিন): '.$r['label']], $this->search($name)) : [];
         }
 
         return Cache::remember('geocode:'.sha1(mb_strtolower($query)), now()->addDays(7), function () use ($query) {
