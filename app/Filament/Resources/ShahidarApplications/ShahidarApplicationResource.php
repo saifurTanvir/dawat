@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\ShahidarApplications;
 
 use App\Enums\ShahidarApplicationStatus as Status;
+use App\Filament\Concerns\SearchesByEnglishLetters;
 use App\Filament\Resources\ShahidarApplications\Pages\ListShahidarApplications;
 use App\Filament\Resources\ShahidarApplications\Pages\ViewShahidarApplication;
 use App\Filament\Resources\Shahidars\ShahidarResource;
@@ -37,6 +38,7 @@ use UnitEnum;
 class ShahidarApplicationResource extends Resource
 {
     use FeatureGate;
+    use SearchesByEnglishLetters;
 
     protected static ?string $model = ShahidarApplication::class;
 

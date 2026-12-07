@@ -9,6 +9,7 @@ use App\Enums\MealSlot;
 use App\Filament\Actions\LoginHelpActions;
 use App\Filament\Actions\RemarkActions;
 use App\Filament\Actions\RemovalActions;
+use App\Filament\Concerns\SearchesByEnglishLetters;
 use App\Filament\RelationManagers\CustomerOrdersRelationManager;
 use App\Filament\RelationManagers\CustomerReviewsRelationManager;
 use App\Filament\Resources\Bills\BillResource;
@@ -73,6 +74,7 @@ use UnitEnum;
 class CustomerResource extends Resource
 {
     use FeatureGate;
+    use SearchesByEnglishLetters;
 
     protected static ?string $model = Customer::class;
 

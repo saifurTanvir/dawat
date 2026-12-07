@@ -67,7 +67,7 @@ class PickOtherCookTest extends TestCase
         $own = $this->makePost($this->kitchen, 'লাউ দিয়ে মাছ', 100);
         app(BookingPlanner::class)->bookForPost($own);
         $near = Kitchen::factory()->approved()->at(23.7820, 90.4120)->create(['area_id' => $this->kitchen->area_id, 'display_name' => 'রুমার রান্নাঘর']);
-        $near2 = Kitchen::factory()->approved()->at(23.7900, 90.4150)->create(['area_id' => $this->kitchen->area_id]);
+        $near2 = Kitchen::factory()->approved()->at(23.7900, 90.4150)->create(['area_id' => $this->kitchen->area_id, 'display_name' => 'লিপির রান্নাঘর']);
         $far = Kitchen::factory()->approved()->at(23.7000, 90.3400)->create();
         $tag = Tag::factory()->create(['name' => 'মুরগি', 'slug' => 'chicken']);
         $this->makePost($near, 'মুরগির ঝোল, ভাত', 120)->tags()->attach($tag);
@@ -83,6 +83,10 @@ class PickOtherCookTest extends TestCase
         $this->assertSame(['খিচুড়ি, ডিম'], array_column($this->getJson('/api/v1/regular/nearby?meal_slot=lunch&sort=cheap&max_taka=100')->json('data'), 'title'));
         $this->assertSame(['মুরগির ঝোল, ভাত'], array_column($this->getJson('/api/v1/regular/nearby?meal_slot=lunch&tags[]=chicken')->json('data'), 'title'));
         $this->assertSame(['মুরগির ঝোল, ভাত'], array_column($this->getJson('/api/v1/regular/nearby?meal_slot=lunch&q=রুমা')->json('data'), 'title'));
+        // F152: English letters find the Bangla dish and cook names too.
+        $this->assertSame(['খিচুড়ি, ডিম'], array_column($this->getJson('/api/v1/regular/nearby?meal_slot=lunch&q=khichuri')->json('data'), 'title'));
+        $this->assertSame(['মুরগির ঝোল, ভাত'], array_column($this->getJson('/api/v1/regular/nearby?meal_slot=lunch&q=ruma')->json('data'), 'title'));
+        $this->assertSame(['মুরগির ঝোল, ভাত'], array_column($this->getJson('/api/v1/regular/nearby?meal_slot=lunch&q=murgir jhol')->json('data'), 'title'));
     }
 
     public function test_picking_cancels_her_cooks_box_and_books_the_other_one_through_her_shahidar(): void

@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\Dashboard;
+use App\Filament\Support\EnglishSearch;
 use App\Filament\Support\LetterAvatars;
 use App\Http\Controllers\Admin\QrCodeController;
 use App\Http\Controllers\Admin\StickerSheetController;
@@ -15,9 +16,11 @@ use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
@@ -34,6 +37,14 @@ class AdminPanelProvider extends PanelProvider
         // F137: every area / zone dropdown in the admin can be filtered by typing a few letters.
         Select::configureUsing(fn (Select $select) => in_array($select->getName(), self::AREA_PICKERS, true) ? $select->searchable() : null);
         SelectFilter::configureUsing(fn (SelectFilter $filter) => in_array($filter->getName(), self::AREA_PICKERS, true) ? $filter->searchable() : null);
+
+        // F152: Bangla names are found by typing them in English letters too ("badda" → "বাড্ডা"):
+        // in every dropdown (fields with a relationship add EnglishSearch::selectResults
+        // themselves, after ->relationship()), every filter, every table search box and the
+        // top search bar (SearchesByEnglishLetters on the resources).
+        Select::configureUsing(fn (Select $select) => $select->getSearchResultsUsing(EnglishSearch::selectResults(...)));
+        SelectFilter::configureUsing(fn (SelectFilter $filter) => $filter->getSearchResultsUsing(EnglishSearch::selectResults(...)));
+        Table::configureUsing(fn (Table $table) => $table->searchUsing(fn (Builder $query, string $search, $livewire) => EnglishSearch::searchTable($query, $search, $livewire->getTable())));
     }
 
     public function panel(Panel $panel): Panel

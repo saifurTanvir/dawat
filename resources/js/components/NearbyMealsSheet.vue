@@ -13,7 +13,7 @@
 
                 <!-- Filters -->
                 <label for="nearby-q" class="sr-only">খাবার বা রান্নাঘরের নাম</label>
-                <input id="nearby-q" v-model.trim="q" type="search" class="field mt-3 text-base" placeholder="খুঁজুন: মাছ, খিচুড়ি, রান্নাঘরের নাম…" maxlength="60" />
+                <input id="nearby-q" v-model.trim="q" type="search" class="field mt-3 text-base" placeholder="খুঁজুন: মাছ, খিচুড়ি বা khichuri, রান্নাঘরের নাম…" maxlength="60" />
                 <div class="mt-2 flex flex-wrap gap-2">
                     <label class="sr-only" for="nearby-price">দাম</label>
                     <select id="nearby-price" v-model="maxTaka" class="field min-h-10 w-auto flex-1 py-1 text-sm">

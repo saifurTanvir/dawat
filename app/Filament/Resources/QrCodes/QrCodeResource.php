@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\QrCodes;
 
 use App\Filament\Resources\QrCodes\Pages\ManageQrCodes;
+use App\Filament\Support\EnglishSearch;
 use App\Filament\Support\FeatureGate;
 use App\Models\QrCode;
 use BackedEnum;
@@ -40,7 +41,7 @@ class QrCodeResource extends Resource
         return $schema
             ->components([
                 Select::make('area_id')->label('এলাকা (স্ক্যান করলে এই এলাকার খাবার দেখাবে)')
-                    ->relationship('area', 'name')->required(),
+                    ->relationship('area', 'name')->getSearchResultsUsing(EnglishSearch::selectResults(...))->required(),
                 TextInput::make('label')->label('কোথায় লাগানো হবে')
                     ->placeholder('যেমন: বায়তুল আমান মসজিদের গেট')->required()->maxLength(120),
                 Toggle::make('is_active')->label('চালু')->default(true),
