@@ -3,11 +3,11 @@
 namespace Tests\Feature\Kitchen;
 
 use App\Actions\PlaceOrder;
-use App\Enums\MealSlot;
 use App\Enums\OrderStatus;
 use App\Filament\Pages\DeliveryFeesPage;
 use App\Models\AppSetting;
 use App\Models\Area;
+use App\Models\CookMenu;
 use App\Models\Customer;
 use App\Models\Kitchen;
 use App\Models\Order;
@@ -29,12 +29,14 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use Tests\Support\MenuTheNightBefore;
 use Tests\Support\PairsLikeBeforeF55;
 use Tests\TestCase;
 
 /** The simple cook journey (owner, 3 Dec): আজকের কাজ, টাকার হিসাব, পাওয়া টাকা. */
 class SimpleCookJourneyTest extends TestCase
 {
+    use MenuTheNightBefore;
     use PairsLikeBeforeF55;
     use RefreshDatabase;
 
@@ -80,7 +82,7 @@ class SimpleCookJourneyTest extends TestCase
         return $this->actingAs($this->kitchen->user, 'sanctum');
     }
 
-    public function test_tomorrow_can_be_changed_only_from_3pm_to_midnight_and_the_answer_carries_on(): void
+    public function test_tomorrow_can_be_changed_only_from_3pm_to_9pm_and_the_answer_carries_on(): void
     {
         $this->regular();
         $this->cook()->getJson('/api/v1/my/day')->assertOk()
@@ -93,9 +95,12 @@ class SimpleCookJourneyTest extends TestCase
         $this->at('2026-11-08 15:00');
         $this->cook()->putJson('/api/v1/my/day/tomorrow', ['serving' => false])->assertOk()
             ->assertJsonPath('data.tomorrow.serving', false);
-        $this->at('2026-11-08 23:59');
+        $this->at('2026-11-08 20:59');
         $this->cook()->putJson('/api/v1/my/day/tomorrow', ['serving' => true])->assertOk();
         $this->cook()->putJson('/api/v1/my/day/tomorrow', ['serving' => false])->assertOk();
+        // F162 (owner, 7 Dec): 9pm, with tomorrow's menu.
+        $this->at('2026-11-08 21:00');
+        $this->cook()->putJson('/api/v1/my/day/tomorrow', ['serving' => true])->assertUnprocessable();
 
         // Monday: off (locked); Tuesday: carries her last answer.
         $this->at('2026-11-09 09:00');
@@ -119,53 +124,71 @@ class SimpleCookJourneyTest extends TestCase
         $this->assertSame('cook', $o->cancelled_by);
     }
 
-    public function test_she_sends_what_she_is_cooking_and_her_price_by_10am_and_it_books_her_customers(): void
+    public function test_she_sends_tomorrows_dish_and_price_by_9pm_and_it_is_posted_at_7am(): void
     {
+        // F162 (owner, 7 Dec): the day before, by 9pm; the boxes are booked next morning.
         $c = $this->regular(['lunch', 'dinner'], 2);
+        $c->forceFill(['max_price_paisa' => 10000])->save(); // ৳100: tomorrow's price is over it
 
-        $page = $this->cook()->getJson('/api/v1/my/day')->assertOk()->json('data.today');
-        $this->assertTrue($page['serving']);
+        $this->at('2026-11-08 20:00');
+        $page = $this->cook()->getJson('/api/v1/my/day')->assertOk()->json('data.tomorrow');
         $this->assertSame(['lunch', 'dinner'], array_column($page['slots'], 'meal_slot'));
         $this->assertSame(2, $page['slots'][0]['plates']);
         $this->assertTrue($page['slots'][0]['can_send']);
 
         $this->cook()->postJson('/api/v1/my/day/menu', ['meal_slot' => 'lunch', 'text' => 'ভাত, মুরগির ঝোল, ডাল', 'price_taka' => 120])->assertOk()
-            ->assertJsonPath('data.today.slots.0.menu', 'ভাত, মুরগির ঝোল, ডাল');
-        $post = Post::sole();
-        $this->assertSame(12000, $post->price_paisa);
-        $this->assertSame('cook', $post->source);
-        $order = Order::where('customer_id', $c->id)->where('meal_slot', 'lunch')->sole();
-        $this->assertSame(24000, $order->food_paisa);
-
-        $this->assertSame(1500 * 2, $order->platform_fee_paisa);
-
-        // Changing it before 10 changes the dish and price, not a second post; the boxes follow.
+            ->assertJsonPath('data.tomorrow.slots.0.menu', 'ভাত, মুরগির ঝোল, ডাল');
+        $this->assertSame(0, Post::count());
+        // Sent again before 9pm: the same menu changes.
         $this->cook()->postJson('/api/v1/my/day/menu', ['meal_slot' => 'lunch', 'text' => 'খিচুড়ি, ডিম', 'price_taka' => 130])->assertOk()
-            ->assertJsonPath('data.today.slots.0.price_taka', 130);
-        $this->assertSame(1, Post::count());
-        $this->assertSame('খিচুড়ি, ডিম', $post->fresh()->title);
-        $this->assertSame(13000, $post->fresh()->price_paisa);
-        $this->assertSame(26000, $order->fresh()->food_paisa);
-        $this->assertSame('খিচুড়ি, ডিম', $order->fresh()->title);
+            ->assertJsonPath('data.tomorrow.slots.0.price_taka', 130);
+        $this->cook()->postJson('/api/v1/my/day/menu', ['meal_slot' => 'dinner', 'text' => 'রুটি, ডাল', 'price_taka' => 100])->assertOk();
+        $this->assertSame(2, CookMenu::count());
 
-        $this->at('2026-11-08 10:00');
+        // The customer sees tomorrow's dish and price (cook's price + delivery) right away.
+        $meals = $this->actingAs($c->user, 'sanctum')->getJson('/api/v1/my/meals')->assertOk()->json('data.tomorrow.meals');
+        $this->assertSame(['খিচুড়ি, ডিম', 130 + 25, true], [$meals[0]['menu'], $meals[0]['price_taka'], $meals[0]['over_limit']]);
+
+        $this->at('2026-11-08 21:00');
         $this->cook()->postJson('/api/v1/my/day/menu', ['meal_slot' => 'dinner', 'text' => 'রুটি', 'price_taka' => 120])->assertUnprocessable();
+        $this->artisan('cook-days close')->assertSuccessful();
+        $this->assertNotNull(CookMenu::where('meal_slot', 'lunch')->sole()->customers_told_at);
+
+        // Monday 7am: posted, boxes booked at her price — no price question in the morning.
+        $this->at('2026-11-09 07:00');
+        $this->artisan('cook-days publish')->assertSuccessful();
+        $post = Post::where('meal_slot', 'lunch')->sole();
+        $this->assertSame([13000, 'cook', 'খিচুড়ি, ডিম'], [$post->price_paisa, $post->source, $post->title]);
+        $order = Order::where('customer_id', $c->id)->where('meal_slot', 'lunch')->sole();
+        $this->assertSame(OrderStatus::Booked, $order->status);
+        $this->assertSame(26000, $order->food_paisa);
+        $this->assertSame(1500 * 2, $order->platform_fee_paisa);
+        $this->cook()->getJson('/api/v1/my/day')->assertJsonPath('data.today.slots.0.menu', 'খিচুড়ি, ডিম')
+            ->assertJsonPath('data.today.slots.0.can_send', false);
+        // Run again: nothing twice.
+        $this->artisan('cook-days publish')->assertSuccessful();
+        $this->assertSame(2, Post::count());
     }
 
-    public function test_at_10am_unsent_meals_still_go_out(): void
+    public function test_at_9pm_unsent_meals_get_her_last_price_and_go_out_at_7am(): void
     {
         $c = $this->regular(['dinner']);
-        // Yesterday she sent ৳110: today's post takes her last price.
+        // Saturday's dinner was ৳110: Monday's takes her last price.
         $this->at('2026-11-07 08:00');
-        $this->cook()->postJson('/api/v1/my/day/menu', ['meal_slot' => 'dinner', 'text' => 'রুটি, ডাল', 'price_taka' => 110])->assertOk();
-        $this->at('2026-11-08 10:00');
+        $this->menuToday($this->kitchen, 'dinner', 'রুটি, ডাল', 110);
+        $this->at('2026-11-08 20:30');
+        $this->artisan('cook-days remind')->assertSuccessful()->expectsOutputToContain('done: 1');
+        $this->at('2026-11-08 21:00');
         $this->artisan('cook-days close')->assertSuccessful();
+        $menu = CookMenu::whereDate('date', '2026-11-09')->sole();
+        $this->assertSame([CookDay::AUTO_TITLE, 11000, true], [$menu->title, $menu->price_paisa, $menu->auto]);
 
+        $this->at('2026-11-09 07:00');
+        $this->artisan('cook-days publish')->assertSuccessful();
         $post = Post::latest('id')->first();
         $this->assertSame(CookDay::AUTO_TITLE, $post->title);
         $this->assertSame(11000, $post->price_paisa);
-        $this->assertSame(2, Post::count());
-        $this->assertSame(OrderStatus::Booked, Order::where('customer_id', $c->id)->whereDate('service_date', '2026-11-08')->sole()->status);
+        $this->assertSame(OrderStatus::Booked, Order::where('customer_id', $c->id)->whereDate('service_date', '2026-11-09')->sole()->status);
         $this->cook()->getJson('/api/v1/my/day')->assertJsonPath('data.today.slots.0.auto_posted', true)
             ->assertJsonPath('data.today.slots.0.menu', null);
     }
@@ -174,15 +197,17 @@ class SimpleCookJourneyTest extends TestCase
     {
         $this->regular();
         $this->cook()->getJson('/api/v1/my/day')->assertOk()
-            ->assertJsonPath('data.today.slots.0.price_taka', null)
+            ->assertJsonPath('data.tomorrow.slots.0.price_taka', null)
             ->assertJsonPath('data.fees.platform', ['type' => 'fixed', 'value' => 1500]);
         $this->cook()->postJson('/api/v1/my/day/menu', ['meal_slot' => 'lunch', 'text' => 'ভাত'])->assertUnprocessable()
             ->assertJsonPath('errors.price_taka.0', 'এক প্লেটের দাম লিখুন।');
-        $this->assertSame(0, Post::count());
 
-        // Never sent a price: the 10am post cannot go, the team is told.
-        $this->at('2026-11-08 10:00');
+        // Never sent a price: 9pm can't set one for her, the team is told; nothing goes up at 7am.
+        $this->at('2026-11-08 21:00');
         $this->artisan('cook-days close')->assertSuccessful();
+        $this->assertSame(0, CookMenu::count());
+        $this->at('2026-11-09 07:00');
+        $this->artisan('cook-days publish')->assertSuccessful();
         $this->assertSame(0, Post::count());
     }
 
@@ -191,20 +216,24 @@ class SimpleCookJourneyTest extends TestCase
         $this->regular(['lunch', 'dinner']);
         $this->cook()->post('/api/v1/my/day/menu', ['meal_slot' => 'lunch', 'text' => 'ভাত, মাছ', 'price_taka' => 120,
             'images' => [UploadedFile::fake()->image('a.jpg', 800, 600), UploadedFile::fake()->image('b.jpg', 800, 600)]], ['Accept' => 'application/json'])->assertOk();
-        $this->assertSame(2, Post::sole()->images()->count());
-        $this->cook()->getJson('/api/v1/my/day')->assertJsonCount(2, 'data.today.slots.0.images');
+        $this->cook()->getJson('/api/v1/my/day')->assertJsonCount(2, 'data.tomorrow.slots.0.images');
 
         $this->cook()->post('/api/v1/my/day/menu', ['meal_slot' => 'dinner', 'text' => 'রুটি', 'price_taka' => 100,
             'images' => [UploadedFile::fake()->image('a.jpg'), UploadedFile::fake()->image('b.jpg'), UploadedFile::fake()->image('c.jpg')]], ['Accept' => 'application/json'])
             ->assertUnprocessable()->assertJsonPath('errors.images.0', 'সর্বোচ্চ ২টা ছবি দেওয়া যাবে।');
         $this->cook()->postJson('/api/v1/my/day/menu', ['meal_slot' => 'dinner', 'text' => 'রুটি', 'price_taka' => 100])->assertOk();
+
+        $this->at('2026-11-09 07:00');
+        $this->artisan('cook-days publish')->assertSuccessful();
+        $this->assertSame(2, Post::where('meal_slot', 'lunch')->sole()->images()->count());
         $this->assertSame(0, Post::where('meal_slot', 'dinner')->sole()->images()->count());
+        $this->cook()->getJson('/api/v1/my/day')->assertJsonCount(2, 'data.today.slots.0.images');
     }
 
     public function test_food_ready_only_in_its_hours_and_tells_the_area_manager(): void
     {
         $c = $this->regular();
-        $this->cook()->postJson('/api/v1/my/day/menu', ['meal_slot' => 'lunch', 'text' => 'ভাত, ডাল', 'price_taka' => 120])->assertOk();
+        $this->menuToday($this->kitchen, 'lunch', 'ভাত, ডাল', 120);
 
         $this->at('2026-11-08 09:59');
         $this->cook()->postJson('/api/v1/my/day/ready', ['meal_slot' => 'lunch'])->assertUnprocessable();
@@ -218,7 +247,7 @@ class SimpleCookJourneyTest extends TestCase
     public function test_money_lines_receive_history_by_month_and_undo(): void
     {
         $c = $this->regular();
-        $this->cook()->postJson('/api/v1/my/day/menu', ['meal_slot' => 'lunch', 'text' => 'ভাত, ইলিশ', 'price_taka' => 120])->assertOk();
+        $this->menuToday($this->kitchen, 'lunch', 'ভাত, ইলিশ', 120);
         $order = Order::where('customer_id', $c->id)->sole();
         $order->forceFill(['status' => OrderStatus::Delivered])->save();
 
@@ -254,7 +283,7 @@ class SimpleCookJourneyTest extends TestCase
     public function test_a_payout_the_team_already_made_is_confirmed_from_the_line(): void
     {
         $c = $this->regular();
-        $this->cook()->postJson('/api/v1/my/day/menu', ['meal_slot' => 'lunch', 'text' => 'ভাত', 'price_taka' => 120])->assertOk();
+        $this->menuToday($this->kitchen, 'lunch', 'ভাত', 120);
         $order = Order::where('customer_id', $c->id)->sole();
         $order->forceFill(['status' => OrderStatus::Delivered])->save();
         $s = app(Settlements::class)->payCook($this->kitchen, $this->admin, 'নগদ');
@@ -268,7 +297,7 @@ class SimpleCookJourneyTest extends TestCase
     public function test_another_cooks_box_cannot_be_touched(): void
     {
         $c = $this->regular();
-        $this->cook()->postJson('/api/v1/my/day/menu', ['meal_slot' => 'lunch', 'text' => 'ভাত', 'price_taka' => 120])->assertOk();
+        $this->menuToday($this->kitchen, 'lunch', 'ভাত', 120);
         $o = Order::where('customer_id', $c->id)->sole();
         $o->forceFill(['status' => OrderStatus::Delivered, 'kitchen_id' => Kitchen::factory()->approved()->create()->id])->save();
         $this->cook()->postJson("/api/v1/my/money/{$o->id}/received")->assertNotFound();
@@ -277,8 +306,8 @@ class SimpleCookJourneyTest extends TestCase
     public function test_all_lines_received_at_once(): void
     {
         $c = $this->regular(['lunch', 'dinner']);
-        $this->cook()->postJson('/api/v1/my/day/menu', ['meal_slot' => 'lunch', 'text' => 'ভাত', 'price_taka' => 120])->assertOk();
-        $this->cook()->postJson('/api/v1/my/day/menu', ['meal_slot' => 'dinner', 'text' => 'রুটি', 'price_taka' => 100])->assertOk();
+        $this->menuToday($this->kitchen, 'lunch', 'ভাত', 120);
+        $this->menuToday($this->kitchen, 'dinner', 'রুটি', 100);
         Order::where('customer_id', $c->id)->get()->each(fn (Order $o) => $o->forceFill(['status' => OrderStatus::Delivered])->save());
         $this->cook()->getJson('/api/v1/my/money')->assertJsonPath('data.due.total_paisa', 10500 + 8500);
 
@@ -324,7 +353,8 @@ class SimpleCookJourneyTest extends TestCase
         $this->regular(['lunch']);
         $this->kitchen->forceFill(['daily_plates' => 3])->save();
         $this->at('08:00');
-        $post = app(CookDay::class)->sendMenu($this->kitchen->fresh(), MealSlot::Lunch, 'ভাত', 12000, [], $this->kitchen->user, 2);
+        $post = $this->menuToday($this->kitchen, 'lunch', 'ভাত', 120, 2);
+        $post->releaseHeld(); // "খাবার তৈরি"
         foreach ([1, 2] as $i) {
             $buyer = User::factory()->create(['phone' => '0181111111'.$i]);
             app(PlaceOrder::class)($post->fresh(), $buyer, 1, 'self', null, null);
@@ -350,30 +380,38 @@ class SimpleCookJourneyTest extends TestCase
         $this->cook()->postJson('/api/v1/my/day/menu', ['meal_slot' => 'lunch', 'text' => 'ভাত', 'price_taka' => 120, 'extra_plates' => 1])
             ->assertUnprocessable();
 
-        // Dinner: no regular customer — up to her limit.
+        // Dinner: no regular customer — up to her limit; F162: nobody sees it until "খাবার তৈরি".
         $this->travel(2)->minutes(); // past the posting throttle
         $this->cook()->postJson('/api/v1/my/day/public', ['meal_slot' => 'dinner', 'text' => 'রুটি', 'price_taka' => 90, 'plates' => 2])->assertUnprocessable();
         $this->cook()->postJson('/api/v1/my/day/public', ['meal_slot' => 'dinner', 'text' => 'রুটি', 'price_taka' => 90, 'plates' => 1])->assertOk();
-        $this->assertSame(1, Post::where('meal_slot', 'dinner')->sole()->plates_left);
+        $dinner = Post::where('meal_slot', 'dinner')->sole();
+        $this->assertSame([0, 1], [$dinner->plates_left, $dinner->held_plates]);
+        $this->assertSame(0, Post::visibleNow()->count());
+        $this->at('2026-11-08 17:30');
+        $this->cook()->postJson('/api/v1/my/day/ready', ['meal_slot' => 'dinner'])->assertOk()
+            ->assertJsonPath('message', 'আশেপাশের ক্রেতারা এখন আপনার খাবার দেখছেন।');
+        $this->assertSame(1, $dinner->fresh()->plates_left);
+        $this->assertSame(1, Post::visibleNow()->count());
 
-        // The admin gives her 3 a meal: 2 extra lunch plates go on her menu post for the feed.
+        // The admin gives her 3 a meal: 2 extra lunch plates on tomorrow's menu, for the feed once ready.
         $this->kitchen->user->kitchen->forceFill(['daily_plates' => 3])->save(); // the signed-in cook's own copy
-        $this->travel(2)->minutes();
         $this->cook()->postJson('/api/v1/my/day/menu', ['meal_slot' => 'lunch', 'text' => 'ভাত', 'price_taka' => 120, 'extra_plates' => 3])->assertUnprocessable();
         $this->cook()->postJson('/api/v1/my/day/menu', ['meal_slot' => 'lunch', 'text' => 'ভাত', 'price_taka' => 120, 'extra_plates' => 2])->assertOk()
-            ->assertJsonPath('data.today.slots.0.extra', 2);
+            ->assertJsonPath('data.tomorrow.slots.0.extra', 2);
+        $this->at('2026-11-09 07:00');
+        $this->artisan('cook-days publish')->assertSuccessful();
         $post = Post::where('meal_slot', 'lunch')->sole();
-        $this->assertSame(3, $post->plates_total);
-        $this->assertSame(2, $post->plates_left);
+        $this->assertSame([3, 0, 2], [$post->plates_total, $post->plates_left, $post->held_plates]);
+        $this->at('2026-11-09 10:30');
+        $this->cook()->postJson('/api/v1/my/day/ready', ['meal_slot' => 'lunch'])->assertOk();
+        $this->assertSame(2, $post->fresh()->plates_left);
     }
 
     public function test_home_shows_delivered_meals_with_a_photo_and_what_the_customer_paid(): void
     {
         $this->regular(['lunch', 'dinner']);
-        $this->cook()->post('/api/v1/my/day/menu', ['meal_slot' => 'lunch', 'text' => 'ভাত, ইলিশ', 'price_taka' => 120,
-            'images' => [UploadedFile::fake()->image('a.jpg', 800, 600)]], ['Accept' => 'application/json'])->assertOk();
-        $this->travel(2)->minutes();
-        $this->cook()->postJson('/api/v1/my/day/menu', ['meal_slot' => 'dinner', 'text' => 'রুটি', 'price_taka' => 100])->assertOk();
+        $this->menuToday($this->kitchen, 'lunch', 'ভাত, ইলিশ', 120, 0, [UploadedFile::fake()->image('a.jpg', 800, 600)]);
+        $this->menuToday($this->kitchen, 'dinner', 'রুটি', 100);
         Order::query()->get()->each(fn (Order $o) => $o->forceFill(['status' => OrderStatus::Delivered, 'delivered_at' => now()])->save());
 
         $this->getJson('/api/v1/cooked-lately')->assertOk()

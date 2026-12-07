@@ -58,7 +58,7 @@ class CookDayController extends Controller
         $slot = MealSlot::from($data['meal_slot']);
         $this->day->sendMenu($kitchen, $slot, $data['text'], (int) $data['price_taka'] * 100, $request->file('images', []), $request->user(), (int) ($data['extra_plates'] ?? 0));
 
-        return response()->json(['data' => $this->day->page($kitchen), 'message' => 'পাঠানো হয়েছে। গ্রাহক দেখতে পাচ্ছেন আজ '.$slot->of().' কী রান্না।']);
+        return response()->json(['data' => $this->day->page($kitchen), 'message' => 'পাঠানো হয়েছে। আপনার গ্রাহক দেখতে পাচ্ছেন কাল '.$slot->of().' কী খাবার, কত দাম।']);
     }
 
     /** POST /api/v1/my/day/public — owner, 3 Dec: a meal she has no regular customer for, on the feed. */
@@ -82,7 +82,7 @@ class CookDayController extends Controller
         $this->day->sendPublic($kitchen, $slot, $data['text'], (int) $data['price_taka'] * 100, (int) $data['plates'], $request->file('images', []), $request->user());
 
         return response()->json(['data' => $this->day->page($kitchen->fresh()),
-            'message' => 'পোস্ট হয়ে গেছে — আশেপাশের সবাই আজ '.$slot->of().' খাবার দেখবেন।']);
+            'message' => 'পোস্ট তৈরি। খাবার তৈরি হলে "খাবার তৈরি" চাপুন — তখন আশেপাশের সবাই দেখবেন।']);
     }
 
     /** POST /api/v1/my/day/ready {meal_slot} */
@@ -92,7 +92,9 @@ class CookDayController extends Controller
         $data = $request->validate(['meal_slot' => ['required', Rule::in(array_map(fn (MealSlot $s) => $s->value, CookDay::SLOTS))]]);
         $n = $this->day->ready($kitchen, MealSlot::from($data['meal_slot']));
 
-        return response()->json(['data' => $this->day->page($kitchen), 'message' => 'এলাকা ম্যানেজারকে জানানো হয়েছে খাবার তৈরি ('.Order::banglaDigits((string) $n).'টা বক্স)। উনি এসে নিয়ে যাবেন।']);
+        return response()->json(['data' => $this->day->page($kitchen), 'message' => $n
+            ? 'এলাকা ম্যানেজারকে জানানো হয়েছে খাবার তৈরি ('.Order::banglaDigits((string) $n).'টা বক্স)। উনি এসে নিয়ে যাবেন।'
+            : 'আশেপাশের ক্রেতারা এখন আপনার খাবার দেখছেন।']);
     }
 
     /** GET /api/v1/my/money */

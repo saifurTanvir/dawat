@@ -18,12 +18,14 @@ use Database\Seeders\TagSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Tests\Support\MenuTheNightBefore;
 use Tests\Support\PairsLikeBeforeF55;
 use Tests\TestCase;
 
 /** Simple customer journey (owner, 3 Dec): home, money, paid, settings. */
 class SimpleCustomerJourneyTest extends TestCase
 {
+    use MenuTheNightBefore;
     use PairsLikeBeforeF55;
     use RefreshDatabase;
 
@@ -71,7 +73,7 @@ class SimpleCustomerJourneyTest extends TestCase
 
     private function cookSends(string $slot = 'lunch', int $taka = 120): void
     {
-        $this->actingAs($this->kitchen->user, 'sanctum')->postJson('/api/v1/my/day/menu', ['meal_slot' => $slot, 'text' => 'ভাত, মাছ', 'price_taka' => $taka])->assertOk();
+        $this->menuToday($this->kitchen, $slot, 'ভাত, মাছ', $taka);
     }
 
     private function expected(string $slot, string $date): int
@@ -84,7 +86,7 @@ class SimpleCustomerJourneyTest extends TestCase
         $this->actingAs(User::factory()->create(), 'sanctum')->getJson('/api/v1/my/meals')->assertNotFound();
     }
 
-    public function test_tomorrow_each_meal_can_be_turned_off_and_back_until_midnight(): void
+    public function test_tomorrow_each_meal_can_be_turned_off_and_back_until_10pm(): void
     {
         $c = $this->regular();
         $this->as($c)->getJson('/api/v1/my/meals')->assertOk()
@@ -92,7 +94,7 @@ class SimpleCustomerJourneyTest extends TestCase
             ->assertJsonPath('data.tomorrow.meals.0.taking', true)
             ->assertJsonPath('data.tomorrow.meals.1.taking', true);
 
-        $this->at('2026-11-08 23:50');
+        $this->at('2026-11-08 21:50');
         $this->as($c)->putJson('/api/v1/my/meals/tomorrow', ['meal_slot' => 'dinner', 'taking' => false])->assertOk()
             ->assertJsonPath('data.tomorrow.meals.1.taking', false)
             ->assertJsonPath('data.tomorrow.meals.0.taking', true);
@@ -104,6 +106,9 @@ class SimpleCustomerJourneyTest extends TestCase
 
         // After midnight "tomorrow" is the next day: today can no longer be changed.
         $this->as($c)->putJson('/api/v1/my/meals/tomorrow', ['meal_slot' => 'dinner', 'taking' => false])->assertOk();
+        // F162 (owner, 7 Dec): 10pm is the end.
+        $this->at('2026-11-08 22:00');
+        $this->as($c)->putJson('/api/v1/my/meals/tomorrow', ['meal_slot' => 'dinner', 'taking' => true])->assertUnprocessable();
         $this->at('2026-11-09 00:30');
         $this->as($c)->getJson('/api/v1/my/meals')->assertJsonPath('data.tomorrow.date', '2026-11-10')
             ->assertJsonPath('data.tomorrow.meals.1.taking', true);
@@ -200,7 +205,7 @@ class SimpleCustomerJourneyTest extends TestCase
     public function test_midnight_tells_the_cook_and_area_manager_who_is_not_eating_today(): void
     {
         $c = $this->regular(['lunch']);
-        $this->at('2026-11-08 22:00');
+        $this->at('2026-11-08 21:30');
         $this->as($c)->putJson('/api/v1/my/meals/tomorrow', ['meal_slot' => 'lunch', 'taking' => false])->assertOk();
         $this->at('2026-11-09 00:01');
         $this->artisan('cook-days apply')->assertSuccessful()->expectsOutputToContain('done: 1');

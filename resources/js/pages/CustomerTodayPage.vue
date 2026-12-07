@@ -61,6 +61,12 @@
                 <template v-else-if="!day.needs_days">
                     <div v-for="m in day.tomorrow.meals" :key="m.meal_slot" class="mt-3">
                         <p :id="`t-${m.meal_slot}`" class="mb-1 text-sm font-semibold">{{ m.label }}</p>
+                        <!-- F162: the cook's dish and price for tomorrow, sent the evening before. -->
+                        <p v-if="m.menu" class="mb-2 rounded-xl bg-leaf-soft px-3 py-2 text-sm">
+                            🍛 {{ m.menu }} · <span class="font-semibold">৳{{ bn(m.price_taka) }}</span>
+                            <span v-if="m.over_limit" class="mt-1 block font-semibold text-chili">দাম আপনার ঠিক করা সর্বোচ্চ দামের বেশি। না নিতে চাইলে "নেব না" চাপুন।</span>
+                        </p>
+                        <p v-else class="mb-2 text-sm text-muted">কাল কী খাবার আর দাম কত, আজ {{ day.tomorrow.menu_at }} জানা যাবে।</p>
                         <div class="grid grid-cols-2 gap-2" role="radiogroup" :aria-labelledby="`t-${m.meal_slot}`">
                             <button
                                 v-for="opt in [{ v: true, t: 'নেব' }, { v: false, t: 'নেব না' }]"

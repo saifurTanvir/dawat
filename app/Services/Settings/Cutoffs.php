@@ -24,10 +24,12 @@ class Cutoffs
     public const DEFAULTS = [
         // Cook: "কাল খাবার দেবেন?" can be changed from … until … the day before.
         'cook_tomorrow_from' => '15:00',
-        'cook_tomorrow_until' => '24:00',
-        // Cook: today's menu — a reminder, then the last time to send it (after that it posts itself).
-        'menu_reminder' => '09:00',
-        'menu_until' => '10:00',
+        'cook_tomorrow_until' => '21:00',
+        // F162 (owner, 7 Dec): tomorrow's menu, the day before — a reminder, then the last time to
+        // send it (after that her last price is used); it is posted (boxes booked) next morning.
+        'menu_reminder' => '20:30',
+        'menu_until' => '21:00',
+        'menu_publish' => '07:00',
         // Cook: "খাবার তৈরি" window per meal; also the last time for a feed post of that meal.
         'ready_lunch_from' => '10:00',
         'ready_lunch_to' => '14:00',
@@ -36,7 +38,7 @@ class Cutoffs
         // Cook: "দিতে পারছি না" on a feed order, minutes after it came.
         'decline_minutes' => 10,
         // Customer: "কাল খাবার নেবেন?" and a day off for tomorrow, until … today.
-        'customer_tomorrow_until' => '24:00',
+        'customer_tomorrow_until' => '22:00',
         // Customer: how many days ahead a whole day off can be set.
         'customer_days_ahead' => 14,
         // Customer: minutes to answer when the price is above their limit (F30).
@@ -46,8 +48,9 @@ class Cutoffs
     public const LABELS = [
         'cook_tomorrow_from' => '"কাল খাবার দেবেন?" বদলানো শুরু',
         'cook_tomorrow_until' => '"কাল খাবার দেবেন?" বদলানোর শেষ সময়',
-        'menu_reminder' => 'রান্নার কথা পাঠানোর রিমাইন্ডার',
-        'menu_until' => 'রান্নার কথা পাঠানোর শেষ সময়',
+        'menu_reminder' => 'কালকের রান্নার কথার রিমাইন্ডার (আগের দিন)',
+        'menu_until' => 'কালকের রান্নার কথা পাঠানোর শেষ সময় (আগের দিন)',
+        'menu_publish' => 'সকালে পোস্ট ও বক্স বুক হওয়ার সময়',
         'ready_lunch_from' => 'দুপুরের "খাবার তৈরি" শুরু',
         'ready_lunch_to' => 'দুপুরের "খাবার তৈরি" শেষ',
         'ready_dinner_from' => 'রাতের "খাবার তৈরি" শুরু',
@@ -59,7 +62,7 @@ class Cutoffs
     ];
 
     public const TIME_KEYS = [
-        'cook_tomorrow_from', 'cook_tomorrow_until', 'menu_reminder', 'menu_until',
+        'cook_tomorrow_from', 'cook_tomorrow_until', 'menu_reminder', 'menu_until', 'menu_publish',
         'ready_lunch_from', 'ready_lunch_to', 'ready_dinner_from', 'ready_dinner_to', 'customer_tomorrow_until',
     ];
 
@@ -76,8 +79,16 @@ class Cutoffs
 
     public static function time(string $key): string
     {
-        return (string) self::all()[$key];
+        // F162: the night the new times began (7 Dec), tomorrow's menu and answers stay open until midnight.
+        $grace = self::GRACE[now(DhakaTime::TZ)->toDateString()][$key] ?? null;
+
+        return $grace ?? (string) self::all()[$key];
     }
+
+    /** One-off later limits for a night when the rules changed. */
+    private const GRACE = [
+        '2026-12-07' => ['cook_tomorrow_until' => '24:00', 'menu_until' => '24:00', 'customer_tomorrow_until' => '24:00'],
+    ];
 
     public static function number(string $key): int
     {
@@ -94,6 +105,14 @@ class Cutoffs
     public static function clockOf(string $key): string
     {
         return self::of(self::clock($key));
+    }
+
+    /** "সকাল ৭টায়", "রাত ৮:৩০-এ" — for "…-এ পোস্ট হবে". */
+    public static function at(string $key): string
+    {
+        $clock = self::clock($key);
+
+        return str_ends_with($clock, 'টা') ? $clock.'য়' : $clock.'-এ';
     }
 
     /** "রাত ৯টা" → "রাত ৯টার"; "সকাল ১১:৩০" → "সকাল ১১:৩০-এর". */
@@ -172,8 +191,15 @@ class Cutoffs
                 $out[] = $name.' "খাবার তৈরি" শুরু শেষের আগে হতে হবে।';
             }
         }
-        if ($s['menu_until'] > $s['ready_lunch_to']) {
-            $out[] = 'রান্নার কথা পাঠানোর শেষ সময় ('.$c('menu_until').') দুপুরের "খাবার তৈরি" শেষের ('.$c('ready_lunch_to').') পরে হতে পারে না।';
+        // F162: the menu is for tomorrow, sent the evening before; customers decide after seeing it.
+        if ($s['menu_until'] > $s['customer_tomorrow_until']) {
+            $out[] = 'কালকের রান্নার কথার শেষ সময় ('.$c('menu_until').') গ্রাহকের "কাল নেবেন?"-এর শেষ সময়ের ('.$c('customer_tomorrow_until').') পরে হতে পারে না — গ্রাহক আগে মেনু দেখবেন।';
+        }
+        if ($s['menu_until'] < $s['cook_tomorrow_from']) {
+            $out[] = 'কালকের রান্নার কথার শেষ সময় ('.$c('menu_until').') "কাল খাবার দেবেন?" বদলানো শুরুর ('.$c('cook_tomorrow_from').') পরে হতে হবে।';
+        }
+        if ($s['menu_publish'] >= $s['ready_lunch_from']) {
+            $out[] = 'সকালের পোস্টের সময় ('.$c('menu_publish').') দুপুরের "খাবার তৈরি" শুরুর ('.$c('ready_lunch_from').') আগে হতে হবে।';
         }
         foreach (['decline_minutes' => [1, 120], 'customer_days_ahead' => [1, 60], 'price_ask_minutes' => [5, 240]] as $k => [$min, $max]) {
             if ($s[$k] < $min || $s[$k] > $max) {

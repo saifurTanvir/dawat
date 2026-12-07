@@ -5,6 +5,7 @@ namespace App\Services\Regular;
 use App\Enums\CustomerStatus;
 use App\Enums\MealSlot;
 use App\Enums\OrderStatus;
+use App\Models\CookMenu;
 use App\Models\Customer;
 use App\Models\CustomerPause;
 use App\Models\Kitchen;
@@ -13,6 +14,7 @@ use App\Models\Order;
 use App\Models\Pairing;
 use App\Models\User;
 use App\Services\Kitchens\CookDay;
+use App\Services\Money\CustomerPrice;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Orders\BoxLabels;
 use App\Services\Push\Push;
@@ -93,6 +95,7 @@ class CustomerDay
                 'open' => self::tomorrowOpen(),
                 'until' => Cutoffs::clock('customer_tomorrow_until'),
                 'until_of' => Cutoffs::clockOf('customer_tomorrow_until'),
+                'menu_at' => Cutoffs::at('menu_until'), // F162: when tomorrow's dish and price are known
             ],
             'shahidar' => $pairing?->shahidar ? ['name' => $pairing->shahidar->name, 'phone' => $pairing->shahidar->phone] : null,
         ];
@@ -298,9 +301,24 @@ class CustomerDay
         $skips = MealChoice::where('customer_id', $customer->id)->whereDate('service_date', $tomorrow)->where('choice', 'skip')
             ->pluck('meal_slot')->map(fn ($s) => $s instanceof MealSlot ? $s->value : $s)->all();
 
+        $kitchenId = $customer->pairing?->kitchen_id;
+
         return collect(MealSlot::cases())
             ->filter(fn (MealSlot $s) => in_array($s->value, $customer->meal_slots ?? [], true))
-            ->map(fn (MealSlot $s) => ['meal_slot' => $s->value, 'label' => $s->label(), 'taking' => ! in_array($s->value, $skips, true)])
+            ->map(function (MealSlot $s) use ($skips, $kitchenId, $tomorrow, $customer) {
+                // F162: tomorrow's dish and price, once the cook has sent it (or 9pm set it).
+                $menu = $kitchenId ? CookMenu::for($kitchenId, $tomorrow, $s) : null;
+                $price = $menu ? CustomerPrice::plate($menu->price_paisa, $customer->area) : null;
+
+                return [
+                    'meal_slot' => $s->value,
+                    'label' => $s->label(),
+                    'taking' => ! in_array($s->value, $skips, true),
+                    'menu' => $menu?->title,
+                    'price_taka' => $price !== null ? intdiv($price, 100) : null,
+                    'over_limit' => $price !== null && $customer->max_price_paisa !== null && $price > $customer->max_price_paisa,
+                ];
+            })
             ->values()->all();
     }
 }

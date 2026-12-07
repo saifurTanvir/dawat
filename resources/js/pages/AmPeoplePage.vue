@@ -46,27 +46,27 @@
                     </div>
                     <p class="mt-2 flex flex-wrap gap-1 text-xs">
                         <span v-for="s in k.today" :key="s.meal_slot" class="rounded-full px-2 py-0.5" :class="s.sent ? 'bg-leaf-soft text-leaf-deep' : 'bg-chili/10 text-chili'">
-                            আজ {{ s.label }}: {{ s.sent ? 'পাঠিয়েছেন' : 'পাঠাননি' }}
+                            কাল {{ s.label }}: {{ s.sent ? 'খাবার দিয়েছেন' : 'খাবার দেননি' }}
                         </span>
                         <span class="rounded-full px-2 py-0.5" :class="k.serving_tomorrow ? 'bg-steel' : 'bg-chili/10 text-chili'">কাল: {{ k.serving_tomorrow ? 'দেবেন' : 'দেবেন না' }}</span>
                     </p>
                     <button type="button" class="mt-3 text-sm font-semibold text-leaf-deep underline" :aria-expanded="openCook === k.id" @click="toggleCook(k)">
-                        {{ openCook === k.id ? 'বন্ধ করুন' : 'এঁর হয়ে আজকের খাবার পাঠান' }}
+                        {{ openCook === k.id ? 'বন্ধ করুন' : 'এঁর হয়ে কালকের খাবার পাঠান' }}
                     </button>
                     <div v-if="openCook === k.id" class="mt-2 border-t border-rule pt-2">
                         <p v-if="!cookDay" class="text-sm text-muted">লোড হচ্ছে…</p>
                         <template v-else>
-                            <p v-if="!cookDay.today.serving" class="text-sm text-muted">আজ উনি খাবার দিচ্ছেন না।</p>
-                            <p v-else-if="!cookDay.today.slots.length" class="text-sm text-muted">আজ ওনার কোনো গ্রাহক নেই।</p>
+                            <p v-if="!cookDay.tomorrow.serving" class="text-sm text-muted">কাল উনি খাবার দিচ্ছেন না।</p>
+                            <p v-else-if="!cookDay.tomorrow.slots?.length" class="text-sm text-muted">কাল ওনার কোনো গ্রাহক নেই।</p>
                             <MenuSlotForm
-                                v-for="s in cookDay.today.slots"
+                                v-for="s in cookDay.tomorrow.slots || []"
                                 :key="`${k.id}-${s.meal_slot}`"
                                 :slot="s"
                                 :fees="cookDay.fees"
                                 :menu-until="cookDay.menu_until"
                                 :endpoint="`/shahidar/kitchens/${k.id}/menu`"
                                 :for-cook="false"
-                                :question="`আজ ${s.label}ে উনি কী রান্না করবেন?`"
+                                :question="`কাল ${s.label}ে উনি কী রান্না করবেন?`"
                                 :plates-field="s.free > 0 ? { name: 'extra_plates', label: 'আশেপাশের সবার জন্য বাড়তি প্লেট (ইচ্ছা হলে)', min: 0, max: s.free, value: s.extra, hint: `সর্বোচ্চ ${bn(s.free)}টা।` } : null"
                                 @sent="onSent"
                                 @failed="(e) => (error = errorMessage(e))"
