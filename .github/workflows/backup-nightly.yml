@@ -1,0 +1,117 @@
+name: Nightly backup
+
+# F163 (owner, 8 Dec): every night at 3:30 (Dhaka) the live database — and any new food photos —
+# go to the owner's Google Drive, encrypted with BACKUP_PASSPHRASE (rclone crypt; only someone with
+# the passphrase can read them). The database copy streams from the server straight into the
+# encryption: nothing unencrypted is written on the runner, nothing is kept on the server, and
+# nothing but names, sizes and counts is printed (the repo is public: so are these logs).
+#
+# On Drive, folder "Dawat Backup": db/daily (14 days), db/weekly (Sundays, 8 weeks),
+# db/monthly (the 1st, 12 months), photos/ (every photo, only new ones are sent).
+#
+# Secrets (production environment): GDRIVE_CLIENT_ID, GDRIVE_CLIENT_SECRET, GDRIVE_TOKEN (rclone
+# token JSON, scope drive.file), BACKUP_PASSPHRASE — plus the deploy SSH secrets.
+on:
+  schedule:
+    - cron: '30 21 * * *' # 03:30 Asia/Dhaka
+  workflow_dispatch:
+
+concurrency: nightly-backup
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 45
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '/var/www/dawat' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          key="$(printf '%s' "$DEPLOY_SSH_KEY" | tr -d '\r')"
+          case "$key" in
+            *"-----BEGIN"*) printf '%s\n' "$key" > ~/.ssh/deploy_key ;;
+            *) printf '%s' "$key" | tr -d ' \n' | base64 -d > ~/.ssh/deploy_key 2>/dev/null || true ;;
+          esac
+          chmod 600 ~/.ssh/deploy_key
+          if [ -n "$DEPLOY_KNOWN_HOSTS" ]; then printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts; else ssh-keyscan -p "$DEPLOY_PORT" -H "$DEPLOY_HOST" > ~/.ssh/known_hosts; fi
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Set up rclone (Google Drive, encrypted)
+        env:
+          GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+          GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+          GDRIVE_TOKEN: ${{ secrets.GDRIVE_TOKEN }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          for v in GDRIVE_CLIENT_ID GDRIVE_CLIENT_SECRET GDRIVE_TOKEN BACKUP_PASSPHRASE; do
+            [ -n "${!v}" ] || { echo "::error::secret $v is missing"; exit 1; }
+          done
+          curl -fsSL https://rclone.org/install.sh | sudo bash >/dev/null
+          umask 077; mkdir -p ~/.config/rclone
+          {
+            echo '[gdrive]'; echo 'type = drive'; echo 'scope = drive.file'
+            echo "client_id = $GDRIVE_CLIENT_ID"; echo "client_secret = $GDRIVE_CLIENT_SECRET"
+            echo "token = $GDRIVE_TOKEN"
+            echo; echo '[box]'; echo 'type = crypt'; echo 'remote = gdrive:Dawat Backup'
+            echo 'filename_encryption = off'; echo 'directory_name_encryption = false'
+            echo "password = $(rclone obscure "$BACKUP_PASSPHRASE")"
+            echo; echo '[server]'; echo 'type = sftp'; echo "host = $DEPLOY_HOST"; echo "port = $DEPLOY_PORT"
+            echo "user = $DEPLOY_USER"; echo 'key_file = ~/.ssh/deploy_key'; echo 'known_hosts_file = ~/.ssh/known_hosts'
+          } > ~/.config/rclone/rclone.conf
+          rclone mkdir box:db/daily
+          echo "rclone ready"
+
+      - name: Database → Drive
+        id: db
+        run: |
+          set -o pipefail
+          DAY="$(TZ=Asia/Dhaka date +%F)"
+          NAME="dawat-$DAY.sql.gz"
+          ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd $DEPLOY_PATH/current && APP_DIR=$DEPLOY_PATH bash deploy/backup-stream.sh counts" > counts.txt
+          ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd $DEPLOY_PATH/current && APP_DIR=$DEPLOY_PATH bash deploy/backup-stream.sh dump" \
+            | rclone rcat "box:db/daily/$NAME"
+          rclone copyto counts.txt "box:db/daily/dawat-$DAY.counts"
+          rm -f counts.txt
+          # Read it back through the decryption: whole, and the dump finished.
+          rclone cat "box:db/daily/$NAME" | gzip -t
+          rclone cat "box:db/daily/$NAME" | gunzip | tail -1 | grep -q 'Dump completed'
+          SIZE="$(rclone size --json "box:db/daily/$NAME" | python3 -c 'import json,sys; b=json.load(sys.stdin)["bytes"]; print(f"{b/1048576:.1f}M")')"
+          echo "copy: $NAME ($SIZE), tables: $(rclone cat "box:db/daily/dawat-$DAY.counts" | wc -l)"
+          echo "size=$SIZE" >> "$GITHUB_OUTPUT"
+          # Sundays also go to weekly, the 1st of the month to monthly (copied inside Drive).
+          if [ "$(TZ=Asia/Dhaka date +%u)" = 7 ]; then rclone copy "box:db/daily" "box:db/weekly" --include "dawat-$DAY.*"; fi
+          if [ "$(TZ=Asia/Dhaka date +%d)" = 01 ]; then rclone copy "box:db/daily" "box:db/monthly" --include "dawat-$DAY.*"; fi
+
+      - name: Photos → Drive (only new ones)
+        id: photos
+        run: |
+          N="$(rclone copy "server:$DEPLOY_PATH/shared/storage/app/public" box:photos --transfers 4 --stats-one-line -v 2>&1 | grep -c ': Copied' || true)"
+          echo "photos copied: $N"
+          echo "count=$N" >> "$GITHUB_OUTPUT"
+
+      - name: Keep 14 days, 8 Sundays, 12 months
+        run: |
+          rclone delete box:db/daily --min-age 15d
+          rclone delete box:db/weekly --min-age 57d
+          rclone delete box:db/monthly --min-age 370d
+          echo "kept: daily $(rclone lsf box:db/daily --include '*.sql.gz' | wc -l), weekly $(rclone lsf box:db/weekly --include '*.sql.gz' 2>/dev/null | wc -l), monthly $(rclone lsf box:db/monthly --include '*.sql.gz' 2>/dev/null | wc -l)"
+          echo "Drive folder in all: $(rclone size gdrive:'Dawat Backup' --json | python3 -c 'import json,sys; print(f"{json.load(sys.stdin)["bytes"]/1048576:.1f} MB")')"
+
+      - name: Tell the admin page
+        if: always()
+        run: |
+          RESULT="${{ job.status == 'success' && 'ok' || 'failed' }}"
+          ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd $DEPLOY_PATH/current && php artisan ops:backup $RESULT --size='${{ steps.db.outputs.size }}' --photos='${{ steps.photos.outputs.count }}'" || true

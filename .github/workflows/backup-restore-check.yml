@@ -1,0 +1,62 @@
+name: Backup restore check
+
+# F163: once a month, prove the Drive copy can really bring the data back. The newest database
+# copy is downloaded, decrypted with BACKUP_PASSPHRASE and restored into a MySQL that lives only
+# on this runner (never the live or staging database); then every table's row count is compared
+# with the counts taken at the copy. Only table names and numbers are printed.
+on:
+  schedule:
+    - cron: '0 22 2 * *' # the 2nd of each month, 04:00 Dhaka
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 30
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: check
+          MYSQL_DATABASE: restore_check
+        ports: ['3306:3306']
+        options: --health-cmd="mysqladmin ping -pcheck" --health-interval=5s --health-retries=20
+    steps:
+      - name: Set up rclone (Google Drive, encrypted)
+        env:
+          GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+          GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+          GDRIVE_TOKEN: ${{ secrets.GDRIVE_TOKEN }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          curl -fsSL https://rclone.org/install.sh | sudo bash >/dev/null
+          umask 077; mkdir -p ~/.config/rclone
+          {
+            echo '[gdrive]'; echo 'type = drive'; echo 'scope = drive.file'
+            echo "client_id = $GDRIVE_CLIENT_ID"; echo "client_secret = $GDRIVE_CLIENT_SECRET"
+            echo "token = $GDRIVE_TOKEN"
+            echo; echo '[box]'; echo 'type = crypt'; echo 'remote = gdrive:Dawat Backup'
+            echo 'filename_encryption = off'; echo 'directory_name_encryption = false'
+            echo "password = $(rclone obscure "$BACKUP_PASSPHRASE")"
+          } > ~/.config/rclone/rclone.conf
+
+      - name: Restore the newest copy here and compare
+        run: |
+          set -o pipefail
+          NAME="$(rclone lsf box:db/daily --include 'dawat-*.sql.gz' | sort | tail -1)"
+          [ -n "$NAME" ] || { echo "::error::no copy on Drive"; exit 1; }
+          echo "newest copy: $NAME"
+          rclone cat "box:db/daily/$NAME" | gunzip | mysql -h127.0.0.1 -uroot -pcheck restore_check 2>/dev/null
+          rclone cat "box:db/daily/${NAME%.sql.gz}.counts" > expected.txt
+          : > got.txt
+          for t in $(mysql -h127.0.0.1 -uroot -pcheck -N -e "SELECT table_name FROM information_schema.tables WHERE table_schema='restore_check' ORDER BY table_name" 2>/dev/null); do
+            printf '%s %s\n' "$t" "$(mysql -h127.0.0.1 -uroot -pcheck -N -e "SELECT COUNT(*) FROM restore_check.\`$t\`" 2>/dev/null)" >> got.txt
+          done
+          echo "tables restored: $(wc -l < got.txt), at the copy: $(wc -l < expected.txt)"
+          if diff expected.txt got.txt; then
+            echo "✅ every table and every row came back"
+          else
+            echo "::warning::some counts differ (rows written while the copy ran show up here)"
+            [ "$(wc -l < got.txt)" = "$(wc -l < expected.txt)" ] || { echo "::error::tables missing"; exit 1; }
+          fi

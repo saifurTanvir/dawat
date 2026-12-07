@@ -36,6 +36,25 @@
             </div>
         @endif
 
+        {{-- F163: the nightly database copy, encrypted, on Google Drive --}}
+        @php($bk = $backup)
+        @php($bkAt = ($bk['last_ok_at'] ?? null) ? \Illuminate\Support\Carbon::parse($bk['last_ok_at']) : null)
+        @php($bkLate = ! $bkAt || $bkAt->lt(now()->subHours(26)))
+        <div class="os-card" data-backup>
+            <div class="os-head"><span>রাতের ব্যাকআপ (Google Drive)</span>
+                <span class="os-badge {{ ($bk['ok'] ?? false) && ! $bkLate ? 'os-ok' : ($bk ? 'os-stopped' : 'os-none') }}">{{ ($bk['ok'] ?? false) && ! $bkLate ? '✅ ঠিক আছে' : ($bk ? '⛔ সমস্যা' : 'শুরু হয়নি') }}</span></div>
+            <div class="os-muted" style="margin-top:.25rem">
+                @if ($bkAt)
+                    শেষ ভালো কপি: {{ $bkAt->locale('bn')->diffForHumans() }} ({{ $bkAt->timezone(config('app.display_timezone'))->format('j M, g:i A') }}) · ডেটাবেজ {{ $bk['size'] ?? '—' }}
+                @else
+                    এখনো কোনো কপি যায়নি — প্রতি রাতে সাড়ে ৩টায় চলে।
+                @endif
+                @if ($bk && ! ($bk['ok'] ?? true))
+                    <br>শেষ চেষ্টা ব্যর্থ: {{ \Illuminate\Support\Carbon::parse($bk['at'])->locale('bn')->diffForHumans() }}। GitHub → Actions → "Nightly backup" দেখুন।
+                @endif
+            </div>
+        </div>
+
         <div class="os-cards">
             @foreach ($channels as $c)
                 @php($cls = ['ok' => 'os-ok', 'problem' => 'os-problem', 'stopped' => 'os-stopped', 'none' => 'os-none'][$c['state']])
