@@ -1,6 +1,6 @@
 <template>
     <section class="pt-2" aria-labelledby="am-title">
-        <AmTabs />
+        <AmTabs :alerts="{ '/shahidar/boxes': lowBoxes }" />
         <h1 id="am-title" class="sr-only">আজকের কাজ</h1>
 
         <p v-if="loading" class="mt-6 text-muted">লোড হচ্ছে…</p>
@@ -19,11 +19,7 @@
                 <a :href="printed[0].url" target="_blank" rel="noopener" class="font-semibold text-leaf underline">আবার প্রিন্ট করুন</a>
             </p>
 
-            <!-- One-time boxes running out at a cook's -->
-            <RouterLink v-if="lowBoxes" to="/shahidar/boxes" class="mb-4 block rounded-[var(--radius-plate)] border-2 border-chili bg-plate p-4" role="alert">
-                <span class="block font-semibold text-chili">📦 {{ bn(lowBoxes) }} জন গৃহিণীর বক্স ৩টার কম</span>
-                <span class="text-sm">বক্সের হিসাব দেখুন, পুরো বক্স দিয়ে আসুন ›</span>
-            </RouterLink>
+            <!-- Owner, 8 Dec: box stock lives on its own tab ("বক্সের হিসাব", a red count there), not here. -->
 
             <!-- Cooks who have not said what they cook -->
             <div v-if="waiting.length" class="mb-4 rounded-[var(--radius-plate)] border-2 border-chili bg-plate p-4" role="alert">
@@ -60,8 +56,24 @@
 
             <p v-if="!count(meal)" class="rounded-[var(--radius-plate)] bg-plate p-5 text-muted">আজ {{ mealLabel }}ে আপনার কোনো বক্স নেই।</p>
 
-            <!-- Offices: one round each -->
-            <article v-for="d in offices" :key="d.id" class="mb-3 rounded-[var(--radius-plate)] bg-plate p-4">
+            <!-- On-demand: sold today from the feed or asked by a customer — bold, first, so none is missed. -->
+            <p v-if="onDemandLeft" class="mb-3 rounded-[var(--radius-plate)] border-2 border-turmeric bg-turmeric-soft p-3 font-bold" role="alert">
+                🛍️ অন ডিমান্ড {{ bn(onDemandLeft) }}টা বক্স — এগুলোও দিতে হবে
+            </p>
+
+            <!-- Offices: one round each. Owner, 8 Dec: the one to do now on top, finished ones fold away at the bottom. -->
+            <article
+                v-for="(d, i) in officesOrdered"
+                :key="d.id"
+                class="mb-3 rounded-[var(--radius-plate)] bg-plate"
+                :class="d.done ? 'p-3 opacity-75' : i === 0 ? 'p-4 ring-2 ring-leaf' : 'p-4'"
+            >
+                <p v-if="!d.done && i === 0" class="mb-1 text-xs font-bold text-leaf-deep">▶ এখন এটা</p>
+                <div v-if="d.done" class="flex items-center justify-between gap-3">
+                    <p class="font-semibold">🏢 {{ d.company }} <span class="text-sm font-normal text-muted">· {{ bn(d.boxes) }}টা বক্স</span></p>
+                    <span class="shrink-0 rounded-full bg-leaf-soft px-3 py-1 text-sm font-semibold text-leaf-deep">✅ কাজ শেষ</span>
+                </div>
+                <template v-else>
                 <div class="flex items-start justify-between gap-3">
                     <div>
                         <p class="font-semibold">🏢 {{ d.company }}</p>
@@ -75,16 +87,23 @@
                         {{ k.ready ? '✅' : '⏳' }} {{ k.name }}
                     </li>
                 </ul>
-                <RouterLink v-if="!d.done" :to="{ name: 'shahidar-round', params: { id: d.id } }" class="btn-primary mt-3">
+                <RouterLink :to="{ name: 'shahidar-round', params: { id: d.id } }" class="btn-primary mt-3">
                     {{ d.picked || d.delivered ? 'রাউন্ড চালিয়ে যান' : 'রাউন্ড শুরু করুন' }}
                 </RouterLink>
+                </template>
             </article>
 
             <!-- Home deliveries: pick up at the cook, hand over at the door -->
-            <article v-for="o in homes" :key="o.id" class="mb-3 rounded-[var(--radius-plate)] bg-plate p-4">
+            <article
+                v-for="o in homesOrdered"
+                :key="o.id"
+                class="mb-3 rounded-[var(--radius-plate)] bg-plate p-4"
+                :class="o.kind === 'oneoff' && o.status !== 'delivered' ? 'border-2 border-turmeric' : ''"
+            >
+                <p v-if="o.kind === 'oneoff' && o.status !== 'delivered'" class="mb-1 text-sm font-bold text-chili">🛍️ অন ডিমান্ড বিক্রি — এটাও দিতে হবে</p>
                 <div class="flex items-start justify-between gap-3">
                     <div>
-                        <p class="font-semibold">🏠 {{ o.customer.name }}</p>
+                        <p :class="o.kind === 'oneoff' && o.status !== 'delivered' ? 'font-bold' : 'font-semibold'">🏠 {{ o.customer.name }}</p>
                         <p class="text-sm text-muted">{{ o.customer.address }}</p>
                     </div>
                     <span class="shrink-0 rounded-full px-3 py-1 text-sm" :class="o.status === 'delivered' ? 'bg-leaf-soft font-semibold text-leaf-deep' : 'bg-steel'">
@@ -167,6 +186,14 @@ const count = (slot) => (day.value?.orders ?? []).filter((o) => o.meal_slot === 
 const offices = computed(() => (day.value?.office_drops ?? []).filter((d) => d.meal_slot === meal.value && d.boxes));
 const homes = computed(() => (day.value?.orders ?? []).filter((o) => o.meal_slot === meal.value && !o.office_drop_id && live(o) && o.status !== 'failed'));
 const readyCount = (d) => d.kitchens.filter((k) => k.ready).length;
+// Not finished first, keeping their order; finished at the bottom.
+const officesOrdered = computed(() => [...offices.value.filter((d) => !d.done), ...offices.value.filter((d) => d.done)]);
+const homeDone = (o) => o.status === 'delivered' && (o.pays_by_bill || o.paid);
+const homesOrdered = computed(() => {
+    const rank = (o) => (homeDone(o) ? 2 : o.kind === 'oneoff' ? 0 : 1);
+    return [...homes.value].sort((a, b) => rank(a) - rank(b));
+});
+const onDemandLeft = computed(() => homes.value.filter((o) => o.kind === 'oneoff' && o.status !== 'delivered').length);
 const freshStickers = computed(() => (day.value?.orders ?? []).filter((o) => ['booked', 'picked_up'].includes(o.status) && !o.sticker).length);
 
 // One line per cook and meal still to send — only until 10am; after that it goes out by itself.

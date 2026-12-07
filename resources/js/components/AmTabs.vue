@@ -9,14 +9,22 @@
             :class="route.path === t.to ? 'bg-leaf text-white' : 'bg-plate text-ink'"
             :aria-current="route.path === t.to ? 'page' : undefined"
         >
-            <span aria-hidden="true">{{ t.icon }}</span>
+            <span aria-hidden="true" class="relative">
+                {{ t.icon }}
+                <span v-if="alerts[t.to]" class="absolute -top-1.5 -right-3.5 min-w-4 rounded-full bg-chili px-1 text-[0.65rem] leading-4 text-white">{{ bn(alerts[t.to]) }}</span>
+            </span>
             <span>{{ t.label }}</span>
+            <span v-if="alerts[t.to]" class="sr-only">({{ bn(alerts[t.to]) }}টা জরুরি)</span>
         </RouterLink>
     </nav>
 </template>
 
 <script setup>
 import { useRoute } from 'vue-router';
+import { bn } from '@/lib/bn';
+
+// A red count on a tab, e.g. cooks running out of boxes on "বক্সের হিসাব" (owner, 8 Dec).
+defineProps({ alerts: { type: Object, default: () => ({}) } });
 
 const route = useRoute();
 const tabs = [
