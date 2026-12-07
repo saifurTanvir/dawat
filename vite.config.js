@@ -7,7 +7,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 export default defineConfig({
     plugins: [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/admin-reach-map.js'],
+            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/admin-reach-map.js', 'resources/js/voice-input.js'],
             refresh: true,
         }),
         vue({

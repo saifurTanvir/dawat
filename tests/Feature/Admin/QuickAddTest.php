@@ -33,7 +33,7 @@ class QuickAddTest extends TestCase
     {
         $this->get('/admin')->assertOk()
             ->assertSee('গ্রাহক যোগ করুন')->assertSee('রাঁধুনি যোগ করুন')->assertSee('এলাকা ম্যানেজার যোগ করুন')
-            ->assertSee('webkitSpeechRecognition', false);
+            ->assertSee('voice-input', false); // F154: the mic script for every text box
     }
 
     public function test_add_a_cook_needs_address_and_location_and_her_area_comes_from_it(): void

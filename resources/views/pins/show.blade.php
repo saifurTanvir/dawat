@@ -8,7 +8,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @include('partials.meta')
     <link rel="icon" type="image/png" href="/icons/favicon-48.png">
-    @vite(['resources/css/app.css'])
+    @vite(['resources/css/app.css', 'resources/js/voice-input.js'])
     <link rel="stylesheet" href="{{ asset('vendor/leaflet/leaflet.css') }}">
     <script src="{{ asset('vendor/leaflet/leaflet.js') }}"></script>
     <style>
