@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\QrCodes;
 
+use App\Filament\Actions\CloneAction;
 use App\Filament\Resources\QrCodes\Pages\ManageQrCodes;
 use App\Filament\Support\EnglishSearch;
 use App\Filament\Support\FeatureGate;
@@ -77,6 +78,7 @@ class QrCodeResource extends Resource
                         ->icon('heroicon-o-arrow-down-tray')
                         ->url(fn (QrCode $record) => route('filament.admin.qr.png', $record)),
                     EditAction::make(),
+                    CloneAction::make()->schema(fn (Schema $schema) => self::form($schema)), // F156: a new poster spot
                 ]),
             ]);
     }

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Staff;
 
 use App\Enums\UserStatus;
+use App\Filament\Actions\CloneAction;
 use App\Filament\Resources\Staff\Pages\ManageStaff;
 use App\Filament\Resources\StaffRoles\StaffRoleResource;
 use App\Filament\Support\FeatureGate;
@@ -161,6 +162,9 @@ class StaffResource extends Resource
             ])
             ->recordActions([
                 EditAction::make()->using(fn (User $record, array $data) => self::save($record, $data)),
+                // F156: a new staff member with the same role — new name, phone, e-mail and password.
+                CloneAction::make()->schema(fn (Schema $schema) => self::form($schema))->blank(['name', 'phone', 'email', 'password'])
+                    ->using(fn (array $data) => self::save(null, $data)),
                 // F71: see the panel exactly as this staff member does.
                 Action::make('viewAs')->label('তাঁর মতো করে দেখুন')->icon(Heroicon::OutlinedEye)->color('info')
                     ->visible(fn (User $record) => ! $record->isAdmin() && ! $record->isBlocked())

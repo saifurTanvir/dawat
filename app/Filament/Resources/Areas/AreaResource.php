@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Areas;
 
+use App\Filament\Actions\CloneAction;
 use App\Filament\Resources\Areas\Pages\ManageAreas;
 use App\Filament\Resources\Kitchens\KitchenResource;
 use App\Filament\Support\FeatureGate;
@@ -107,6 +108,15 @@ class AreaResource extends Resource
                     // The POINT itself can't go into a Livewire form; edit it as two numbers.
                     ->mutateRecordDataUsing(fn (array $data, Area $record) => [
                         ...Arr::except($data, ['center']),
+                        'center_lat' => $record->center?->lat,
+                        'center_lng' => $record->center?->lng,
+                        'delivery_fee_taka' => $record->delivery_fee_paisa === null ? null : intdiv($record->delivery_fee_paisa, 100),
+                    ])
+                    ->mutateDataUsing(fn (array $data) => self::withCenter($data)),
+                // F156: a new area next to this one — same fees and settings, new name and link name.
+                CloneAction::make()->schema(fn (Schema $schema) => self::form($schema))->blank(['name', 'slug'])
+                    ->fillUsing(fn (array $data, Area $record) => [
+                        ...$data,
                         'center_lat' => $record->center?->lat,
                         'center_lng' => $record->center?->lng,
                         'delivery_fee_taka' => $record->delivery_fee_paisa === null ? null : intdiv($record->delivery_fee_paisa, 100),

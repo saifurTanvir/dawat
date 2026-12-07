@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\StaffRoles;
 
+use App\Filament\Actions\CloneAction;
 use App\Filament\Resources\StaffRoles\Pages\ManageStaffRoles;
 use App\Filament\Support\FeatureGate;
 use App\Support\AdminFeatures;
@@ -100,6 +101,8 @@ class StaffRoleResource extends Resource
             ])
             ->recordActions([
                 EditAction::make()->using(fn (Role $record, array $data) => self::save($record, $data)),
+                CloneAction::make()->schema(fn (Schema $schema) => self::form($schema))->blank(['name']) // F156
+                    ->using(fn (array $data) => self::save(null, $data)),
                 DeleteAction::make()->modalDescription('এই ভূমিকার স্টাফরা আর অ্যাডমিন প্যানেলে ঢুকতে পারবেন না।'),
             ]);
     }

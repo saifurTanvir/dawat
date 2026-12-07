@@ -4,6 +4,7 @@ namespace App\Filament\Resources\CallRequests;
 
 use App\Enums\CallRequestStatus;
 use App\Filament\Actions\CallRequestActions;
+use App\Filament\Actions\CloneAction;
 use App\Filament\Resources\CallRequests\Pages\ManageCallRequests;
 use App\Filament\Support\FeatureGate;
 use App\Filament\Support\Links;
@@ -147,7 +148,13 @@ class CallRequestResource extends Resource
                 Filter::make('not_onboarded')->label('কথা হয়েছে, সিস্টেমে যোগ বাকি')
                     ->query(fn (Builder $query) => $query->whereIn('id', CallOnboarding::pending()->select('id'))),
             ])
-            ->recordActions([...CallRequestActions::row(), CallRequestActions::onboard()->visible(fn (CallRequest $r) => CallOnboarding::pending()->whereKey($r->id)->exists())]);
+            ->recordActions([
+                ...CallRequestActions::row(),
+                CallRequestActions::onboard()->visible(fn (CallRequest $r) => CallOnboarding::pending()->whereKey($r->id)->exists()),
+                // F156: another person to call for the same reason / campaign.
+                CloneAction::make()->schema(fn (Schema $schema) => self::form($schema))->blank(['phone', 'name'])
+                    ->mutateDataUsing(fn (array $data) => [...$data, 'created_by' => auth()->id()]),
+            ]);
     }
 
     public static function getPages(): array
