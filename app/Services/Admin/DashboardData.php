@@ -141,6 +141,31 @@ class DashboardData
         };
     }
 
+    /**
+     * F161 (owner, 7 Dec): customer–cook pairs. "paired" — active customers with an open
+     * pairing; "unpaired" — customers still on (active or waiting) with none. By the
+     * customer's area, like the other customer numbers.
+     */
+    public function pairsQuery(string $tab, ?int $zone, ?int $area = null): Builder
+    {
+        $areas = $this->scopeAreas($zone, $area);
+        $q = Customer::query()->when($areas !== null, fn ($q) => $q->whereIn('area_id', $areas));
+
+        return $tab === 'unpaired'
+            ? $q->whereIn('status', [CustomerStatus::Active, CustomerStatus::Waiting])->whereDoesntHave('pairings', fn ($p) => $p->whereNull('ended_at'))
+            : $q->where('status', CustomerStatus::Active)->whereHas('pairings', fn ($p) => $p->whereNull('ended_at'));
+    }
+
+    /** @return array{pairs: int, unpaired: int, cooks: int} */
+    public function pairCounts(?int $zone): array
+    {
+        return [
+            'pairs' => $this->pairsQuery('paired', $zone)->count(),
+            'unpaired' => $this->pairsQuery('unpaired', $zone)->count(),
+            'cooks' => Pairing::open()->whereIn('customer_id', $this->pairsQuery('paired', $zone)->select('id'))->distinct()->count('kitchen_id'),
+        ];
+    }
+
     /** Regular customers behind a dashboard number. */
     public function customerQuery(string $list, ?int $zone, string $date, ?int $area = null): Builder
     {
@@ -571,6 +596,12 @@ class DashboardData
     public static function ofSlot(string $slot): string
     {
         return ['breakfast' => 'সকালের', 'lunch' => 'দুপুরের', 'snack' => 'বিকেলের', 'dinner' => 'রাতের'][$slot] ?? $slot;
+    }
+
+    /** Short Bangla month name, e.g. "ডিসে". */
+    public static function monthName(\DateTimeInterface $d): string
+    {
+        return self::month(Carbon::instance($d)->timezone(DhakaTime::TZ));
     }
 
     private static function month(Carbon $d): string

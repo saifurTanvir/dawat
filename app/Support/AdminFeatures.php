@@ -34,6 +34,7 @@ use App\Filament\Widgets\CallList;
 use App\Filament\Widgets\CallOnboardingPending;
 use App\Filament\Widgets\DailyActivityChart;
 use App\Filament\Widgets\Dashboard\AttentionNow;
+use App\Filament\Widgets\Dashboard\PairsCard;
 use App\Filament\Widgets\Dashboard\PeopleCards;
 use App\Filament\Widgets\Dashboard\TodayBoard;
 use App\Filament\Widgets\Dashboard\TrendChart;
@@ -111,6 +112,7 @@ final class AdminFeatures
         SmsProblems::class => 'reports',
         DawatStats::class => 'stats',
         PeopleCards::class => 'stats',
+        PairsCard::class => 'stats',
         ZoneTable::class => 'stats',
         TrendChart::class => 'stats',
         FocusSplitWidget::class => 'stats',

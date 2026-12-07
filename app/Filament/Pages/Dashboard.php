@@ -6,6 +6,7 @@ use App\Filament\Actions\QuickAddActions;
 use App\Filament\Widgets\CallList;
 use App\Filament\Widgets\CallOnboardingPending;
 use App\Filament\Widgets\Dashboard\AttentionNow;
+use App\Filament\Widgets\Dashboard\PairsCard;
 use App\Filament\Widgets\Dashboard\PeopleCards;
 use App\Filament\Widgets\Dashboard\TodayBoard;
 use App\Filament\Widgets\Dashboard\TrendChart;
@@ -71,6 +72,7 @@ class Dashboard extends BaseDashboard
             GuestMealRequests::class,
             SmsProblems::class,
             PeopleCards::class,
+            PairsCard::class,
             TodayBoard::class,
             ZoneTable::class,
             TrendChart::class,
