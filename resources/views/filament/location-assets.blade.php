@@ -24,11 +24,42 @@
             const COORD = /(-?\d{1,2}\.\d{2,})\s*,\s*(-?\d{2,3}\.\d{2,})/;
             return {
                 state, searchUrl, query: '', results: [], message: '', busy: false, point: null, map: null, marker: null,
-                init() { this.fromText(); },
-                fromText() {
-                    const m = decodeURIComponent(String(this.state || '')).match(COORD);
-                    if (m) this.show(parseFloat(m[1]), parseFloat(m[2]));
-                    else if (String(this.state || '').startsWith('http')) this.message = '';
+                init() { this.fromText(true); },
+                fromText(quiet = false) {
+                    const text = String(this.state || '').trim();
+                    let decoded = text;
+                    try { decoded = decodeURIComponent(text); } catch { /* keep as typed */ }
+                    const m = decoded.match(COORD);
+                    if (m) { this.message = ''; this.show(parseFloat(m[1]), parseFloat(m[2])); return; }
+                    // F157: a share link without numbers in it (maps.app.goo.gl/…) — the server follows it.
+                    if (/https?:\/\//.test(text) && !quiet) this.resolve(text);
+                },
+                isLink(text) { return /https?:\/\//.test(text) || COORD.test(text); },
+                // F157: open Google Maps (the app, on a phone) at the pin or at Dhaka, to pick the place there.
+                get googleUrl() {
+                    return this.point
+                        ? `https://www.google.com/maps/search/?api=1&query=${this.point.lat},${this.point.lng}`
+                        : 'https://www.google.com/maps/@23.7808,90.4067,13z';
+                },
+                async paste() {
+                    this.message = '';
+                    let text = '';
+                    try { text = (await navigator.clipboard.readText()).trim(); } catch { /* not allowed */ }
+                    if (!text) { this.message = 'কপি করা লিংক পাওয়া গেল না। ওপরের ঘরে চেপে ধরে "Paste" করুন।'; return; }
+                    this.state = text;
+                    this.fromText();
+                },
+                async resolve(text) {
+                    this.message = ''; this.results = [];
+                    this.busy = 'link';
+                    try {
+                        const r = await fetch(`${this.searchUrl}?q=${encodeURIComponent(text)}`, { headers: { Accept: 'application/json' } });
+                        const found = (await r.json()).data || [];
+                        if (found.length === 1 && found[0].label === 'লিংকের জায়গা') this.set(found[0].lat, found[0].lng);
+                        else if (found.length) { this.results = found; this.message = 'লিংকে ঠিক পিনটা নেই — জায়গার নাম দিয়ে খুঁজে পাওয়া গেল। ঠিকটা বেছে নিন, তারপর পিন টেনে মিলিয়ে নিন।'; }
+                        else this.message = 'এই লিংক থেকে লোকেশন পড়া গেল না। গুগল ম্যাপে জায়গাটায় চেপে ধরে লাল পিন ফেলুন, তারপর "শেয়ার" থেকে লিংক কপি করে আবার দিন — অথবা নিচের ম্যাপে পিন বসান।';
+                    } catch { this.message = 'এখন লিংক পড়া যাচ্ছে না, একটু পরে আবার চেষ্টা করুন।'; }
+                    this.busy = false;
                 },
                 set(lat, lng) {
                     this.state = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
@@ -66,6 +97,8 @@
                     );
                 },
                 async search() {
+                    // A link or numbers typed in the address box: read them as a location.
+                    if (this.isLink(this.query)) { this.state = this.query.trim(); this.query = ''; this.fromText(); return; }
                     this.message = ''; this.results = [];
                     this.busy = 'search';
                     try {
