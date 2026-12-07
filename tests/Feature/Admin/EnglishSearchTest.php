@@ -90,8 +90,10 @@ class EnglishSearchTest extends TestCase
 
     public function test_top_search_bar_finds_bangla_names_typed_in_english(): void
     {
+        // Cooks' own names are searched too: keep them from matching by chance (faker's "Ramon …").
         $kitchen = Kitchen::factory()->create(['display_name' => 'রহিমার রান্নাঘর']);
-        Kitchen::factory()->create(['display_name' => 'সালমার রান্নাঘর']);
+        $kitchen->user->update(['name' => 'রহিমা']);
+        Kitchen::factory()->create(['display_name' => 'সালমার রান্নাঘর'])->user->update(['name' => 'সালমা']);
 
         $titles = KitchenResource::getGlobalSearchResults('rahima')->map(fn ($r) => (string) $r->title)->all();
         $this->assertSame(['রহিমার রান্নাঘর'], $titles);
