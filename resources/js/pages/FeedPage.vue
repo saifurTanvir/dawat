@@ -1,7 +1,6 @@
 <template>
     <section aria-labelledby="feed-title" class="pt-2">
         <!-- F104: only Badda for now. -->
-        <p class="mb-4 rounded-[var(--radius-plate)] bg-leaf-soft p-3 text-sm leading-relaxed text-ink">{{ launchNotice(areas) }}</p>
         <!-- F52: a visitor who is not signed in first sees what Dawat is, and three ways in. -->
         <HomeIntro v-if="showIntro" :areas="areas" :compact="introCompact" :class="introCompact ? 'mb-6' : 'mb-10'" @find-food="goToFood" />
 
@@ -142,16 +141,16 @@
         <!-- F31: plain links (full page loads) to the public pages search engines index. -->
         <footer class="mt-10 border-t border-rule pt-6 text-sm text-muted">
             <template v-if="areas.length">
-                <p class="font-semibold text-ink">দাওয়াত কোথায় চালু</p>
-                <p class="mt-1">{{ launchNotice(areas) }}</p>
+                <!-- Owner, 8 Dec: where Dawat runs is said once, here — the list, then what to do if yours is not on it. -->
+                <p id="where-live" class="scroll-mt-20 font-semibold text-ink">দাওয়াত কোথায় চালু</p>
                 <template v-if="servingAreas.length">
-                    <p class="mt-2">এখন চালু:</p>
                     <ul class="mt-1 flex flex-wrap gap-x-4 gap-y-1">
                         <li v-for="a in servingAreas" :key="a.slug">
                             <a :href="`/area/${a.slug}`" class="font-semibold text-leaf underline-offset-2 hover:underline">{{ a.name }}</a>
                         </li>
                     </ul>
                 </template>
+                <p class="mt-2">{{ LAUNCH_TAIL }}</p>
                 <details class="mt-3">
                     <summary class="cursor-pointer">যেসব এলাকায় শিগগিরই আসছি ({{ bn(soonAreas.length) }}টা)</summary>
                     <ul class="mt-2 flex flex-wrap gap-x-4 gap-y-1">
@@ -190,7 +189,7 @@ import PostCard from '@/components/PostCard.vue';
 import WhereAmI from '@/components/WhereAmI.vue';
 import { api, errorMessage } from '@/lib/api';
 import { bn, placeOf } from '@/lib/bn';
-import { CONTACT, launchNotice } from '@/lib/contact';
+import { CONTACT, LAUNCH_TAIL } from '@/lib/contact';
 import { install, promptInstall } from '@/lib/pwa';
 import { agoText, clockText, distanceText } from '@/lib/format';
 import { currentPosition, useFeedStore } from '@/stores/feed';

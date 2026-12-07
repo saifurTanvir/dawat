@@ -43,8 +43,8 @@
             পাড়ার গৃহিণীদের ঘরের রান্না — খান, রোজ নিন, বা রেঁধে আয় করুন
         </h1>
         <p class="mt-2 text-muted">
-            <template v-if="servingNames">এখন চালু: {{ servingNames }}।</template>
             আপনি কী করতে এসেছেন?
+            <a v-if="servingNames" href="#where-live" class="font-semibold text-leaf underline-offset-2 hover:underline">কোন কোন এলাকায় চালু ↓</a>
         </p>
 
         <nav aria-label="শুরু করুন" class="mt-4 space-y-2.5">

@@ -8,7 +8,7 @@ export const CONTACT = {
     facebook: 'https://www.facebook.com/groups/dawat.cloud/',
 };
 
-const LAUNCH_TAIL = 'অন্য এলাকায় ধাপে ধাপে আসছি; গৃহিণী বা গ্রাহক হিসেবে এখনই নাম দিয়ে রাখতে পারেন, আপনার এলাকায় চালু হলে আমরাই যোগাযোগ করব।';
+export const LAUNCH_TAIL = 'অন্য এলাকায় ধাপে ধাপে আসছি; গৃহিণী বা গ্রাহক হিসেবে এখনই নাম দিয়ে রাখতে পারেন, আপনার এলাকায় চালু হলে আমরাই যোগাযোগ করব।';
 
 /** Where Dawat runs, from the areas ticked in admin (F111); same text as Area::launchNotice(). */
 export function launchNotice(areas = []) {

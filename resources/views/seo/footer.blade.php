@@ -1,16 +1,16 @@
 {{-- F31: links that let search engines (and people) reach every public page. --}}
 <footer class="mt-14 border-t border-rule pt-6 pb-10 text-sm text-muted">
     <p class="font-semibold text-ink">দাওয়াত কোথায় চালু</p>
-    <p class="mt-1">{{ \App\Models\Area::launchNotice() }}</p>
+    {{-- Owner, 8 Dec: said once — the list of live areas, then what to do if yours is not on it. --}}
     @php([$serving, $soon] = collect($areas)->partition(fn ($a) => $a->for_customers))
     @if ($serving->isNotEmpty())
-        <p class="mt-2">এখন চালু:</p>
         <ul class="mt-1 flex flex-wrap gap-x-4 gap-y-1">
             @foreach ($serving as $a)
                 <li><a href="{{ url('/area/'.$a->slug) }}" class="font-semibold text-leaf underline-offset-2 hover:underline">{{ $a->name }}</a></li>
             @endforeach
         </ul>
     @endif
+    <p class="mt-2">{{ \App\Models\Area::LAUNCH_TAIL }}</p>
     <details class="mt-3">
         <summary class="cursor-pointer">যেসব এলাকায় শিগগিরই আসছি</summary>
         <ul class="mt-2 flex flex-wrap gap-x-4 gap-y-1">
