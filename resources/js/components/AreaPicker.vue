@@ -51,6 +51,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { distanceText } from '@/lib/format';
+import { soundsLike } from '@/lib/banglaSearch';
 
 const props = defineProps({
     modelValue: { type: [Number, String, null], default: null },
@@ -77,7 +78,8 @@ const norm = (s) => String(s ?? '').toLowerCase().replace(/[\s\-_()]+/g, '');
 const matches = computed(() => {
     const q = norm(query.value);
     if (!q) return props.areas;
-    return props.areas.filter((a) => norm(a.name).includes(q) || norm(a.slug).includes(q));
+    // F152: English letters find Bangla names by sound too ("badda" → বাড্ডা).
+    return props.areas.filter((a) => norm(a.name).includes(q) || norm(a.slug).includes(q) || soundsLike(a.name, query.value));
 });
 watch(query, () => { active.value = 0; });
 

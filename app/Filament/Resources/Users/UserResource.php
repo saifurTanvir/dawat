@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Users;
 
+use App\Filament\Concerns\SearchesByEnglishLetters;
 use App\Filament\RelationManagers\BuyerOrdersRelationManager;
 use App\Filament\RelationManagers\ImpersonationsRelationManager;
 use App\Filament\RelationManagers\SmsLogsRelationManager;
@@ -23,6 +24,7 @@ use UnitEnum;
 class UserResource extends Resource
 {
     use FeatureGate;
+    use SearchesByEnglishLetters;
 
     protected static ?string $model = User::class;
 

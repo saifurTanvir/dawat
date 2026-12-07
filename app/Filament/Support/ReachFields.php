@@ -18,7 +18,7 @@ class ReachFields
             ->helperText('বাছাই করা এলাকার সব ক্রেতা দেখবেন, দূরত্ব যত বেশিই হোক।');
 
         $areas = $relationship
-            ? $areas->relationship('reachAreas', 'name', fn ($query) => $query->where('is_active', true)->orderBy('sort_order'))->preload()
+            ? $areas->relationship('reachAreas', 'name', fn ($query) => $query->where('is_active', true)->orderBy('sort_order'))->preload()->getSearchResultsUsing(EnglishSearch::selectResults(...))
             : $areas->options(fn () => Area::active()->orderBy('sort_order')->pluck('name', 'id')->all());
 
         return [

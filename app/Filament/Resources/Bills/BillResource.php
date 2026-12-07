@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Bills;
 
+use App\Filament\Concerns\SearchesByEnglishLetters;
 use App\Filament\Resources\Bills\Pages\ListBills;
 use App\Filament\Resources\Bills\Pages\ViewBill;
 use App\Filament\Resources\Customers\CustomerResource;
@@ -31,6 +32,7 @@ use UnitEnum;
 class BillResource extends Resource
 {
     use FeatureGate;
+    use SearchesByEnglishLetters;
 
     protected static ?string $model = Bill::class;
 

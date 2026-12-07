@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Shahidars;
 use App\Actions\EnsurePerson;
 use App\Filament\Actions\RemarkActions;
 use App\Filament\Actions\RemovalActions;
+use App\Filament\Concerns\SearchesByEnglishLetters;
 use App\Filament\RelationManagers\KitchenActionsRelationManager;
 use App\Filament\RelationManagers\ShahidarOrdersRelationManager;
 use App\Filament\RelationManagers\ShahidarPairingsRelationManager;
@@ -12,6 +13,7 @@ use App\Filament\RelationManagers\ShahidarReviewsRelationManager;
 use App\Filament\RelationManagers\ShahidarSettlementsRelationManager;
 use App\Filament\Resources\Shahidars\Pages\ManageShahidars;
 use App\Filament\Resources\Shahidars\Pages\ViewShahidar;
+use App\Filament\Support\EnglishSearch;
 use App\Filament\Support\FeatureGate;
 use App\Filament\Support\PhoneField;
 use App\Filament\Tables\PhoneColumn;
@@ -39,6 +41,7 @@ use UnitEnum;
 class ShahidarResource extends Resource
 {
     use FeatureGate;
+    use SearchesByEnglishLetters;
 
     protected static ?string $model = User::class;
 
@@ -64,6 +67,7 @@ class ShahidarResource extends Resource
         return Select::make('shahidarAreas')
             ->label('কোন এলাকায় কাজ করবেন')
             ->relationship('shahidarAreas', 'name')
+            ->getSearchResultsUsing(EnglishSearch::selectResults(...))
             ->multiple()
             ->preload()
             ->required();

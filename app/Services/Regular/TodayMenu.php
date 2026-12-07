@@ -20,6 +20,7 @@ use App\Services\Feed\FeedRadius;
 use App\Services\Money\CustomerPrice;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Push\Push;
+use App\Support\BanglaSearch;
 use App\Support\DhakaTime;
 use App\Support\Roles;
 use Illuminate\Support\Carbon;
@@ -172,8 +173,14 @@ class TodayMenu
             ->where('published_at', '>=', DhakaTime::startOfDay())
             ->where('plates_left', '>=', max(1, (int) $customer->plates))
             ->when($customer->pairing?->kitchen_id, fn ($q2, $id) => $q2->where('posts.kitchen_id', '!=', $id))
-            ->when($q !== '', fn ($q2) => $q2->where(fn ($w) => $w->where('posts.title', 'like', '%'.$q.'%')->orWhere('posts.note', 'like', '%'.$q.'%')
-                ->orWhereHas('kitchen', fn ($k) => $k->where('display_name', 'like', '%'.$q.'%'))))
+            ->when($q !== '', fn ($q2) => $q2->where(function ($w) use ($q) {
+                $w->where('posts.title', 'like', '%'.$q.'%')->orWhere('posts.note', 'like', '%'.$q.'%')
+                    ->orWhereHas('kitchen', fn ($k) => $k->where('display_name', 'like', '%'.$q.'%'));
+                // F152: "bhuna khichuri" finds "ভুনা খিচুড়ি", "rahima" finds রহিমা's kitchen.
+                $isFirst = false;
+                BanglaSearch::whereSoundsLike($w, 'title', $q, $isFirst);
+                BanglaSearch::whereSoundsLike($w, 'kitchen.display_name', $q, $isFirst);
+            }))
             ->when($tags, fn ($q2) => $q2->whereHas('tags', fn ($t) => $t->whereIn('slug', $tags), '>=', count($tags)))
             ->when($filters['max_paisa'] ?? null, fn ($q2, $max) => $q2->where('price_paisa', '<=', (int) $max));
         if (($filters['sort'] ?? 'near') === 'cheap') {
