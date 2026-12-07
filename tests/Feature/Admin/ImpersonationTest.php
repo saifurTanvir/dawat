@@ -3,6 +3,8 @@
 namespace Tests\Feature\Admin;
 
 use App\Filament\Resources\Kitchens\Pages\ViewKitchen;
+use App\Filament\Resources\Shahidars\Pages\ManageShahidars;
+use App\Filament\Resources\Shahidars\Pages\ViewShahidar;
 use App\Jobs\SendWebPush;
 use App\Models\Customer;
 use App\Models\Impersonation;
@@ -105,5 +107,13 @@ class ImpersonationTest extends TestCase
         Livewire::test(ViewKitchen::class, ['record' => $this->kitchen->id])->callAction('viewAs')->assertNotified();
         $this->assertSame(1, Impersonation::count());
         $this->postJson('/api/v1/impersonate/claim', ['code' => str_repeat('a', 40)])->assertUnprocessable();
+    }
+
+    public function test_admin_opens_an_area_managers_app_from_his_page_and_from_the_list(): void
+    {
+        $this->actingAs($this->admin);
+        Livewire::test(ViewShahidar::class, ['record' => $this->shahidar->id])->callAction('viewAs')->assertNotified();
+        Livewire::test(ManageShahidars::class)->callTableAction('viewAs', $this->shahidar)->assertNotified();
+        $this->assertSame(2, Impersonation::where('target_id', $this->shahidar->id)->count());
     }
 }
