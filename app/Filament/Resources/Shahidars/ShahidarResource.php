@@ -6,6 +6,7 @@ use App\Actions\EnsurePerson;
 use App\Filament\Actions\CloneActions;
 use App\Filament\Actions\RemarkActions;
 use App\Filament\Actions\RemovalActions;
+use App\Filament\Actions\ViewAsAction;
 use App\Filament\Concerns\SearchesByEnglishLetters;
 use App\Filament\RelationManagers\KitchenActionsRelationManager;
 use App\Filament\RelationManagers\ShahidarOrdersRelationManager;
@@ -147,6 +148,8 @@ class ShahidarResource extends Resource
                 RemarkActions::column(),
             ])
             ->recordActions([
+                // F158 (owner, 7 Dec): open his app straight from the list, as on his page.
+                ViewAsAction::make(fn (User $u) => $u, 'অ্যাপ দেখুন'),
                 RemarkActions::add(fn (User $u) => $u),
                 EditAction::make(),
                 CloneActions::shahidar(), // F155
