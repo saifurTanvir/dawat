@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Companies;
 
 use App\Actions\EnsurePerson;
+use App\Filament\Actions\CloneAction;
 use App\Filament\Resources\Companies\Pages\ManageCompanies;
 use App\Filament\Support\FeatureGate;
 use App\Filament\Support\LocationField;
@@ -98,6 +99,8 @@ class CompanyResource extends Resource
             ])
             ->recordActions([
                 EditAction::make()->mutateDataUsing(fn (array $data) => self::withContact($data)),
+                CloneAction::make()->schema(fn (Schema $schema) => self::form($schema)) // F156
+                    ->mutateDataUsing(fn (array $data) => self::withContact($data)),
             ]);
     }
 

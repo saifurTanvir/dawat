@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\BotFacts;
 
+use App\Filament\Actions\CloneAction;
 use App\Filament\Resources\BotFacts\Pages\ManageBotFacts;
 use App\Filament\Support\FeatureGate;
 use App\Models\BotFact;
@@ -78,6 +79,7 @@ class BotFactResource extends Resource
             ])
             ->recordActions([
                 EditAction::make(),
+                CloneAction::make()->schema(fn (Schema $schema) => self::form($schema)), // F156
                 DeleteAction::make()->visible(fn () => (bool) auth()->user()?->isAdmin()),
             ]);
     }

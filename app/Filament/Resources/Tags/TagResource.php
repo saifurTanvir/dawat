@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Tags;
 
 use App\Enums\TagType;
+use App\Filament\Actions\CloneAction;
 use App\Filament\Resources\Tags\Pages\ManageTags;
 use App\Filament\Support\FeatureGate;
 use App\Models\Tag;
@@ -64,6 +65,7 @@ class TagResource extends Resource
             ->recordActions([
                 // Tags are switched off rather than deleted, so old posts keep them.
                 EditAction::make(),
+                CloneAction::make()->schema(fn (Schema $schema) => self::form($schema))->blank(['name', 'slug']), // F156
             ]);
     }
 

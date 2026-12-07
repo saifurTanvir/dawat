@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\PriceGuides;
 
+use App\Filament\Actions\CloneAction;
 use App\Filament\Resources\PriceGuides\Pages\ManagePriceGuides;
 use App\Filament\Support\FeatureGate;
 use App\Models\PriceGuide;
@@ -69,6 +70,9 @@ class PriceGuideResource extends Resource
             ])
             ->recordActions([
                 EditAction::make()->mutateDataUsing(fn (array $data) => self::withPaisa($data)),
+                CloneAction::make()->schema(fn (Schema $schema) => self::form($schema)) // F156
+                    ->fillUsing(fn (array $data, $record) => [...$data, 'price_taka' => intdiv($record->price_paisa, 100)])
+                    ->mutateDataUsing(fn (array $data) => self::withPaisa($data)),
                 DeleteAction::make(),
             ]);
     }
