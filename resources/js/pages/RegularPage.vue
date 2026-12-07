@@ -1,10 +1,19 @@
 <template>
     <section class="pt-4" aria-labelledby="regular-title">
         <h1 id="regular-title" class="font-serif text-2xl font-bold">প্রতিদিন ঘরের খাবার</h1>
-        <PushToggle off-title="বক্স বুক হলে বা দাম জিজ্ঞেস করলে ফোনে জানুন" />
-        <ContactHours />
+        <template v-if="auth.isSignedIn">
+            <PushToggle off-title="বক্স বুক হলে বা দাম জিজ্ঞেস করলে ফোনে জানুন" />
+            <ContactHours />
+        </template>
 
         <p v-if="loading" class="mt-6 text-muted">লোড হচ্ছে…</p>
+
+        <!-- F168: applied without an SMS code -->
+        <div v-else-if="applied" class="mt-4 rounded-[var(--radius-plate)] border-2 border-leaf bg-plate p-5" role="status">
+            <p class="text-lg font-semibold text-leaf-deep">✅ {{ applied }}</p>
+            <p class="mt-2 text-sm text-muted">পরে অ্যাপে আপনার খাবার দেখতে ওপরের "ঢুকুন" চেপে এই নম্বর দিয়ে ঢুকবেন — তখন একবার SMS-এ কোড আসবে।</p>
+            <RouterLink to="/" class="btn-quiet -ml-4 mt-2">হোমে ফিরুন</RouterLink>
+        </div>
 
         <!-- Booked already: who feeds and delivers -->
         <div v-else-if="booking && !editing" class="mt-4 space-y-4">
@@ -113,6 +122,14 @@
                 <label for="r-name" class="mb-1 block font-semibold">আপনার নাম</label>
                 <input id="r-name" v-model="form.name" class="field" type="text" maxlength="60" autocomplete="name" />
                 <p v-if="err('name')" class="error-text">{{ err('name') }}</p>
+            </div>
+
+            <!-- F168 (owner, 8 Dec): no SMS code before applying — just the number; the team checks it when they call. -->
+            <div v-if="!auth.isSignedIn">
+                <label for="r-phone" class="mb-1 block font-semibold">মোবাইল নম্বর</label>
+                <input id="r-phone" v-model.trim="form.phone" class="field" type="tel" inputmode="tel" maxlength="14" autocomplete="tel" placeholder="01XXXXXXXXX" />
+                <p class="mt-1 text-sm text-muted">দাওয়াত টিম এই নম্বরে ফোন করে সব ঠিক করবে।</p>
+                <p v-if="err('phone')" class="error-text">{{ err('phone') }}</p>
             </div>
 
             <div>
@@ -267,6 +284,7 @@ const loading = ref(true);
 const busy = ref(false);
 const editing = ref(false);
 const booking = ref(null);
+const applied = ref(''); // F168
 const areas = ref([]);
 // F55: optional home pin
 const point = ref(null);
@@ -331,7 +349,7 @@ function unpause(p) {
     act(() => api.delete(`/regular/pauses/${p.id}`));
 }
 
-const form = reactive({ name: '', area_id: null, address: '', note: '', meal_slots: ['lunch'], plates: 1, max_price_taka: null, weekdays: [] }); // F153: no day is chosen until the customer taps one
+const form = reactive({ phone: '', name: '', area_id: null, address: '', note: '', meal_slots: ['lunch'], plates: 1, max_price_taka: null, weekdays: [] }); // F153: no day is chosen until the customer taps one
 
 const statusMessage = computed(() => ({
     waiting: 'দাওয়াত টিম আপনার এলাকার একজন গৃহিণী আর এলাকা ম্যানেজার ঠিক করে ফোন দেবে।',
@@ -388,6 +406,10 @@ onMounted(async () => {
     refreshTimer = setInterval(refreshToday, 60000);
     document.addEventListener('visibilitychange', refreshToday);
     try {
+        if (!auth.isSignedIn) {
+            areas.value = (await api.get('/areas')).data.data;
+            return;
+        }
         const [{ data: a }, { data: r }] = await Promise.all([api.get('/areas'), api.get('/regular')]);
         areas.value = a.data;
         // Simple customer journey: a regular customer's home is /regular; this page is the
@@ -421,6 +443,13 @@ async function save() {
     error.value = '';
     errors.value = {};
     try {
+        if (!auth.isSignedIn) {
+            const payload = { ...form, note: form.note || null, max_price_taka: form.max_price_taka || null, ...(point.value ? { lat: point.value.lat, lng: point.value.lng } : {}) };
+            const { data } = await api.post('/apply/regular', payload);
+            applied.value = data.message;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+        }
         const { data } = await api.put('/regular', { ...form, note: form.note || null, max_price_taka: form.max_price_taka || null, ...(point.value ? { lat: point.value.lat, lng: point.value.lng } : {}) });
         booking.value = data.data;
         router.replace('/regular');

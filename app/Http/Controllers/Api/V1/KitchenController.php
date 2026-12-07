@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Kitchen\UpdateKitchenRequest;
 use App\Http\Resources\OwnKitchenResource;
 use App\Models\Kitchen;
+use App\Models\User;
 use App\Services\Kitchens\KitchenPlace;
 use App\Services\Meta\MetaEvents;
 use App\Support\Geo\GeoPoint;
@@ -14,7 +15,6 @@ use App\Support\Roles;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 
 class KitchenController extends Controller
 {
@@ -42,31 +42,54 @@ class KitchenController extends Controller
             return response()->json(['message' => 'আপনার রান্নাঘর আগেই নিবন্ধিত আছে।'], 409);
         }
 
-        $data = $request->validate(
-            [
-                'display_name' => ['required', 'string', 'min:2', 'max:60'],
-                // Her own name: how the team addresses her on the phone (asked when the account has none).
-                'name' => [Rule::requiredIf(fn () => blank($user->name)), 'nullable', 'string', 'min:2', 'max:60'],
-                // F151 (owner, 5 Dec): address and home pin at sign-up; her area comes from the pin.
-                'pickup_address' => ['required', 'string', 'min:5', 'max:255'],
-                ...KitchenSettingsController::pinRules(),
-            ],
-            [
-                ...KitchenSettingsController::pinMessages(),
-                'pickup_address.required' => 'বাসার ঠিকানা লিখুন — এলাকা ম্যানেজার এখান থেকে খাবার নেবেন।',
-                'pickup_address.min' => 'ঠিকানা একটু খুলে লিখুন — বাড়ি, রোড, এলাকা।',
-                'name.required' => 'আপনার নিজের নাম লিখুন — দাওয়াত টিম ফোনে এই নামে ডাকবে।',
-                'display_name.required' => 'রান্নাঘরের একটা নাম দিন, যেমন "রহিমা খালার রান্নাঘর"।',
-                'display_name.min' => 'নাম কমপক্ষে ২ অক্ষরের হতে হবে।',
-                'display_name.max' => 'নাম ৬০ অক্ষরের মধ্যে রাখুন।',
-            ],
-        );
+        $data = $request->validate(self::cookRules(blank($user->name)), self::cookMessages());
+        $kitchen = self::createFor($user, $data);
 
+        return OwnKitchenResource::make($kitchen->load('area'))
+            ->additional([
+                'message' => 'নিবন্ধন হয়েছে। দাওয়াত টিম যাচাই করে অনুমোদন দিলে পোস্ট করতে পারবেন।',
+                // F54: a new cook is the result the cook ads are paid for.
+                'meta_event' => $meta->record('CompleteRegistration', 'cook-'.$kitchen->id, $request, $user, custom: ['content_name' => 'cook']),
+            ])
+            ->response()
+            ->setStatusCode(201);
+    }
+
+    /** @return array<string, mixed> What a cook gives when she joins (signed in, or F168's application without a code). */
+    public static function cookRules(bool $needName): array
+    {
+        return [
+            'display_name' => ['required', 'string', 'min:2', 'max:60'],
+            // Her own name: how the team addresses her on the phone (asked when the account has none).
+            'name' => [$needName ? 'required' : 'nullable', 'string', 'min:2', 'max:60'],
+            // F151 (owner, 5 Dec): address and home pin at sign-up; her area comes from the pin.
+            'pickup_address' => ['required', 'string', 'min:5', 'max:255'],
+            ...KitchenSettingsController::pinRules(),
+        ];
+    }
+
+    /** @return array<string, string> */
+    public static function cookMessages(): array
+    {
+        return [
+            ...KitchenSettingsController::pinMessages(),
+            'pickup_address.required' => 'বাসার ঠিকানা লিখুন — এলাকা ম্যানেজার এখান থেকে খাবার নেবেন।',
+            'pickup_address.min' => 'ঠিকানা একটু খুলে লিখুন — বাড়ি, রোড, এলাকা।',
+            'name.required' => 'আপনার নিজের নাম লিখুন — দাওয়াত টিম ফোনে এই নামে ডাকবে।',
+            'display_name.required' => 'রান্নাঘরের একটা নাম দিন, যেমন "রহিমা খালার রান্নাঘর"।',
+            'display_name.min' => 'নাম কমপক্ষে ২ অক্ষরের হতে হবে।',
+            'display_name.max' => 'নাম ৬০ অক্ষরের মধ্যে রাখুন।',
+        ];
+    }
+
+    /** A pending kitchen for $user, at her pin. */
+    public static function createFor(User $user, array $data): Kitchen
+    {
         if (filled($data['name'] ?? null)) {
             $user->forceFill(['name' => trim($data['name'])])->save();
         }
 
-        $kitchen = DB::transaction(function () use ($user, $data) {
+        return DB::transaction(function () use ($user, $data) {
             $kitchen = Kitchen::create([
                 'user_id' => $user->id,
                 'display_name' => $data['display_name'],
@@ -79,15 +102,6 @@ class KitchenController extends Controller
 
             return $kitchen;
         });
-
-        return OwnKitchenResource::make($kitchen->load('area'))
-            ->additional([
-                'message' => 'নিবন্ধন হয়েছে। দাওয়াত টিম যাচাই করে অনুমোদন দিলে পোস্ট করতে পারবেন।',
-                // F54: a new cook is the result the cook ads are paid for.
-                'meta_event' => $meta->record('CompleteRegistration', 'cook-'.$kitchen->id, $request, $user, custom: ['content_name' => 'cook']),
-            ])
-            ->response()
-            ->setStatusCode(201);
     }
 
     /**

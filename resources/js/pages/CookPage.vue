@@ -1,10 +1,19 @@
 <template>
     <section class="pt-4" aria-labelledby="cook-title">
         <h1 id="cook-title" class="font-serif text-2xl font-bold">আমার রান্নাঘর</h1>
-        <PushToggle off-title="নতুন অর্ডার এলে ফোনে জানুন" />
-        <ContactHours />
+        <template v-if="auth.isSignedIn">
+            <PushToggle off-title="নতুন অর্ডার এলে ফোনে জানুন" />
+            <ContactHours />
+        </template>
 
         <p v-if="loading" class="mt-6 text-muted">লোড হচ্ছে…</p>
+
+        <!-- F168: applied without an SMS code -->
+        <div v-else-if="applied" class="mt-4 rounded-[var(--radius-plate)] border-2 border-leaf bg-plate p-5" role="status">
+            <p class="text-lg font-semibold text-leaf-deep">✅ {{ applied }}</p>
+            <p class="mt-2 text-sm text-muted">অনুমোদনের পর অ্যাপে আপনার রান্নাঘর দেখতে ওপরের "ঢুকুন" চেপে এই নম্বর দিয়ে ঢুকবেন — তখন একবার SMS-এ কোড আসবে।</p>
+            <RouterLink to="/" class="btn-quiet -ml-4 mt-2">হোমে ফিরুন</RouterLink>
+        </div>
 
         <!-- Not registered yet -->
         <form v-else-if="!kitchen" class="mt-4" novalidate @submit.prevent="register">
@@ -23,6 +32,12 @@
                     <li>নিবন্ধনের পর দাওয়াত টিম ফোন করে কথা বলে অনুমোদন দেয়।</li>
                 </ul>
             </div>
+            <!-- F168 (owner, 8 Dec): no SMS code before applying — just the number; the team checks it when they call. -->
+            <template v-if="!auth.isSignedIn">
+                <label for="cook_phone" class="mt-6 mb-2 block font-semibold">মোবাইল নম্বর</label>
+                <input id="cook_phone" v-model.trim="phone" class="field" type="tel" inputmode="tel" maxlength="14" autocomplete="tel" placeholder="01XXXXXXXXX" />
+                <p class="mt-2 text-sm text-muted">দাওয়াত টিম এই নম্বরে ফোন করে কথা বলবে।</p>
+            </template>
             <template v-if="!auth.user?.name">
                 <label for="own_name" class="mt-6 mb-2 block font-semibold">আপনার নাম</label>
                 <input id="own_name" v-model="ownName" class="field" type="text" maxlength="60" autocomplete="name" placeholder="যেমন: সালমা আক্তার" />
@@ -48,7 +63,7 @@
             <p class="mb-2 text-sm text-muted">আপনার এলাকা এই লোকেশন থেকে নিজে থেকেই ঠিক হবে। ক্রেতারা শুধু দেখবেন খাবারটা কত দূরে।</p>
             <MapPicker v-model="point" />
             <p v-if="error" id="name-error" class="error-text" role="alert">{{ error }}</p>
-            <button type="submit" class="btn-primary mt-6" :disabled="busy || !point || address.trim().length < 5">
+            <button type="submit" class="btn-primary mt-6" :disabled="busy || !point || address.trim().length < 5 || (!auth.isSignedIn && phone.length < 11)">
                 {{ busy ? 'নিবন্ধন হচ্ছে…' : 'দাওয়াতে যোগ দিন' }}
             </button>
         </form>
@@ -209,6 +224,8 @@ const notices = ref(null); // F61: today's dish, told to the regular customer
 const loading = ref(true);
 const displayName = ref('');
 const ownName = ref('');
+const phone = ref(''); // F168
+const applied = ref('');
 const address = ref('');
 const point = ref(null);
 const error = ref('');
@@ -314,8 +331,8 @@ const statusTone = computed(() => {
 });
 
 onMounted(async () => {
-    // No kitchen yet: show the sign-up form without asking the server (no 404 in the logs).
-    if (auth.user && !auth.user.kitchen) {
+    // No kitchen yet, or not signed in (F168): show the sign-up form without asking the server.
+    if (!auth.isSignedIn || (auth.user && !auth.user.kitchen)) {
         loading.value = false;
         return;
     }
@@ -336,6 +353,18 @@ async function register() {
     error.value = '';
     busy.value = true;
     try {
+        if (!auth.isSignedIn) {
+            const { data } = await api.post('/apply/cook', {
+                phone: phone.value,
+                name: ownName.value,
+                display_name: displayName.value,
+                pickup_address: address.value,
+                ...(point.value ?? {}),
+            });
+            applied.value = data.message;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+        }
         const { data } = await api.post('/kitchen', {
             display_name: displayName.value,
             pickup_address: address.value,

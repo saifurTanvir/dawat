@@ -12,6 +12,7 @@ use App\Models\Bill;
 use App\Models\Customer;
 use App\Models\CustomerPause;
 use App\Models\Order;
+use App\Models\User;
 use App\Services\Meta\MetaEvents;
 use App\Services\Money\CustomerPrice;
 use App\Services\Orders\Billing;
@@ -184,33 +185,7 @@ class RegularController extends Controller
             throw ValidationException::withMessages(['area_id' => 'এলাকা বদলাতে আপনার এলাকা ম্যানেজার বা দাওয়াত টিমকে বলুন।']);
         }
 
-        $customer = DB::transaction(function () use ($user, $customer, $data) {
-            $user->forceFill(['name' => trim($data['name'])])->save();
-            $fields = [
-                'area_id' => $data['area_id'],
-                'address' => trim($data['address']),
-                'note' => filled($data['note'] ?? null) ? trim($data['note']) : null,
-                'meal_slots' => array_values($data['meal_slots']),
-                'plates' => $data['plates'],
-                'max_price_paisa' => isset($data['max_price_taka']) ? (int) $data['max_price_taka'] * 100 : null,
-                'weekdays' => array_map('intval', array_values($data['weekdays'])),
-            ];
-
-            if (! $customer) {
-                $customer = new Customer([...$fields, 'user_id' => $user->id, 'source' => 'app']);
-                self::setPin($customer, $data);
-                $customer->save();
-
-                return $customer;
-            }
-            self::setPin($customer, $data);
-            if ($customer->status === CustomerStatus::Stopped) {
-                $fields['status'] = CustomerStatus::Waiting;
-            }
-            $customer->fill($fields)->save();
-
-            return $customer;
-        });
+        $customer = self::persist($user, $customer, $data);
 
         // F45: a meal added for today gets a box from a post already up.
         $planner->bookLate($customer);
@@ -225,5 +200,37 @@ class RegularController extends Controller
                     ? $meta->record('Subscribe', 'regular-'.$customer->id, $request, $user, custom: ['content_name' => 'regular'])
                     : null,
             ]);
+    }
+
+    /** Creates or changes the regular booking (signed in, or F168's application without a code). */
+    public static function persist(User $user, ?Customer $customer, array $data, string $source = 'app'): Customer
+    {
+        return DB::transaction(function () use ($user, $customer, $data, $source) {
+            $user->forceFill(['name' => trim($data['name'])])->save();
+            $fields = [
+                'area_id' => $data['area_id'],
+                'address' => trim($data['address']),
+                'note' => filled($data['note'] ?? null) ? trim($data['note']) : null,
+                'meal_slots' => array_values($data['meal_slots']),
+                'plates' => $data['plates'],
+                'max_price_paisa' => isset($data['max_price_taka']) ? (int) $data['max_price_taka'] * 100 : null,
+                'weekdays' => array_map('intval', array_values($data['weekdays'])),
+            ];
+
+            if (! $customer) {
+                $customer = new Customer([...$fields, 'user_id' => $user->id, 'source' => $source]);
+                self::setPin($customer, $data);
+                $customer->save();
+
+                return $customer;
+            }
+            self::setPin($customer, $data);
+            if ($customer->status === CustomerStatus::Stopped) {
+                $fields['status'] = CustomerStatus::Waiting;
+            }
+            $customer->fill($fields)->save();
+
+            return $customer;
+        });
     }
 }

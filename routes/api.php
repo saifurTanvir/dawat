@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\MessengerWebhookController;
 use App\Http\Controllers\Api\V1\AiController;
+use App\Http\Controllers\Api\V1\ApplyController;
 use App\Http\Controllers\Api\V1\AreaController;
 use App\Http\Controllers\Api\V1\Auth\OtpController;
 use App\Http\Controllers\Api\V1\CommentController;
@@ -64,6 +65,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // F53: apply to work as a shahidar (public)
     Route::get('/shahidar-applications/options', [ShahidarApplicationController::class, 'options'])->middleware('throttle:feed')->name('shahidar-applications.options');
     Route::post('/shahidar-applications', [ShahidarApplicationController::class, 'store'])->middleware('throttle:apply')->name('shahidar-applications.store');
+    // F168: a cook or a regular customer applies with just a number — no SMS code yet
+    Route::post('/apply/cook', [ApplyController::class, 'cook'])->middleware('throttle:apply')->name('apply.cook');
+    Route::post('/apply/regular', [ApplyController::class, 'regular'])->middleware('throttle:apply')->name('apply.regular');
 
     // F52: the first screen for new visitors
     Route::get('/home', HomeController::class)->middleware('throttle:feed')->name('home');

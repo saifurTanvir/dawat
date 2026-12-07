@@ -69,7 +69,8 @@ const routes = [
         path: '/cook/join',
         name: 'cook-join',
         component: () => import('./pages/CookPage.vue'),
-        meta: { requiresAuth: true },
+        // F168: open to everyone — apply with just a number
+        meta: {},
     },
     { path: '/cook/setup', name: 'cook-setup', redirect: '/cook/settings' },
     { path: '/cook/new', name: 'new-post', redirect: '/cook' },
@@ -103,7 +104,8 @@ const routes = [
         path: '/regular/join',
         name: 'regular-join',
         component: () => import('./pages/RegularPage.vue'),
-        meta: { requiresAuth: true },
+        // F168: open to everyone — apply with just a number
+        meta: {},
     },
     {
         path: '/orders',
@@ -202,6 +204,9 @@ router.beforeEach(async (to) => {
     await auth.load();
 
     if (to.meta.requiresAuth && !auth.isSignedIn) {
+        // F168: a newcomer to the cook or regular-food pages applies first; no SMS code yet.
+        if (to.path === '/cook') return { name: 'cook-join' };
+        if (to.path === '/regular') return { name: 'regular-join' };
         return { name: 'login', query: { next: to.fullPath } };
     }
     if (to.meta.guestOnly && auth.isSignedIn) {
