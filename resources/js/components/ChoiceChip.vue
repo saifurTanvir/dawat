@@ -11,6 +11,8 @@
             :disabled="disabled"
             @change="onChange"
         />
+        <!-- F153: a tick on chosen boxes, so chosen and not-chosen are told apart at a glance. -->
+        <span v-if="type === 'checkbox' && checked" class="-ml-1 mr-1.5" aria-hidden="true">✓</span>
         <span><slot /></span>
     </label>
 </template>
