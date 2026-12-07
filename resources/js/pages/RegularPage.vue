@@ -185,6 +185,9 @@
                         @update:model-value="toggle(form.weekdays, i)"
                     >{{ day }}</ChoiceChip>
                 </div>
+                <!-- F153: say in words what the chosen days mean, so a tap's effect is clear. -->
+                <p class="mt-2 text-sm font-semibold" :class="form.weekdays.length ? 'text-leaf-deep' : 'text-muted'" aria-live="polite">{{ daysSummary }}</p>
+                <button v-if="form.weekdays.length < 7" type="button" class="mt-1 text-sm font-semibold text-leaf underline" @click="form.weekdays = [0, 1, 2, 3, 4, 5, 6]">সব দিন বাছুন</button>
                 <p class="mt-2 text-sm text-muted">কোনো দিন লাগবে না হলে আগে থেকে এলাকা ম্যানেজারকে জানাবেন, ওই দিনের জন্য বন্ধ থাকবে।</p>
                 <p v-if="err('weekdays')" class="error-text">{{ err('weekdays') }}</p>
             </fieldset>
@@ -252,6 +255,13 @@ const mealSlots = [
     { value: 'dinner', label: 'রাত' },
 ];
 const weekdays = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহস্পতি', 'শুক্র', 'শনি'];
+const daysSummary = computed(() => {
+    const picked = [...form.weekdays].sort((x, y) => x - y).map((i) => `${weekdays[i]}বার`);
+    if (!picked.length) return 'কোনো দিন বাছাই হয়নি — যে যে দিন খাবার লাগবে, সেই দিনগুলোতে চাপ দিন।';
+    if (picked.length === 7) return 'আপনি প্রতিদিন খাবার পাবেন।';
+    const list = picked.length === 1 ? picked[0] : `${picked.slice(0, -1).join(', ')} আর ${picked.at(-1)}`;
+    return `আপনি ${list} খাবার পাবেন।`;
+});
 
 const loading = ref(true);
 const busy = ref(false);
@@ -321,7 +331,7 @@ function unpause(p) {
     act(() => api.delete(`/regular/pauses/${p.id}`));
 }
 
-const form = reactive({ name: '', area_id: null, address: '', note: '', meal_slots: ['lunch'], plates: 1, max_price_taka: null, weekdays: [0, 1, 2, 3, 4, 5, 6] });
+const form = reactive({ name: '', area_id: null, address: '', note: '', meal_slots: ['lunch'], plates: 1, max_price_taka: null, weekdays: [] }); // F153: no day is chosen until the customer taps one
 
 const statusMessage = computed(() => ({
     waiting: 'দাওয়াত টিম আপনার এলাকার একজন গৃহিণী আর এলাকা ম্যানেজার ঠিক করে ফোন দেবে।',
@@ -348,7 +358,7 @@ function fill(b) {
         meal_slots: [...(b?.meal_slots ?? ['lunch'])],
         plates: b?.plates ?? 1,
         max_price_taka: b?.max_price_paisa ? b.max_price_paisa / 100 : null,
-        weekdays: [...(b?.weekdays ?? [0, 1, 2, 3, 4, 5, 6])],
+        weekdays: [...(b?.weekdays ?? [])],
     });
 }
 
