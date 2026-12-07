@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Customers\Pages;
 
+use App\Filament\Actions\CloneActions;
 use App\Filament\Actions\LoginHelpActions;
 use App\Filament\Actions\RemarkActions;
 use App\Filament\Actions\RemovalActions;
@@ -21,6 +22,7 @@ class ViewCustomer extends ViewRecord
             RemarkActions::add(fn ($record) => $record->user),
             CustomerResource::pairAction(),
             CustomerResource::pinAction(),
+            CloneActions::customer(), // F155
             CustomerResource::bookNowAction(),
             CustomerResource::issueBillAction(),
             CustomerResource::pauseAction(),

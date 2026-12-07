@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Shahidars\Pages;
 
+use App\Filament\Actions\CloneActions;
 use App\Filament\Actions\LoginHelpActions;
 use App\Filament\Actions\RemarkActions;
 use App\Filament\Actions\RemovalActions;
@@ -22,6 +23,6 @@ class ViewShahidar extends ViewRecord
 
     protected function getHeaderActions(): array
     {
-        return [ViewAsAction::make(fn ($record) => $record, 'এলাকা ম্যানেজারের অ্যাপ দেখুন'), LoginHelpActions::group(fn ($record) => $record), RemarkActions::add(fn ($record) => $record), EditAction::make(), RemovalActions::removeShahidar()];
+        return [ViewAsAction::make(fn ($record) => $record, 'এলাকা ম্যানেজারের অ্যাপ দেখুন'), LoginHelpActions::group(fn ($record) => $record), RemarkActions::add(fn ($record) => $record), EditAction::make(), CloneActions::shahidar(), RemovalActions::removeShahidar()];
     }
 }

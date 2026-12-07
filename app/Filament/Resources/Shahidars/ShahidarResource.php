@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Shahidars;
 
 use App\Actions\EnsurePerson;
+use App\Filament\Actions\CloneActions;
 use App\Filament\Actions\RemarkActions;
 use App\Filament\Actions\RemovalActions;
 use App\Filament\Concerns\SearchesByEnglishLetters;
@@ -148,6 +149,7 @@ class ShahidarResource extends Resource
             ->recordActions([
                 RemarkActions::add(fn (User $u) => $u),
                 EditAction::make(),
+                CloneActions::shahidar(), // F155
                 RemovalActions::removeShahidar(),
             ]);
     }

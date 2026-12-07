@@ -6,6 +6,7 @@ use App\Actions\EnsurePerson;
 use App\Actions\PairCustomer;
 use App\Enums\CustomerStatus;
 use App\Enums\MealSlot;
+use App\Filament\Actions\CloneActions;
 use App\Filament\Actions\LoginHelpActions;
 use App\Filament\Actions\RemarkActions;
 use App\Filament\Actions\RemovalActions;
@@ -507,6 +508,7 @@ class CustomerResource extends Resource
                 ActionGroup::make([
                     EditAction::make()->mutateDataUsing(fn (array $data) => self::bookingData($data))
                         ->after(fn (Customer $record) => app(BookingPlanner::class)->bookLate($record)),
+                    CloneActions::customer(), // F155
                     RemovalActions::unpair(),
                     RemovalActions::restart(),
                     RemovalActions::deleteCustomer(),

@@ -186,6 +186,8 @@ function setup() {
     });
 
     const follow = () => field && requestAnimationFrame(place);
+    // Boxes also move without a scroll (a pop-up sliding in, a form growing): follow them.
+    setInterval(() => { if (field) place(); }, 250);
     window.addEventListener('scroll', follow, true);
     window.addEventListener('resize', follow);
     window.visualViewport?.addEventListener('resize', follow);
