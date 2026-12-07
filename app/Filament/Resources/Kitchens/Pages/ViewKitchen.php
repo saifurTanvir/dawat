@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Kitchens\Pages;
 
 use App\Filament\Actions\ActForCookActions;
+use App\Filament\Actions\CloneActions;
 use App\Filament\Actions\KitchenModerationActions;
 use App\Filament\Actions\LoginHelpActions;
 use App\Filament\Actions\PinLinkActions;
@@ -64,6 +65,7 @@ class ViewKitchen extends ViewRecord
                 $moderation['reject'],
                 $moderation['suspend'],
                 EditAction::make(),
+                CloneActions::cook(), // F155
                 RemovalActions::deleteKitchen(),
             ])->label('আরও')->icon(Heroicon::OutlinedEllipsisHorizontal)->button()->color('gray'),
         ];

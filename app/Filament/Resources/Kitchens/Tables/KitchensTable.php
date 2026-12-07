@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Kitchens\Tables;
 
 use App\Enums\KitchenStatus;
+use App\Filament\Actions\CloneActions;
 use App\Filament\Actions\KitchenModerationActions;
 use App\Filament\Actions\PostForCookActions;
 use App\Filament\Actions\RemarkActions;
@@ -104,6 +105,7 @@ class KitchensTable
                     PostForCookActions::menus(),
                     ...KitchenModerationActions::make(),
                     EditAction::make(),
+                    CloneActions::cook(), // F155
                     RemovalActions::deleteKitchen(),
                 ]),
             ]);
