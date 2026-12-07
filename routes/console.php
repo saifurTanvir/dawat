@@ -35,6 +35,7 @@ Schedule::command('rounds:tick')->everyMinute()->withoutOverlapping();
 Schedule::command('cook-days apply')->dailyAt('00:01')->timezone('Asia/Dhaka')->withoutOverlapping();
 Schedule::command('cook-days remind')->everyMinute()->when(fn () => Cutoffs::isNow('menu_reminder'))->withoutOverlapping();
 Schedule::command('cook-days close')->everyMinute()->when(fn () => Cutoffs::isNow('menu_until'))->withoutOverlapping();
+Schedule::command('cook-days publish')->everyMinute()->when(fn () => Cutoffs::isNow('menu_publish'))->withoutOverlapping(); // F162
 
 // F64: the cook has 5 minutes to answer a guest-meal request.
 Schedule::command('guests:follow-up')->everyMinute()->withoutOverlapping();

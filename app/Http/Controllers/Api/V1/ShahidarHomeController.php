@@ -70,7 +70,7 @@ class ShahidarHomeController extends Controller
 
         return response()->json([
             'data' => AmDay::kitchenDay($kitchen->fresh()),
-            'message' => $kitchen->display_name.'-এর আজ '.$slot->of().' খাবার পাঠানো হলো। গ্রাহক আর গৃহিণী দুজনেই জানবেন।',
+            'message' => $kitchen->display_name.'-এর কাল '.$slot->of().' খাবার পাঠানো হলো। গ্রাহক আর গৃহিণী দুজনেই দেখবেন।',
         ]);
     }
 

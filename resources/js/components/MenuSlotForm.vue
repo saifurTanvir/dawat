@@ -76,7 +76,7 @@
         <p v-else class="rounded-xl bg-steel p-3">
             <template v-if="slot.menu">“{{ slot.menu }}” · ৳{{ bn(slot.price_taka) }}</template>
             <template v-else-if="slot.auto_posted">রান্নার কথা আসেনি — গ্রাহককে “আজকের ঘরের খাবার” জানানো হয়েছে।</template>
-            <span v-else class="locked-note">সময় পেরিয়ে গেছে।</span>
+            <span v-else class="locked-note">{{ slot.closed_note || 'সময় পেরিয়ে গেছে।' }}</span>
         </p>
     </form>
 </template>

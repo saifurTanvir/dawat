@@ -503,15 +503,16 @@ class DashboardData
         $today = BookingPlanner::today();
 
         // One line per meal, so a busy morning does not flood the list.
-        if (Cutoffs::passed('menu_until')) {
+        // F162: today's posts go up at menu_publish from last night's menus; any still missing need a call.
+        if (Cutoffs::passed('menu_publish')) {
             foreach ($this->menus($zone) as $slot => $m) {
                 $missing = collect($m['missing']);
                 if ($missing->isEmpty()) {
                     continue;
                 }
                 $names = $missing->take(4)->map(fn ($r) => $r['kitchen']->display_name)->implode(', ').($missing->count() > 4 ? ' ও আরও '.Order::banglaDigits($missing->count() - 4).' জন' : '');
-                $items[] = ['kind' => 'menu', 'title' => Order::banglaDigits($missing->count()).' জন গৃহিণী '.self::ofSlot($slot).' রান্নার কথা জানাননি',
-                    'detail' => $names.' · '.Order::banglaDigits($missing->sum('people')).' জন গ্রাহক অপেক্ষায় · শেষ সময় ছিল '.Cutoffs::clock('menu_until'),
+                $items[] = ['kind' => 'menu', 'title' => Order::banglaDigits($missing->count()).' জন গৃহিণীর আজ '.self::ofSlot($slot).' খাবার পোস্ট হয়নি',
+                    'detail' => $names.' · '.Order::banglaDigits($missing->sum('people')).' জন গ্রাহক অপেক্ষায় · সকালের পোস্ট ছিল '.Cutoffs::clock('menu_publish'),
                     'url' => DashboardList::link('cooks_no_menu', $zone, null, $slot)];
             }
         }

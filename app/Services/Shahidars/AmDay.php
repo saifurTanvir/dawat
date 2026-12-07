@@ -3,6 +3,7 @@
 namespace App\Services\Shahidars;
 
 use App\Enums\MealSlot;
+use App\Models\CookMenu;
 use App\Models\CustomerPause;
 use App\Models\Kitchen;
 use App\Models\Order;
@@ -129,7 +130,8 @@ class AmDay
                 'today' => $slots->map(fn (MealSlot $s) => [
                     'meal_slot' => $s->value,
                     'label' => $s->label(),
-                    'sent' => CookDay::todayPost($k, $s) !== null,
+                    // F162: tomorrow's dish, sent the evening before.
+                    'sent' => ($m = CookMenu::for($k, $tomorrow, $s)) !== null && ! $m->auto,
                 ])->values(),
             ];
         })->sortBy('name')->values();

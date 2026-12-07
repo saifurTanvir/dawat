@@ -19,12 +19,14 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Tests\Support\MenuTheNightBefore;
 use Tests\Support\PairsLikeBeforeF55;
 use Tests\TestCase;
 
 /** Simple area-manager journey (owner, 3 Dec): today, cash, income, people. */
 class SimpleAreaManagerTest extends TestCase
 {
+    use MenuTheNightBefore;
     use PairsLikeBeforeF55;
     use RefreshDatabase;
 
@@ -66,7 +68,7 @@ class SimpleAreaManagerTest extends TestCase
 
     private function deliveredBox(): Order
     {
-        $this->asAm()->postJson("/api/v1/shahidar/kitchens/{$this->kitchen->id}/menu", ['meal_slot' => 'lunch', 'text' => 'ভাত, মাছ', 'price_taka' => 120])->assertOk();
+        $this->menuToday($this->kitchen, 'lunch', 'ভাত, মাছ', 120, 0, [], $this->am);
         $o = Order::latest('id')->firstOrFail();
         $this->asAm()->postJson("/api/v1/shahidar/orders/{$o->id}/pickup")->assertOk();
         $this->asAm()->postJson("/api/v1/shahidar/orders/{$o->id}/deliver", ['cash_received' => true])->assertOk();
@@ -77,11 +79,14 @@ class SimpleAreaManagerTest extends TestCase
     public function test_he_sends_a_cooks_menu_for_her_only_for_his_own_cooks(): void
     {
         $this->regular();
+        // F162: tomorrow's menu, the evening before; posted (as his) next morning.
         $this->asAm()->getJson("/api/v1/shahidar/kitchens/{$this->kitchen->id}/day")->assertOk()
             ->assertJsonPath('data.kitchen.id', $this->kitchen->id)
-            ->assertJsonPath('data.today.slots.0.meal_slot', 'lunch');
+            ->assertJsonPath('data.tomorrow.slots.0.meal_slot', 'lunch');
         $this->asAm()->postJson("/api/v1/shahidar/kitchens/{$this->kitchen->id}/menu", ['meal_slot' => 'lunch', 'text' => 'ভাত, মাছ', 'price_taka' => 120])->assertOk()
-            ->assertJsonPath('data.today.slots.0.menu', 'ভাত, মাছ');
+            ->assertJsonPath('data.tomorrow.slots.0.menu', 'ভাত, মাছ');
+        $this->travelTo(now()->addDay()->setTimezone('Asia/Dhaka')->setTime(7, 0));
+        $this->artisan('cook-days publish')->assertSuccessful();
         $this->assertSame('shahidar', Post::sole()->source);
         $this->assertSame(1, Order::count());
 

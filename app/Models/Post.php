@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Storage;
 #[Fillable([
     'kitchen_id', 'area_id', 'title', 'price_paisa', 'plates_total', 'plates_left',
     'meal_slot', 'note', 'available_until', 'location', 'status', 'published_at', 'reach_m', 'boosted', 'source', 'posted_by',
+    'hold_until_ready', 'held_plates',
 ])]
 #[Hidden(['location'])]
 class Post extends Model
@@ -36,6 +37,8 @@ class Post extends Model
             'price_paisa' => 'integer',
             'plates_total' => 'integer',
             'plates_left' => 'integer',
+            'hold_until_ready' => 'boolean',
+            'held_plates' => 'integer',
             'available_until' => 'datetime',
             'published_at' => 'datetime',
             'preorder_for_date' => 'date',
@@ -118,6 +121,38 @@ class Post extends Model
             ->where('plates_left', '>', 0)
             // F119: only posts from areas where Dawat delivers (Badda for now).
             ->when(Area::postsOpenIds(), fn (Builder $q, array $ids) => $q->whereIn('posts.area_id', $ids));
+    }
+
+    /**
+     * F162: keep the feed's plates aside until the cook taps "খাবার তৈরি" — what is left
+     * over her regulars moves to held_plates and the post leaves the feed.
+     */
+    public function holdForReady(): void
+    {
+        $this->forceFill([
+            'hold_until_ready' => true,
+            'held_plates' => $this->held_plates + $this->plates_left,
+            'plates_left' => 0,
+            'status' => $this->status === PostStatus::Live ? PostStatus::SoldOut : $this->status,
+        ])->save();
+    }
+
+    /** F162: "খাবার তৈরি" — the held plates go on the feed, for at least two more hours. */
+    public function releaseHeld(): int
+    {
+        if (! $this->hold_until_ready) {
+            return 0;
+        }
+        $held = $this->held_plates;
+        $this->forceFill([
+            'hold_until_ready' => false,
+            'held_plates' => 0,
+            'plates_left' => $this->plates_left + $held,
+            'status' => $this->plates_left + $held > 0 && in_array($this->status, [PostStatus::Live, PostStatus::SoldOut, PostStatus::Expired], true) ? PostStatus::Live : $this->status,
+            'available_until' => $this->available_until->max(now()->addHours(2)),
+        ])->save();
+
+        return $held;
     }
 
     /** Buyers may still ask ("কাল রাঁধবেন?") for a day after posting, even once the plates are gone. */

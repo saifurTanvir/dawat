@@ -34,6 +34,12 @@ use Illuminate\Validation\ValidationException;
  */
 class BookingPlanner
 {
+    /**
+     * F162: set while the morning post from last night's menu is made — customers saw the
+     * price the night before and could say no, so nobody is asked again (no F30 ask).
+     */
+    public static bool $priceSeenNightBefore = false;
+
     /** Today's date in Dhaka, Y-m-d. */
     public static function today(): string
     {
@@ -105,7 +111,7 @@ class BookingPlanner
     {
         // F121: the limit is in the price the customer sees, delivery inside.
         $limit = CustomerPrice::cookCeiling($p->customer->max_price_paisa, $p->customer->area);
-        $ask = $limit !== null && $post->price_paisa > $limit;
+        $ask = ! self::$priceSeenNightBefore && $limit !== null && $post->price_paisa > $limit;
 
         return $this->createOrder($p, $post->meal_slot, $ask ? OrderStatus::Asking : OrderStatus::Booked, [
             'post_id' => $post->id,
@@ -330,7 +336,11 @@ class BookingPlanner
             $order->forceFill(['status' => OrderStatus::Cancelled, 'cancelled_by' => $by, 'cancel_reason' => $reason, 'ask_until' => null])->save();
 
             $post = $order->post_id ? Post::whereKey($order->post_id)->lockForUpdate()->first() : null;
-            if ($post && in_array($post->status, [PostStatus::Live, PostStatus::SoldOut], true) && $post->available_until->isFuture()) {
+            if ($post && $post->hold_until_ready) {
+                // F162: not on the feed yet — the plate waits for "খাবার তৈরি" with the rest.
+                $post->held_plates += $order->plates;
+                $post->save();
+            } elseif ($post && in_array($post->status, [PostStatus::Live, PostStatus::SoldOut], true) && $post->available_until->isFuture()) {
                 $post->plates_left = min($post->plates_total, $post->plates_left + $order->plates);
                 $post->status = PostStatus::Live;
                 $post->save();
