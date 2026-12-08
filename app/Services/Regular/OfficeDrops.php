@@ -4,6 +4,7 @@ namespace App\Services\Regular;
 
 use App\Enums\OrderStatus;
 use App\Jobs\SendOfficeDropCode;
+use App\Models\Customer;
 use App\Models\Kitchen;
 use App\Models\OfficeDrop;
 use App\Models\Order;
@@ -51,6 +52,33 @@ class OfficeDrops
             $drop->forceFill(['code_hash' => Hash::make($code)])->save();
             SendOfficeDropCode::dispatch($drop->id, $code)->afterCommit();
         }
+    }
+
+    /**
+     * Owner, 8 Dec: a customer's office set or changed after today's boxes
+     * were made — boxes not yet picked up move to the right office's drop
+     * (or out of any drop), so the area manager sees them together.
+     */
+    public function rehome(Customer $customer): int
+    {
+        $orders = Order::query()->where('customer_id', $customer->id)->whereNotNull('pairing_id')
+            ->whereDate('service_date', '>=', BookingPlanner::today())
+            ->whereIn('status', [OrderStatus::Asking, OrderStatus::Booked])
+            ->get();
+        $company = $customer->company()->first();
+        $moved = 0;
+        foreach ($orders as $order) {
+            $want = $company && $company->is_active ? $company->id : null;
+            $now = $order->office_drop_id ? OfficeDrop::whereKey($order->office_drop_id)->value('company_id') : null;
+            if ($want === $now) {
+                continue;
+            }
+            $order->forceFill(['office_drop_id' => null])->save();
+            $this->attach($order->setRelation('customer', $customer->setRelation('company', $company)));
+            $moved++;
+        }
+
+        return $moved;
     }
 
     /**

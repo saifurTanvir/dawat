@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Casts\AsGeoPoint;
+use App\Services\Regular\OfficeDrops;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -14,6 +15,17 @@ class Company extends Model
 
     /** F95: the office pin is for admins and its area manager's round only. */
     protected $hidden = ['location'];
+
+    protected static function booted(): void
+    {
+        // Owner, 8 Dec: an office switched on or off regroups its employees' boxes still to go.
+        static::updated(function (Company $company) {
+            if ($company->wasChanged('is_active')) {
+                Customer::where('company_id', $company->id)->get()
+                    ->each(fn (Customer $c) => app(OfficeDrops::class)->rehome($c));
+            }
+        });
+    }
 
     protected function casts(): array
     {

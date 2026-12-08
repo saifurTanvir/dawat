@@ -6,6 +6,7 @@ use App\Casts\AsGeoPoint;
 use App\Enums\CustomerStatus;
 use App\Enums\MealSlot;
 use App\Services\Orders\BookingPlanner;
+use App\Services\Regular\OfficeDrops;
 use App\Support\DhakaTime;
 use Carbon\Carbon;
 use Database\Factories\CustomerFactory;
@@ -30,6 +31,16 @@ class Customer extends Model
     public const ALL_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
 
     public const WEEKDAY_LABELS = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহস্পতি', 'শুক্র', 'শনি'];
+
+    protected static function booted(): void
+    {
+        // Owner, 8 Dec: an office set after today's boxes were made still groups them.
+        static::updated(function (Customer $customer) {
+            if ($customer->wasChanged('company_id')) {
+                app(OfficeDrops::class)->rehome($customer);
+            }
+        });
+    }
 
     protected function casts(): array
     {
