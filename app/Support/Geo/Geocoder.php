@@ -33,7 +33,7 @@ class Geocoder
     {
         return Http::timeout(8)
             ->withOptions(['force_ip_resolve' => 'v4'])
-            ->retry(2, 400, fn (Throwable $e) => $e instanceof ConnectionException, throw: true)
+            ->retry(4, 700, fn (Throwable $e) => $e instanceof ConnectionException, throw: true)
             ->withHeaders(['User-Agent' => $agent, 'Accept-Language' => 'en-US,en;q=0.9,bn;q=0.8']);
     }
 
@@ -123,6 +123,18 @@ class Geocoder
                     ->get($final.(str_contains($final, '?') ? '&' : '?').'hl=en');
                 $deskBody = mb_substr($desk->body(), 0, 3_000_000);
                 $point = MapLink::parse($deskBody);
+                // The page itself holds no numbers: it loads the place from "/maps/preview/place?…"
+                // (named in its <link>). That answer has the point as "[null,null,lat,lng]".
+                if (! $point && preg_match('~href="(/maps/preview/place\?[^"]+)"~', $deskBody, $pm)) {
+                    $preview = self::http(self::DESKTOP)
+                        ->withHeaders(['Cookie' => 'CONSENT=YES+cb; SOCS=CAESEwgDEgk0ODE3Nzk3MjQaAmVuIAEaBgiA_LyaBg'])
+                        ->get('https://www.google.com'.html_entity_decode($pm[1]))->body();
+                    if (preg_match('/\[null,null,(-?\d{1,2}\.\d{3,}),(-?\d{2,3}\.\d{3,})\]/', $preview, $pp)) {
+                        $point = MapLink::parse($pp[1].','.$pp[2]);
+                    }
+                    $point ??= MapLink::parse(mb_substr($preview, 0, 200_000));
+                    $deskBody .= "\n--- preview ---\n".mb_substr($preview, 0, 20_000);
+                }
                 $this->lastDesktop = ['status' => $desk->status(), 'url' => (string) $desk->effectiveUri(), 'body' => $deskBody];
             } catch (Throwable) {
                 // the name below is still looked up

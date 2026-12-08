@@ -55,4 +55,27 @@ class PlaceLinkTest extends TestCase
         $this->assertEqualsWithDelta(23.7812345, $p->lat, 0.000001);
         $this->assertSame(2, $calls);
     }
+
+    public function test_a_place_page_that_loads_its_point_later(): void
+    {
+        Http::fake(function ($request) {
+            $url = (string) $request->url();
+            if (str_starts_with($url, 'https://maps.app.goo.gl/')) {
+                return Http::response('', 302, ['Location' => self::PLACE]);
+            }
+            if (str_contains($url, '/maps/preview/place')) {
+                return Http::response(")]}'\n[[\"0x3755c64c9a169171\",[null,null,23.8136123,90.4247456],\"GP House\"]]");
+            }
+            if (str_contains($request->header('User-Agent')[0] ?? '', 'Windows')) {
+                return Http::response('<html><head><link href="/maps/preview/place?authuser=0&amp;hl=en&amp;q=GP+House%2C+Dhaka&amp;pb=%211m15" as="fetch"></head></html>');
+            }
+
+            return Http::response('<html>mapslite</html>');
+        });
+
+        $p = app(Geocoder::class)->point('https://maps.app.goo.gl/g38iSu6brBwNKYW89');
+        $this->assertNotNull($p);
+        $this->assertEqualsWithDelta(23.8136123, $p->lat, 0.000001);
+        $this->assertEqualsWithDelta(90.4247456, $p->lng, 0.000001);
+    }
 }
