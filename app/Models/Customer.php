@@ -153,7 +153,11 @@ class Customer extends Model
         $slots = collect(MealSlot::cases())->filter(fn (MealSlot $m) => in_array($m->value, $this->meal_slots, true))
             ->map(fn (MealSlot $m) => $m->label())->implode(', ');
         $days = collect($this->weekdays)->sort()->values();
-        $dayText = $days->count() === 7 ? 'প্রতিদিন' : $days->map(fn ($d) => self::WEEKDAY_LABELS[$d] ?? '')->implode(', ');
+        $dayText = match (true) {
+            $days->count() === 7 => 'প্রতিদিন',
+            $days->isEmpty() => 'কোনো দিন বাছা নেই', // F174
+            default => $days->map(fn ($d) => self::WEEKDAY_LABELS[$d] ?? '')->implode(', '),
+        };
 
         $plates = Order::banglaDigits($this->plates);
 

@@ -128,7 +128,9 @@ class CustomerResource extends Resource
                 ->afterStateHydrated(fn ($component, ?Customer $record) => $component->state($record?->max_price_paisa ? intdiv($record->max_price_paisa, 100) : null)),
             CheckboxList::make('weekdays')->label('কোন দিন')
                 ->options(array_combine(Customer::ALL_WEEKDAYS, Customer::WEEKDAY_LABELS))
-                ->default(Customer::ALL_WEEKDAYS)->required()->columns(7),
+                // F174 (owner, 8 Dec): a customer may have no day for now — then no box comes until days are picked.
+                ->default(Customer::ALL_WEEKDAYS)->columns(7)
+                ->helperText('কোনো দিন না বাছলে এই গ্রাহকের কাছে খাবার যাবে না, যতদিন না দিন বাছা হয়। গ্রাহকের অ্যাপে দিন বাছতে বলা হবে।'),
             Textarea::make('note')->label('খাবার নিয়ে কিছু (ঝাল কম, ডায়াবেটিস…)')->maxLength(300)->rows(2),
             Select::make('billing')->label('টাকা কীভাবে দেবেন')->options(Customer::BILLING_LABELS)->default('each')->required()->native(false)
                 ->helperText('সাপ্তাহিক বিল: প্রতি শনিবার সকালে আগের সপ্তাহের বিল। মাসিক: মাসের ১ তারিখে। বিলের গ্রাহকের কাছে এলাকা ম্যানেজার টাকা নেবেন না।'),
@@ -180,7 +182,7 @@ class CustomerResource extends Resource
             'meal_slots' => array_values($data['meal_slots']),
             'plates' => (int) $data['plates'],
             'max_price_paisa' => filled($data['max_price_taka'] ?? null) ? (int) $data['max_price_taka'] * 100 : null,
-            'weekdays' => array_map('intval', array_values($data['weekdays'])),
+            'weekdays' => array_map('intval', array_values($data['weekdays'] ?? [])),
             'billing' => array_key_exists($data['billing'] ?? '', Customer::BILLING_LABELS) ? $data['billing'] : 'each',
         ];
     }
