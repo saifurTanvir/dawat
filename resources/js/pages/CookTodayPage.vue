@@ -16,7 +16,9 @@
             <p v-if="error" class="error-text mb-4" role="alert">{{ error }}</p>
 
             <!-- F170 (owner, 8 Dec): three closable parts — today first and open, then tomorrow, then the post for people nearby -->
-            <FoldCard title="🍳 আজকের রান্না ও খাবার তৈরি" :hint="todayHint" open>
+            <!-- F171 (owner, 8 Dec): the part at hand is open and on top; a meal whose boxes are all taken folds to one line. -->
+            <div class="flex flex-col">
+            <FoldCard title="🍳 আজকের রান্না ও খাবার তৈরি" :hint="todayHint" :open="!todayDone" :style="{ order: todayDone ? 2 : 1 }">
                 <p v-if="!day.today.serving" class="mt-2 text-muted">আজ আপনি খাবার দিচ্ছেন না।</p>
                 <p v-else-if="!day.has_customers" class="mt-2 text-muted">
                     আপনার জন্য এখনো নিয়মিত গ্রাহক ঠিক হয়নি। ঠিক হলেই জানানো হবে। তবে নিচে আশেপাশের সবার জন্য পোস্ট দিতে পারেন।
@@ -24,6 +26,11 @@
                 <p v-else-if="!day.today.slots.length" class="mt-2 text-muted">আজ আপনার কোনো গ্রাহক খাবার নিচ্ছেন না।</p>
 
                 <article v-for="s in day.today.slots" :key="s.meal_slot" class="mt-3 border-t border-rule pt-4 first:mt-0 first:border-0 first:pt-0" :aria-labelledby="`slot-${s.meal_slot}`">
+                    <details v-if="day.meals?.[s.meal_slot]?.done">
+                        <summary class="cursor-pointer font-semibold text-leaf-deep">{{ day.meals[s.meal_slot].summary }} <span class="text-sm font-normal text-muted">(খুলে দেখুন)</span></summary>
+                        <p class="mt-2 text-sm text-muted">{{ bn(s.people) }} জন গ্রাহক · {{ bn(s.plates) }} প্লেট<template v-if="s.ready_at"> · খাবার তৈরি জানিয়েছেন {{ clockText(s.ready_at) }}</template></p>
+                    </details>
+                    <template v-else>
                     <h3 :id="`slot-${s.meal_slot}`" class="font-semibold">{{ s.label }}</h3>
                     <p class="text-sm text-muted">{{ bn(s.people) }} জন গ্রাহক · {{ bn(s.plates) }} প্লেট</p>
 
@@ -53,13 +60,14 @@
                             </p>
                         </template>
                     </div>
+                    </template>
                 </article>
 
                 <!-- A regular customer asked for extra meals -->
                 <CookGuestRequests v-if="day.today.serving" class="mt-4" />
             </FoldCard>
 
-            <FoldCard :title="`📅 ${day.tomorrow.label}: খাবার দেবেন?`" :hint="tomorrowHint">
+            <FoldCard :title="`📅 ${day.tomorrow.label}: খাবার দেবেন?`" :hint="tomorrowHint" :open="todayDone && day.tomorrow.editable" :style="{ order: todayDone ? 1 : 2 }">
                 <p id="tomorrow-title" class="sr-only">{{ day.tomorrow.label }}: খাবার দেবেন?</p>
                 <div class="mt-3 grid grid-cols-2 gap-2" role="radiogroup" aria-labelledby="tomorrow-title">
                     <button
@@ -109,7 +117,7 @@
                 <RouterLink :to="{ name: 'price-guide' }" class="btn-quiet mt-4 w-full border border-rule">💡 কোন খাবারের সম্ভাব্য দাম কত রাখবেন</RouterLink>
             </FoldCard>
 
-            <FoldCard v-if="day.public?.length" title="🍽️ আশেপাশের সবার জন্য পোস্ট" :hint="publicHint">
+            <FoldCard v-if="day.public?.length" title="🍽️ আশেপাশের সবার জন্য পোস্ট" :hint="publicHint" :style="{ order: 3 }">
                 <p class="text-sm text-muted">“আজকের দাওয়াত”-এ আশেপাশের ক্রেতারা দেখেন। আপনার প্রতি বেলার সীমা থেকে নিয়মিত গ্রাহকের প্লেট বাদ দিয়ে যা থাকে, শুধু সেটুকুই দেওয়া যায়।</p>
                 <div v-for="p in day.public" :key="p.meal_slot" class="mt-4 border-t border-rule pt-3">
                     <p class="font-semibold">{{ p.label }}</p>
@@ -142,6 +150,7 @@
                     <p v-else class="locked-note mt-1 text-sm">আজ {{ p.label }}ের পোস্টের সময় পেরিয়ে গেছে।</p>
                 </div>
             </FoldCard>
+            </div>
 
             <PushToggle class="mt-6" off-title="সকালে মনে করিয়ে দেওয়া আর জরুরি খবর ফোনে পেতে চালু করুন" />
         </template>
@@ -171,6 +180,13 @@ const error = ref('');
 const message = ref('');
 const busy = ref('');
 const tomorrowSlots = computed(() => Object.values(day.value?.tomorrow?.customers ?? {}).filter((x) => x.people));
+
+// F171: today is finished when every meal's boxes have been taken (or there is nothing today).
+const todayDone = computed(() => {
+    const t = day.value?.today;
+    if (!t?.serving || !t.slots?.length) return true;
+    return t.slots.every((s) => day.value?.meals?.[s.meal_slot]?.done);
+});
 
 // F170: one line under each closed part, so she knows what's inside without opening it.
 const todayHint = computed(() => {
