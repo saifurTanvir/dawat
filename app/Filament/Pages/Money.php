@@ -30,13 +30,14 @@ class Money extends Page
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBanknotes;
 
-    protected static string|UnitEnum|null $navigationGroup = 'নিয়মিত খাবার';
+    // Owner, 8 Dec: up top with customers and cooks
+    protected static string|UnitEnum|null $navigationGroup = 'প্রধান';
 
     protected static ?string $navigationLabel = 'টাকার হিসাব';
 
     protected static ?string $title = 'টাকার হিসাব';
 
-    protected static ?int $navigationSort = 50;
+    protected static ?int $navigationSort = 3;
 
     protected function getViewData(): array
     {

@@ -57,7 +57,7 @@ class ShahidarResource extends Resource
 
     protected static ?string $pluralModelLabel = 'এলাকা ম্যানেজার';
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 5;
 
     public static function getEloquentQuery(): Builder
     {

@@ -1,7 +1,21 @@
 @php($tk = fn (int $paisa) => \App\Support\BnDate::taka($paisa))
 <x-filament-panels::page>
     {{-- Inside the page root: a Livewire component must have a single root element. --}}
-    <style>.dawat-money th, .dawat-money td { padding: 8px 12px 8px 0; text-align: left; vertical-align: middle; } .dawat-money .r { text-align: right; } .dawat-money tbody tr { border-top: 1px solid rgb(229 231 235); } .dawat-money .muted { color: rgb(107 114 128); }</style>
+    <style>.dawat-money th, .dawat-money td { padding: 8px 12px 8px 0; text-align: left; vertical-align: middle; } .dawat-money .r { text-align: right; } .dawat-money tbody tr { border-top: 1px solid rgb(229 231 235); } .dawat-money .muted { color: rgb(107 114 128); }
+        /* Owner, 8 Dec: on a phone each row is a small card — label left, figure right, the button full width at the bottom */
+        @media (max-width: 767px) {
+            .dawat-money thead { display: none; }
+            .dawat-money, .dawat-money tbody, .dawat-money tr, .dawat-money td { display: block; width: 100%; }
+            .dawat-money tbody tr { padding: 12px 0; }
+            .dawat-money td { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 3px 0 !important; text-align: right !important; }
+            .dawat-money td::before { content: attr(data-label); color: rgb(107 114 128); text-align: left; font-weight: 400; flex-shrink: 0; }
+            .dawat-money td[data-first] { display: block; text-align: left !important; font-weight: 600; font-size: 0.95rem; padding-bottom: 6px !important; }
+            .dawat-money td[data-first] .muted { display: block; font-weight: 400; }
+            .dawat-money td[data-first]::before, .dawat-money td[data-label=""]::before { content: none; }
+            .dawat-money td[data-label=""] { display: block; padding-top: 10px !important; }
+            .dawat-money td[data-label=""] > * , .dawat-money td[data-label=""] button { width: 100%; justify-content: center; }
+        }
+    </style>
     <x-filament::section heading="এলাকা ম্যানেজারের কাছে নগদ" description="ডেলিভারিতে তোলা টাকা, ফেরত রাউন্ডে গৃহিণীদের হাতে দেওয়া টাকা বাদে — এখনো দাওয়াতকে জমা দেওয়া হয়নি।">
         @if ($shahidars->isEmpty())
             <p class="text-sm text-gray-500">কারো কাছে জমা টাকা নেই।</p>
@@ -11,12 +25,12 @@
                 <tbody>
                     @foreach ($shahidars as $row)
                         <tr class="border-t border-gray-200 dark:border-white/10">
-                            <td class="py-2 font-medium">{{ $row['shahidar']->name }} <span class="muted">{{ $row['shahidar']->phone }}</span></td>
-                            <td>{{ \App\Models\Order::banglaDigits($row['orders']) }}</td>
-                            <td class="r">{{ $tk($row['collected']) }}</td>
-                            <td class="r">{{ $row['paid_cooks'] ? $tk($row['paid_cooks']) : '—' }}</td>
-                            <td class="r" style="font-weight:600">{{ $row['cash'] < 0 ? 'দাওয়াত দেবে '.$tk(-$row['cash']) : $tk($row['cash']) }}</td>
-                            <td class="r">{{ ($this->receiveCashAction)(['shahidar' => $row['shahidar']->id]) }}</td>
+                            <td data-label="এলাকা ম্যানেজার" data-first class="py-2 font-medium">{{ $row['shahidar']->name }} <span class="muted">{{ $row['shahidar']->phone }}</span></td>
+                            <td data-label="বক্স">{{ \App\Models\Order::banglaDigits($row['orders']) }}</td>
+                            <td data-label="তোলা" class="r">{{ $tk($row['collected']) }}</td>
+                            <td data-label="গৃহিণীদের দিয়েছেন" class="r">{{ $row['paid_cooks'] ? $tk($row['paid_cooks']) : '—' }}</td>
+                            <td data-label="জমা দেবেন" class="r" style="font-weight:600">{{ $row['cash'] < 0 ? 'দাওয়াত দেবে '.$tk(-$row['cash']) : $tk($row['cash']) }}</td>
+                            <td data-label="" class="r">{{ ($this->receiveCashAction)(['shahidar' => $row['shahidar']->id]) }}</td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -33,10 +47,10 @@
                 <tbody>
                     @foreach ($amPay as $row)
                         <tr class="border-t border-gray-200 dark:border-white/10">
-                            <td class="py-2 font-medium">{{ $row['shahidar']->name }} <span class="muted">{{ $row['shahidar']->phone }}</span></td>
-                            <td>{{ \App\Models\Order::banglaDigits($row['boxes']) }}</td>
-                            <td class="r" style="font-weight:600">{{ $tk($row['owed']) }}</td>
-                            <td class="r">{{ ($this->payShahidarAction)(['shahidar' => $row['shahidar']->id]) }}</td>
+                            <td data-label="এলাকা ম্যানেজার" data-first class="py-2 font-medium">{{ $row['shahidar']->name }} <span class="muted">{{ $row['shahidar']->phone }}</span></td>
+                            <td data-label="বক্স">{{ \App\Models\Order::banglaDigits($row['boxes']) }}</td>
+                            <td data-label="আয় বাকি" class="r" style="font-weight:600">{{ $tk($row['owed']) }}</td>
+                            <td data-label="" class="r">{{ ($this->payShahidarAction)(['shahidar' => $row['shahidar']->id]) }}</td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -51,12 +65,12 @@
                 <tbody>
                     @foreach ($payouts as $s)
                         <tr>
-                            <td class="py-2 font-medium">{{ $s->kitchen->display_name }} <span class="muted">{{ $s->kitchen->user->phone }}</span></td>
-                            <td>{{ $s->settler?->name }}</td>
-                            <td>{{ $s->created_at->timezone('Asia/Dhaka')->format('j M, g:i A') }}</td>
-                            <td>{{ $s->orders_count }}</td>
-                            <td class="r">{{ $tk($s->amount_paisa) }}</td>
-                            <td style="font-weight:600;color:{{ $s->cook_disputed_at ? 'rgb(185 28 28)' : 'rgb(107 114 128)' }}">{{ $s->cook_disputed_at ? 'পাইনি বলেছেন' : 'নিশ্চিত বাকি' }}</td>
+                            <td data-label="রান্নাঘর" data-first class="py-2 font-medium">{{ $s->kitchen->display_name }} <span class="muted">{{ $s->kitchen->user->phone }}</span></td>
+                            <td data-label="এলাকা ম্যানেজার">{{ $s->settler?->name }}</td>
+                            <td data-label="কখন">{{ $s->created_at->timezone('Asia/Dhaka')->format('j M, g:i A') }}</td>
+                            <td data-label="বক্স">{{ $s->orders_count }}</td>
+                            <td data-label="টাকা" class="r">{{ $tk($s->amount_paisa) }}</td>
+                            <td data-label="গৃহিণী" style="font-weight:600;color:{{ $s->cook_disputed_at ? 'rgb(185 28 28)' : 'rgb(107 114 128)' }}">{{ $s->cook_disputed_at ? 'পাইনি বলেছেন' : 'নিশ্চিত বাকি' }}</td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -71,12 +85,12 @@
                 <tbody>
                     @foreach ($returns as $s)
                         <tr>
-                            <td class="py-2 font-medium">{{ $s->kitchen->display_name }} <span class="muted">{{ $s->kitchen->user->phone }}</span></td>
-                            <td>{{ $s->shahidar->name }}</td>
-                            <td>{{ \App\Support\BnDate::dayTime($s->picked_at) }}</td>
-                            <td>{{ \App\Models\Order::banglaDigits($s->boxes) }}</td>
-                            <td class="r">{{ $s->paid_paisa ? $tk($s->paid_paisa) : '—' }}</td>
-                            <td style="font-weight:600;color:{{ $s->cook_disputed_at ? 'rgb(185 28 28)' : 'rgb(107 114 128)' }}">{{ $s->cook_disputed_at ? 'পাইনি বলেছেন' : 'নিশ্চিত বাকি' }}</td>
+                            <td data-label="রান্নাঘর" data-first class="py-2 font-medium">{{ $s->kitchen->display_name }} <span class="muted">{{ $s->kitchen->user->phone }}</span></td>
+                            <td data-label="এলাকা ম্যানেজার">{{ $s->shahidar->name }}</td>
+                            <td data-label="কখন">{{ \App\Support\BnDate::dayTime($s->picked_at) }}</td>
+                            <td data-label="বক্স">{{ \App\Models\Order::banglaDigits($s->boxes) }}</td>
+                            <td data-label="টাকা" class="r">{{ $s->paid_paisa ? $tk($s->paid_paisa) : '—' }}</td>
+                            <td data-label="গৃহিণী" style="font-weight:600;color:{{ $s->cook_disputed_at ? 'rgb(185 28 28)' : 'rgb(107 114 128)' }}">{{ $s->cook_disputed_at ? 'পাইনি বলেছেন' : 'নিশ্চিত বাকি' }}</td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -93,14 +107,14 @@
                 <tbody>
                     @foreach ($cooks as $row)
                         <tr class="border-t border-gray-200 dark:border-white/10">
-                            <td class="py-2 font-medium">{{ $row['kitchen']->display_name }} <span class="muted">{{ $row['kitchen']->user->phone }} · টাকা নেন {{ $row['kitchen']->payLabel() }}</span></td>
-                            <td>{{ \App\Support\BnDate::day($row['from']) }} – {{ \App\Support\BnDate::day($row['to']) }}</td>
-                            <td>{{ \App\Models\Order::banglaDigits($row['orders']) }}</td>
-                            <td class="r">{{ $tk($row['gross']) }}</td>
-                            <td class="r">{{ $tk($row['commission']) }}</td>
-                            <td class="r">{{ $tk($row['delivery']) }}</td>
-                            <td class="r" style="font-weight:600">{{ $tk($row['payable']) }}</td>
-                            <td class="r">{{ ($this->payCookAction)(['kitchen' => $row['kitchen']->id]) }}</td>
+                            <td data-label="রান্নাঘর" data-first class="py-2 font-medium">{{ $row['kitchen']->display_name }} <span class="muted">{{ $row['kitchen']->user->phone }} · টাকা নেন {{ $row['kitchen']->payLabel() }}</span></td>
+                            <td data-label="সময়">{{ \App\Support\BnDate::day($row['from']) }} – {{ \App\Support\BnDate::day($row['to']) }}</td>
+                            <td data-label="বক্স">{{ \App\Models\Order::banglaDigits($row['orders']) }}</td>
+                            <td data-label="খাবার" class="r">{{ $tk($row['gross']) }}</td>
+                            <td data-label="দাওয়াতের ফি" class="r">{{ $tk($row['commission']) }}</td>
+                            <td data-label="ডেলিভারি" class="r">{{ $tk($row['delivery']) }}</td>
+                            <td data-label="দিতে হবে" class="r" style="font-weight:600">{{ $tk($row['payable']) }}</td>
+                            <td data-label="" class="r">{{ ($this->payCookAction)(['kitchen' => $row['kitchen']->id]) }}</td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -117,17 +131,17 @@
                 <tbody>
                     @foreach ($dues as $row)
                         <tr class="border-t border-gray-200 dark:border-white/10">
-                            <td class="py-2 font-medium"><a href="{{ \App\Filament\Resources\Customers\CustomerResource::getUrl('view', ['record' => $row['customer']]) }}" style="text-decoration:underline">{{ $row['customer']->user->name }}</a> <span class="muted">{{ $row['customer']->user->phone }}</span></td>
-                            <td>
+                            <td data-label="গ্রাহক" data-first class="py-2 font-medium"><a href="{{ \App\Filament\Resources\Customers\CustomerResource::getUrl('view', ['record' => $row['customer']]) }}" style="text-decoration:underline">{{ $row['customer']->user->name }}</a> <span class="muted">{{ $row['customer']->user->phone }}</span></td>
+                            <td data-label="খোলা বিল">
                                 @forelse ($row['bills'] as $b)
                                     <a href="{{ \App\Filament\Resources\Bills\BillResource::getUrl('view', ['record' => $b]) }}" style="text-decoration:underline">{{ $b->number }}</a>@if (! $loop->last), @endif
                                 @empty
                                     <span class="muted">—</span>
                                 @endforelse
                             </td>
-                            <td class="r">{{ $tk($row['billed_due']) }}</td>
-                            <td class="r">{{ $tk($row['unbilled']) }} <span class="muted">({{ $row['unbilled_boxes'] }} বক্স)</span></td>
-                            <td class="r" style="font-weight:600">{{ $tk($row['total']) }}</td>
+                            <td data-label="বিলের বাকি" class="r">{{ $tk($row['billed_due']) }}</td>
+                            <td data-label="বিল হয়নি" class="r">{{ $tk($row['unbilled']) }} <span class="muted">({{ $row['unbilled_boxes'] }} বক্স)</span></td>
+                            <td data-label="মোট বাকি" class="r" style="font-weight:600">{{ $tk($row['total']) }}</td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -144,11 +158,11 @@
                 <tbody>
                     @foreach ($owing as $o)
                         <tr class="border-t border-gray-200 dark:border-white/10">
-                            <td class="py-2">{{ $o->code() }}</td>
-                            <td>{{ $o->recipient()->name }} <span class="muted">{{ $o->recipient()->phone }}</span></td>
-                            <td>{{ $o->shahidar?->name ?? '—' }}</td>
-                            <td>{{ $o->status->label() }}</td>
-                            <td class="r">{{ $tk($o->totalPaisa()) }}</td>
+                            <td data-label="বক্স" data-first class="py-2">{{ $o->code() }}</td>
+                            <td data-label="গ্রাহক">{{ $o->recipient()->name }} <span class="muted">{{ $o->recipient()->phone }}</span></td>
+                            <td data-label="এলাকা ম্যানেজার">{{ $o->shahidar?->name ?? '—' }}</td>
+                            <td data-label="অবস্থা">{{ $o->status->label() }}</td>
+                            <td data-label="টাকা" class="r">{{ $tk($o->totalPaisa()) }}</td>
                         </tr>
                     @endforeach
                 </tbody>
