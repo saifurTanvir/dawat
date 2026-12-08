@@ -127,6 +127,39 @@ class OfficeDropTest extends TestCase
             ->assertJsonPath('data.orders.0.office_drop_id', $drop->id);
     }
 
+    public function test_an_office_set_after_the_boxes_were_made_still_groups_the_box(): void
+    {
+        // Owner, 8 Dec: Minhajj's office was set at 09:05, after his 07:00 box — it showed apart.
+        Queue::fake();
+        $cook = Kitchen::factory()->approved()->create(['area_id' => $this->area->id, 'daily_plates' => 10]);
+        $this->employee('সালমা', $cook);
+        $minhajj = $this->employee('মিনহাজ', $cook);
+        $minhajj->update(['company_id' => null]);
+        $this->cookPosts($cook);
+
+        $box = Order::where('customer_id', $minhajj->id)->firstOrFail();
+        $this->assertNull($box->office_drop_id);
+
+        $minhajj->update(['company_id' => $this->office->id]);
+        $drop = OfficeDrop::firstOrFail();
+        $this->assertSame($drop->id, $box->fresh()->office_drop_id);
+        $this->assertSame(2, $drop->orders()->count());
+
+        // Another office: the box follows; the office switched off: out of any drop.
+        $other = Company::create(['name' => 'XYZ', 'address' => 'রোড ৩', 'area_id' => $this->area->id]);
+        $minhajj->update(['company_id' => $other->id]);
+        $this->assertSame($other->id, $box->fresh()->officeDrop->company_id);
+        $other->update(['is_active' => false]);
+        $this->assertNull($box->fresh()->office_drop_id);
+        $other->update(['is_active' => true]);
+        $this->assertSame($other->id, $box->fresh()->officeDrop->company_id);
+
+        // A box already picked up stays where it is.
+        $box->forceFill(['status' => OrderStatus::PickedUp])->save();
+        $minhajj->update(['company_id' => $this->office->id]);
+        $this->assertSame($other->id, $box->fresh()->officeDrop->company_id);
+    }
+
     public function test_pickup_per_cook_with_one_bag_sticker_then_one_code_hands_it_all_over(): void
     {
         $a = Kitchen::factory()->approved()->create(['area_id' => $this->area->id, 'daily_plates' => 10]);
