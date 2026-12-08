@@ -2,6 +2,8 @@
 
 namespace App\Support\Geo;
 
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -20,6 +22,17 @@ class Geocoder
     private const SHORT_HOSTS = ['maps.app.goo.gl', 'goo.gl', 'g.co', 'g.page', 'maps.google.com', 'www.google.com', 'google.com', 'www.google.com.bd', 'google.com.bd', 'maps.google.com.bd'];
 
     private const BROWSER = 'Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+
+    private const DESKTOP = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+    /** Google, the way a browser asks: over IPv4, and a second try when the connection drops. */
+    private static function http(string $agent = self::BROWSER): PendingRequest
+    {
+        return Http::timeout(8)
+            ->withOptions(['force_ip_resolve' => 'v4'])
+            ->retry(2, 400, fn (Throwable $e) => $e instanceof ConnectionException, throw: true)
+            ->withHeaders(['User-Agent' => $agent, 'Accept-Language' => 'en-US,en;q=0.9,bn;q=0.8']);
+    }
 
     /** A point from coordinates or a map link (short links are followed), or null. */
     public function point(?string $text): ?GeoPoint
@@ -61,12 +74,10 @@ class Geocoder
         }
 
         try {
-            $response = Http::timeout(8)
+            // 8 Dec: from the server, Google's short-link host sometimes resets the connection
+            // (curl error 35) — over IPv6. Ask over IPv4 and try again before giving up.
+            $response = self::http()
                 ->withOptions(['allow_redirects' => ['max' => 8, 'track_redirects' => true]])
-                ->withHeaders([
-                    'User-Agent' => self::BROWSER,
-                    'Accept-Language' => 'en-US,en;q=0.9,bn;q=0.8',
-                ])
                 ->get($url);
         } catch (Throwable $e) {
             Log::info('map link not followed', ['url' => $url, 'error' => $e->getMessage()]);
@@ -83,7 +94,7 @@ class Geocoder
             $next = html_entity_decode(str_replace(['\\/', '\\u0026', '\\u003d'], ['/', '&', '='], $m[1]));
             $hops[] = $next;
             try {
-                $body = mb_substr(Http::timeout(8)->withHeaders(['User-Agent' => self::BROWSER])->get($next)->body(), 0, 3_000_000);
+                $body = mb_substr(self::http()->get($next)->body(), 0, 3_000_000);
             } catch (Throwable) {
                 // the address itself may still carry the point
             }
@@ -97,6 +108,18 @@ class Geocoder
         }
         $point ??= MapLink::parse($body);
         $final = end($hops) ?: null;
+
+        // A shared *place* ("…/maps/place/GP+House,+Dhaka/data=!4m2…") has no coordinates in
+        // its address, and the phone page builds the map in script. The desktop page carries
+        // the place's point ("[[[zoom, lng, lat]" or a static-map "center=").
+        if (! $point && $final && str_contains($final, '/maps/place/')) {
+            try {
+                $desk = self::http(self::DESKTOP)->get($final.(str_contains($final, '?') ? '&' : '?').'hl=en');
+                $point = MapLink::parse(mb_substr($desk->body(), 0, 3_000_000));
+            } catch (Throwable) {
+                // the name below is still looked up
+            }
+        }
 
         if ($point) {
             Cache::put('maplink2:'.sha1($url), ['lat' => $point->lat, 'lng' => $point->lng, 'url' => $final, 'hops' => $hops], now()->addDays(30));
