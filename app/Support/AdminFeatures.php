@@ -9,6 +9,7 @@ use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\DeliveryFeesPage;
 use App\Filament\Pages\DeliveryQuality;
 use App\Filament\Pages\ImportPeople;
+use App\Filament\Pages\MealCalculatorPage;
 use App\Filament\Pages\Money;
 use App\Filament\Pages\PriceCalculatorPage;
 use App\Filament\Pages\ZoneMap;
@@ -19,6 +20,8 @@ use App\Filament\Resources\CallRequests\CallRequestResource;
 use App\Filament\Resources\Companies\CompanyResource;
 use App\Filament\Resources\Customers\CustomerResource;
 use App\Filament\Resources\Kitchens\KitchenResource;
+use App\Filament\Resources\MealDishes\MealDishResource;
+use App\Filament\Resources\MealIngredients\MealIngredientResource;
 use App\Filament\Resources\MessengerThreads\MessengerThreadResource;
 use App\Filament\Resources\Orders\OrderResource;
 use App\Filament\Resources\Posts\PostResource;
@@ -106,6 +109,9 @@ final class AdminFeatures
         DeliveryFeesPage::class => 'money',
         PriceGuideResource::class => 'money',
         PriceCalculatorPage::class => 'money',
+        MealCalculatorPage::class => 'money',
+        MealIngredientResource::class => 'money',
+        MealDishResource::class => 'money',
         ImportPeople::class => 'import',
         ReportResource::class => 'reports',
         UserResource::class => 'reports',

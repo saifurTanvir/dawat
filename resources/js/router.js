@@ -58,6 +58,13 @@ const routes = [
         meta: { requiresAuth: true },
     },
     {
+        // F175: build a plate, see its cost and a fair price
+        path: '/cook/price',
+        name: 'cook-price',
+        component: () => import('./pages/CookPricePage.vue'),
+        meta: { requiresAuth: true },
+    },
+    {
         // F151: her address, home pin and more numbers
         path: '/cook/settings',
         name: 'cook-settings',
