@@ -279,7 +279,9 @@ class CustomerDay
     private function today(Customer $customer): array
     {
         return Order::where('customer_id', $customer->id)->whereDate('service_date', BookingPlanner::today())
-            ->where('status', '!=', OrderStatus::Cancelled)->orderBy('meal_slot')->get()
+            ->where('status', '!=', OrderStatus::Cancelled)->get()
+            // In the day's order (lunch before dinner), not the alphabet's.
+            ->sortBy(fn (Order $o) => array_search($o->meal_slot, MealSlot::cases(), true))
             ->map(fn (Order $o) => [
                 'id' => $o->id,
                 'meal' => $o->meal_slot->label(),
@@ -292,6 +294,8 @@ class CustomerDay
                 'delivery_code' => in_array($o->status, [OrderStatus::Booked, OrderStatus::PickedUp], true) ? $o->delivery_code : null,
                 // F30: today's price is above their limit — "নেব" until ask_until.
                 'can_accept' => $o->status === OrderStatus::Asking,
+                // F171: arrived (or could not) — folds to one line.
+                'done' => in_array($o->status, [OrderStatus::Delivered, OrderStatus::Failed], true),
             ])->values()->all();
     }
 

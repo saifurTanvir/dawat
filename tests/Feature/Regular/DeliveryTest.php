@@ -72,6 +72,8 @@ class DeliveryTest extends TestCase
 
     public function test_waiting_list_shows_customers_whose_cook_has_not_posted(): void
     {
+        // F171: from 3pm, cooks who have not sent tomorrow's dish (F162).
+        $this->travelTo(now('Asia/Dhaka')->setTime(16, 0));
         $this->asShahidar()->getJson('/api/v1/shahidar/today')
             ->assertJsonPath('data.orders', [])
             ->assertJsonPath('data.waiting.0.meal_slot_label', 'দুপুর')

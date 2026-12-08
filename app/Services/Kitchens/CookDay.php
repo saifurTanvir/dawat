@@ -20,6 +20,7 @@ use App\Services\Images\FoodPhotoProcessor;
 use App\Services\Money\CookFees;
 use App\Services\Money\CustomerPrice;
 use App\Services\Orders\BookingPlanner;
+use App\Services\Orders\MealPhase;
 use App\Services\Posts\FeedRoom;
 use App\Services\Posts\PostForCook;
 use App\Services\Push\Push;
@@ -109,8 +110,12 @@ class CookDay
         $servingToday = self::serving($kitchen, $today);
         $servingTomorrow = self::serving($kitchen, $tomorrow);
         $hasCustomers = Pairing::open()->where('kitchen_id', $kitchen->id)->exists();
+        // F171: a meal folds once the area manager has taken every box of it.
+        $meals = MealPhase::all(Order::where('kitchen_id', $kitchen->id)->whereDate('service_date', $today)->whereNotNull('shahidar_id')->get(), handedOver: true);
 
         return [
+            'meals' => $meals,
+            'focus' => MealPhase::focus($meals),
             'has_customers' => $hasCustomers,
             'today' => [
                 'date' => $today,

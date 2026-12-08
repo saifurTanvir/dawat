@@ -24,11 +24,18 @@
                 <span class="text-sm">সেটিংসে গিয়ে কোন কোন বারে খাবার নেবেন বেছে দিন ›</span>
             </RouterLink>
 
+            <!-- F171 (owner, 8 Dec): once today's food has come, tomorrow moves up and today folds to one line per meal. -->
+            <div class="flex flex-col">
             <!-- Today -->
-            <section class="mt-4 rounded-[var(--radius-plate)] bg-plate p-5" aria-labelledby="today-h">
+            <section class="mt-4 rounded-[var(--radius-plate)] bg-plate p-5" aria-labelledby="today-h" :style="{ order: todayDone ? 2 : 1 }">
                 <h2 id="today-h" class="font-semibold">আজ</h2>
                 <p v-if="!day.today.length" class="mt-1 text-muted">আজ আপনার কোনো খাবার আসছে না।</p>
                 <div v-for="(o, i) in day.today" :key="o.id" class="mt-3" :class="i ? 'border-t border-rule pt-3' : ''">
+                    <details v-if="o.done">
+                        <summary class="cursor-pointer font-semibold text-leaf-deep">{{ o.status === 'delivered' ? '✅' : '⚠️' }} {{ o.meal }} · {{ o.status_label }} <span class="text-sm font-normal text-muted">(খুলে দেখুন)</span></summary>
+                        <p class="mt-1 text-sm text-muted"><template v-if="o.title">{{ o.title }} · </template>{{ taka(o.total_paisa) }}<template v-if="o.plates > 1"> · {{ bn(o.plates) }} প্লেট</template></p>
+                    </details>
+                    <template v-else>
                     <p class="flex items-baseline justify-between gap-3">
                         <span class="font-semibold">{{ o.meal }}<template v-if="o.title"> · {{ o.title }}</template></span>
                         <span class="shrink-0 font-bold">{{ taka(o.total_paisa) }}</span>
@@ -43,11 +50,12 @@
                         <p>আজকের দাম আপনার ঠিক করা সীমার বেশি। নেবেন?</p>
                         <button type="button" class="btn-primary mt-2" :disabled="busy === `accept-${o.id}`" @click="accept(o)">হ্যাঁ, নেব</button>
                     </div>
+                    </template>
                 </div>
             </section>
 
             <!-- Tomorrow: each meal, take it or not — until midnight -->
-            <section v-if="day.status !== 'stopped'" class="mt-4 rounded-[var(--radius-plate)] bg-plate p-5" aria-labelledby="tomorrow-h">
+            <section v-if="day.status !== 'stopped'" class="mt-4 rounded-[var(--radius-plate)] bg-plate p-5" aria-labelledby="tomorrow-h" :style="{ order: todayDone ? 1 : 2 }">
                 <h2 id="tomorrow-h" class="font-semibold">{{ day.tomorrow.label }}: খাবার নেবেন?</h2>
 
                 <p v-if="day.tomorrow.day_off" class="mt-2 text-muted">
@@ -89,6 +97,7 @@
                     <p v-else class="mt-2 text-sm text-muted">{{ day.tomorrow.until || 'রাত ১২টা' }} পর্যন্ত বদলাতে পারবেন। কিছু না চাপলে খাবার আসবে।</p>
                 </template>
             </section>
+            </div>
 
             <!-- Who brings it -->
             <div v-if="day.shahidar" class="mt-4 rounded-[var(--radius-plate)] bg-plate p-5">
@@ -103,7 +112,7 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import CustomerTabs from '@/components/CustomerTabs.vue';
 import PushToggle from '@/components/PushToggle.vue';
@@ -115,6 +124,8 @@ import { taka } from '@/lib/format';
 const router = useRouter();
 const loading = ref(true);
 const day = ref(null);
+// F171: today is over once every meal today has come (or could not) — or there is none.
+const todayDone = computed(() => (day.value?.today ?? []).every((o) => o.done));
 const error = ref('');
 const message = ref('');
 const busy = ref('');

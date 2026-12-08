@@ -128,9 +128,13 @@ class PostForCookTest extends TestCase
 
     public function test_shahidar_posts_for_a_cook_in_their_area(): void
     {
+        // F171: the waiting list is tomorrow's dishes, from 3pm.
+        $now = now();
+        $this->travelTo(now('Asia/Dhaka')->setTime(16, 0));
         $this->actingAs($this->shahidar, 'sanctum')->getJson('/api/v1/shahidar/today')
             ->assertJsonPath('data.waiting.0.kitchen_id', $this->kitchen->id)
             ->assertJsonPath('data.waiting.0.meal_slot', 'lunch');
+        $this->travelTo($now);
 
         $this->postJson("/api/v1/shahidar/kitchens/{$this->kitchen->id}/posts", [
             'title' => 'ভাত, মাছ', 'price_taka' => 130, 'plates_total' => 4, 'meal_slot' => 'lunch', 'available_hours' => 3,

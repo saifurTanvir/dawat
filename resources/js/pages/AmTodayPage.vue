@@ -23,7 +23,7 @@
 
             <!-- Cooks who have not said what they cook -->
             <div v-if="waiting.length" class="mb-4 rounded-[var(--radius-plate)] border-2 border-chili bg-plate p-4" role="alert">
-                <p class="font-semibold text-chili">{{ bn(waiting.length) }} জন গৃহিণী এখনো আজকের খাবার পাঠাননি</p>
+                <p class="font-semibold text-chili">{{ bn(waiting.length) }}টা বেলার কালকের খাবার এখনো আসেনি ({{ day.waiting_until }}-এর মধ্যে দিতে হবে)</p>
                 <ul class="mt-2 space-y-2">
                     <li v-for="w in waiting" :key="w.key" class="flex items-center justify-between gap-2">
                         <span class="text-sm"><strong>{{ w.kitchen }}</strong> · {{ w.meal_slot_label }}</span>
@@ -35,6 +35,11 @@
                 </ul>
             </div>
 
+            <!-- F171: every box of today cleared — tomorrow is what's at hand -->
+            <p v-if="(count('lunch') || count('dinner')) && ['lunch', 'dinner'].every((s) => !count(s) || isDone(s))" class="mb-3 rounded-[var(--radius-plate)] bg-leaf-soft p-4 font-semibold text-leaf-deep" role="status">
+                ✅ আজকের সব বক্সের কাজ শেষ। এখন কালকের দিকে নজর দিন।
+            </p>
+
             <!-- Which meal -->
             <div class="mb-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label="বেলা">
                 <button
@@ -45,9 +50,12 @@
                     :aria-checked="meal === m.value"
                     class="min-h-11 rounded-xl border-2 font-semibold"
                     :class="meal === m.value ? 'border-leaf bg-leaf text-white' : 'border-rule bg-plate text-ink'"
-                    @click="meal = m.value"
+                    @click="
+                        meal = m.value;
+                        chosen = true;
+                    "
                 >
-                    {{ m.label }} ({{ bn(count(m.value)) }})
+                    {{ isDone(m.value) ? '✅ ' : '' }}{{ m.label }} ({{ bn(count(m.value)) }})
                 </button>
             </div>
             <p class="mb-3 text-sm text-muted">
@@ -61,6 +69,9 @@
                 🛍️ অন ডিমান্ড {{ bn(onDemandLeft) }}টা বক্স — এগুলোও দিতে হবে
             </p>
 
+            <!-- F171 (owner, 8 Dec): a meal whose every box is cleared folds to one line; tap to open it again. -->
+            <component :is="mealDone ? 'details' : 'div'" :class="mealDone ? 'mb-3 rounded-[var(--radius-plate)] bg-plate p-4' : ''">
+            <summary v-if="mealDone" class="cursor-pointer font-semibold text-leaf-deep">{{ doneLine }} <span class="text-sm font-normal text-muted">(খুলে দেখুন)</span></summary>
             <!-- Offices: one round each. Owner, 8 Dec: the one to do now on top, finished ones fold away at the bottom. -->
             <article
                 v-for="(d, i) in officesOrdered"
@@ -148,6 +159,7 @@
                     </button>
                 </template>
             </article>
+            </component>
 
             <PushToggle class="mt-6" off-title="নতুন বক্স আর জরুরি খবর ফোনে পেতে চালু করুন" />
         </template>
@@ -177,8 +189,23 @@ const printed = ref([]);
 const lowBoxes = ref(0);
 const codes = reactive({});
 const cash = reactive({});
-// After 3pm the evening meal is the one at hand.
-const meal = ref(new Date().getHours() >= 15 ? 'dinner' : 'lunch');
+// F171: the meal at hand — the first with boxes not yet cleared (set when the day loads).
+const meal = ref('lunch');
+const chosen = ref(false);
+// Cleared: delivered with the money settled, could not be delivered, or cancelled (worked out here so it
+// folds the moment the last box is marked).
+const cleared = (o) => o.status === 'cancelled' || o.status === 'failed' || (o.status === 'delivered' && (o.pays_by_bill || o.paid));
+const isDone = (slot) => {
+    const mine = (day.value?.orders ?? []).filter((o) => o.meal_slot === slot && o.status !== 'cancelled');
+    return mine.length > 0 && mine.every(cleared);
+};
+const mealDone = computed(() => isDone(meal.value));
+const doneLine = computed(() => {
+    const mine = (day.value?.orders ?? []).filter((o) => o.meal_slot === meal.value && o.status !== 'cancelled');
+    const got = mine.filter((o) => o.status === 'delivered').length;
+    const failed = mine.length - got;
+    return `✅ ${mealLabel.value} শেষ · ${bn(got)}/${bn(mine.length)} বক্স পৌঁছেছে${failed ? ` · ${bn(failed)}টা পৌঁছানো যায়নি` : ''}`;
+});
 const mealLabel = computed(() => MEALS.find((m) => m.value === meal.value).label);
 
 const live = (o) => o.status !== 'cancelled';
@@ -197,8 +224,8 @@ const onDemandLeft = computed(() => homes.value.filter((o) => o.kind === 'oneoff
 const freshStickers = computed(() => (day.value?.orders ?? []).filter((o) => ['booked', 'picked_up'].includes(o.status) && !o.sticker).length);
 
 // One line per cook and meal still to send — only until 10am; after that it goes out by itself.
+// F171: tomorrow's dishes still to come (the server lists them from 3pm until the menu deadline).
 const waiting = computed(() => {
-    if (new Date().getHours() >= 10) return [];
     const seen = new Map();
     for (const w of day.value?.waiting ?? []) {
         const key = `${w.kitchen_id}-${w.meal_slot}`;
@@ -210,6 +237,7 @@ const waiting = computed(() => {
 async function load() {
     const { data } = await api.get('/shahidar/today');
     day.value = data.data;
+    if (!chosen.value) meal.value = ['lunch', 'dinner'].includes(data.data.focus) ? data.data.focus : count('dinner') ? 'dinner' : 'lunch';
 }
 
 async function act(o, what, body = {}, okText = '') {

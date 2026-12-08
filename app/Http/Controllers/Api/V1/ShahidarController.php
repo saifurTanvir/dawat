@@ -7,6 +7,7 @@ use App\Enums\MealSlot;
 use App\Enums\OrderStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Post\PostForCookRequest;
+use App\Models\CookMenu;
 use App\Models\Kitchen;
 use App\Models\MealChoice;
 use App\Models\Order;
@@ -15,18 +16,21 @@ use App\Models\Post;
 use App\Models\Sticker;
 use App\Models\User;
 use App\Services\Images\UnreadablePhotoException;
+use App\Services\Kitchens\CookDay;
 use App\Services\Money\CookFees;
 use App\Services\Money\CustomerPrice;
 use App\Services\Money\DoorPayouts;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Orders\BoxLabels;
 use App\Services\Orders\Delivery;
+use App\Services\Orders\MealPhase;
 use App\Services\Orders\Settlements;
 use App\Services\Posts\PlateSplit;
 use App\Services\Posts\PostForCook;
 use App\Services\Regular\OfficeDrops;
 use App\Services\Regular\OfficeRounds;
 use App\Services\Regular\TodayMenu;
+use App\Services\Settings\Cutoffs;
 use App\Support\ContactHours;
 use App\Support\DhakaTime;
 use Illuminate\Http\JsonResponse;
@@ -56,31 +60,46 @@ class ShahidarController extends Controller
             ->orderBy('seq')
             ->get();
 
-        // Customers who should get food today but whose cook has not posted yet.
+        // F171: cooks who have not sent tomorrow's dish yet (F162: by menu_until the day before) —
+        // shown from when tomorrow opens, so he can call or send it for them.
         $waiting = [];
-        $pairings = Pairing::open()->where('shahidar_id', $me->id)->with(['kitchen', 'customer.user'])->get();
-        foreach ($pairings->groupBy('kitchen_id') as $group) {
-            $kitchen = $group->first()->kitchen;
-            foreach (MealSlot::cases() as $slot) {
-                foreach ($this->planner->expected($kitchen, $slot)->where('shahidar_id', $me->id) as $p) {
+        $pairings = Pairing::open()->where('shahidar_id', $me->id)->with(['kitchen.user', 'customer.user'])->get();
+        $tomorrow = now(DhakaTime::TZ)->addDay()->toDateString();
+        $clock = now(DhakaTime::TZ)->format('H:i');
+        if ($clock >= Cutoffs::time('cook_tomorrow_from') && ! Cutoffs::passed('menu_until')) {
+            foreach ($pairings->groupBy('kitchen_id') as $group) {
+                $kitchen = $group->first()->kitchen;
+                if (! CookDay::serving($kitchen, $tomorrow)) {
+                    continue;
+                }
+                foreach ([MealSlot::Lunch, MealSlot::Dinner] as $slot) {
+                    $mine = $this->planner->expected($kitchen, $slot, $tomorrow)->where('shahidar_id', $me->id);
+                    if ($mine->isEmpty() || (($m = CookMenu::for($kitchen, $tomorrow, $slot)) && ! $m->auto)) {
+                        continue;
+                    }
                     $waiting[] = [
                         'kitchen' => $kitchen->display_name,
                         'kitchen_id' => $kitchen->id,
                         'meal_slot' => $slot->value,
                         'kitchen_phone' => $kitchen->user->phone,
-                        'kitchen_contact' => ContactHours::card($kitchen->user, [$slot], 'আসসালামু আলাইকুম, দাওয়াত থেকে বলছি। আজ '.$slot->label().'র রান্নার খবর জানতে চাই।'),
-                        'customer' => $p->customer->user->name,
+                        'kitchen_contact' => ContactHours::card($kitchen->user, [$slot], 'আসসালামু আলাইকুম, দাওয়াত থেকে বলছি। কাল '.$slot->label().'র রান্নার খবর জানতে চাই।'),
+                        'customer' => $mine->first()->customer->user->name,
                         'meal_slot_label' => $slot->label(),
-                        'plates' => $p->customer->plates,
+                        'plates' => (int) $mine->sum(fn ($p) => $p->customer->plates),
                     ];
                 }
             }
         }
+        $meals = MealPhase::all($orders, cash: true);
 
         return response()->json(['data' => [
             'date' => BookingPlanner::today(),
             'orders' => $orders->map(fn (Order $o) => $this->row($o))->values(),
             'waiting' => $waiting,
+            'waiting_until' => Cutoffs::clock('menu_until'),
+            // F171: which meal is at hand; finished meals fold to one line.
+            'meals' => $meals,
+            'focus' => MealPhase::focus($meals),
             // F44: today's posts from my cooks, and where the plates went.
             'posts' => $this->todayPosts($me, $pairings->pluck('kitchen_id')->merge($orders->pluck('kitchen_id'))->unique()->values()),
             // F28: cash collected and not yet handed to Dawat.
