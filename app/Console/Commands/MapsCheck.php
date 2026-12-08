@@ -36,6 +36,17 @@ class MapsCheck extends Command
         $this->line('point: '.($result['point'] ? $result['point']->lat.', '.$result['point']->lng : 'none'));
         if (! $result['point']) {
             $this->line('name to look up: '.(MapLink::placeName($result['url'] ?? '') ?? 'none'));
+            if ($d = $geocoder->lastDesktop) {
+                $this->line('desktop page: '.$d['status'].' '.mb_substr($d['url'], 0, 200));
+                // Where numbers that look like Dhaka are, to see how this page carries the point.
+                preg_match_all('/.{0,40}(?:2[0-6]\.\d{4,}|9[0-2]\.\d{4,}).{0,40}/s', $d['body'], $m);
+                foreach (array_slice($m[0], 0, 8) as $hit) {
+                    $this->line('  near: '.preg_replace('/\s+/', ' ', $hit));
+                }
+                $this->line('  desktop starts: '.mb_substr(preg_replace('/\s+/', ' ', $d['body']), 0, 300));
+            }
+            $found = $geocoder->search($url);
+            $this->line('search gives: '.($found ? $found[0]['label'].' → '.$found[0]['lat'].', '.$found[0]['lng'] : 'nothing'));
         }
 
         return $result['point'] ? self::SUCCESS : self::FAILURE;

@@ -25,6 +25,9 @@ class Geocoder
 
     private const DESKTOP = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
+    /** For maps:check — what the desktop page gave, when it was asked. */
+    public ?array $lastDesktop = null;
+
     /** Google, the way a browser asks: over IPv4, and a second try when the connection drops. */
     private static function http(string $agent = self::BROWSER): PendingRequest
     {
@@ -114,8 +117,13 @@ class Geocoder
         // the place's point ("[[[zoom, lng, lat]" or a static-map "center=").
         if (! $point && $final && str_contains($final, '/maps/place/')) {
             try {
-                $desk = self::http(self::DESKTOP)->get($final.(str_contains($final, '?') ? '&' : '?').'hl=en');
-                $point = MapLink::parse(mb_substr($desk->body(), 0, 3_000_000));
+                // A server in Europe is sent to Google's cookie-consent page first; say "already answered".
+                $desk = self::http(self::DESKTOP)
+                    ->withHeaders(['Cookie' => 'CONSENT=YES+cb; SOCS=CAESEwgDEgk0ODE3Nzk3MjQaAmVuIAEaBgiA_LyaBg'])
+                    ->get($final.(str_contains($final, '?') ? '&' : '?').'hl=en');
+                $deskBody = mb_substr($desk->body(), 0, 3_000_000);
+                $point = MapLink::parse($deskBody);
+                $this->lastDesktop = ['status' => $desk->status(), 'url' => (string) $desk->effectiveUri(), 'body' => $deskBody];
             } catch (Throwable) {
                 // the name below is still looked up
             }
