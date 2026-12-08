@@ -15,9 +15,52 @@
             <p v-if="message" class="mb-4 rounded-xl bg-leaf-soft p-3 text-sm" role="status">{{ message }}</p>
             <p v-if="error" class="error-text mb-4" role="alert">{{ error }}</p>
 
-            <!-- Tomorrow: yes / no, 3pm–midnight -->
-            <section class="rounded-[var(--radius-plate)] bg-plate p-5" aria-labelledby="tomorrow-title">
-                <h2 id="tomorrow-title" class="font-semibold">{{ day.tomorrow.label }}: খাবার দেবেন?</h2>
+            <!-- F170 (owner, 8 Dec): three closable parts — today first and open, then tomorrow, then the post for people nearby -->
+            <FoldCard title="🍳 আজকের রান্না ও খাবার তৈরি" :hint="todayHint" open>
+                <p v-if="!day.today.serving" class="mt-2 text-muted">আজ আপনি খাবার দিচ্ছেন না।</p>
+                <p v-else-if="!day.has_customers" class="mt-2 text-muted">
+                    আপনার জন্য এখনো নিয়মিত গ্রাহক ঠিক হয়নি। ঠিক হলেই জানানো হবে। তবে নিচে আশেপাশের সবার জন্য পোস্ট দিতে পারেন।
+                </p>
+                <p v-else-if="!day.today.slots.length" class="mt-2 text-muted">আজ আপনার কোনো গ্রাহক খাবার নিচ্ছেন না।</p>
+
+                <article v-for="s in day.today.slots" :key="s.meal_slot" class="mt-3 border-t border-rule pt-4 first:mt-0 first:border-0 first:pt-0" :aria-labelledby="`slot-${s.meal_slot}`">
+                    <h3 :id="`slot-${s.meal_slot}`" class="font-semibold">{{ s.label }}</h3>
+                    <p class="text-sm text-muted">{{ bn(s.people) }} জন গ্রাহক · {{ bn(s.plates) }} প্লেট</p>
+
+                    <!-- What she is cooking, until 10am -->
+                    <MenuSlotForm
+                        :slot="s"
+                        :fees="day.fees"
+                        :menu-until="day.menu_until"
+                        endpoint="/my/day/menu"
+                        :question="`আজ ${s.label}ে যা রাঁধছেন`"
+                        :plates-field="null"
+                        @sent="onSent"
+                        @failed="(e) => (error = errorMessage(e))"
+                    />
+
+                    <!-- Food ready -->
+                    <div class="mt-4 border-t border-rule pt-4">
+                        <p v-if="s.ready_at" class="font-semibold text-leaf-deep">✅ খাবার তৈরি জানানো হয়েছে ({{ clockText(s.ready_at) }})। এলাকা ম্যানেজার এসে নিয়ে যাবেন।</p>
+                        <template v-else>
+                            <button type="button" class="btn-primary" :disabled="!s.ready_open || !s.can_ready || busy === `ready-${s.meal_slot}`" @click="ready(s)">
+                                ✅ খাবার তৈরি
+                            </button>
+                            <p class="mt-1 text-sm" :class="!s.ready_open || !s.can_ready ? 'locked-note' : 'text-muted'">
+                                <template v-if="!s.ready_open">{{ s.ready_from }} থেকে {{ s.ready_to }}-এর মধ্যে চাপা যাবে।</template>
+                                <template v-else-if="!s.can_ready">বক্স বুক হলে চাপা যাবে।</template>
+                                <template v-else>রান্না শেষ হলে চাপুন — এলাকা ম্যানেজার জানবেন।</template>
+                            </p>
+                        </template>
+                    </div>
+                </article>
+
+                <!-- A regular customer asked for extra meals -->
+                <CookGuestRequests v-if="day.today.serving" class="mt-4" />
+            </FoldCard>
+
+            <FoldCard :title="`📅 ${day.tomorrow.label}: খাবার দেবেন?`" :hint="tomorrowHint">
+                <p id="tomorrow-title" class="sr-only">{{ day.tomorrow.label }}: খাবার দেবেন?</p>
                 <div class="mt-3 grid grid-cols-2 gap-2" role="radiogroup" aria-labelledby="tomorrow-title">
                     <button
                         v-for="opt in [{ v: true, t: 'হ্যাঁ, দেব' }, { v: false, t: 'না, দেব না' }]"
@@ -61,92 +104,44 @@
                 <p v-if="day.tomorrow.serving && day.tomorrow.slots?.length" class="mt-3 text-sm text-muted">
                     আজ {{ day.menu_until }}-এর মধ্যে পাঠালে আপনার গ্রাহক রাতেই দেখবেন কাল কী খাবার, কত দাম। কাল {{ day.menu_publish }} পোস্ট হবে, আর আপনি “খাবার তৈরি” চাপলে আশেপাশের ক্রেতারা বাড়তি প্লেট দেখবেন।
                 </p>
-            </section>
 
-            <!-- F145: which meal might sell for how much -->
-            <RouterLink :to="{ name: 'price-guide' }" class="btn-quiet mt-4 w-full border border-rule bg-plate">💡 কোন খাবারের সম্ভাব্য দাম কত রাখবেন</RouterLink>
+                <!-- F145: which meal might sell for how much -->
+                <RouterLink :to="{ name: 'price-guide' }" class="btn-quiet mt-4 w-full border border-rule">💡 কোন খাবারের সম্ভাব্য দাম কত রাখবেন</RouterLink>
+            </FoldCard>
 
-            <!-- Today -->
-            <section class="mt-6" aria-labelledby="today-h">
-                <h2 id="today-h" class="sr-only">আজ</h2>
-
-                <p v-if="!day.today.serving" class="mt-2 text-muted">আজ আপনি খাবার দিচ্ছেন না।</p>
-                <p v-else-if="!day.has_customers" class="mt-2 rounded-[var(--radius-plate)] bg-plate p-4 text-muted">
-                    আপনার জন্য এখনো নিয়মিত গ্রাহক ঠিক হয়নি। ঠিক হলেই জানানো হবে। তবে নিচে আশেপাশের সবার জন্য পোস্ট দিতে পারেন।
-                </p>
-                <p v-else-if="!day.today.slots.length" class="mt-2 text-muted">আজ আপনার কোনো গ্রাহক খাবার নিচ্ছেন না।</p>
-
-                <article v-for="s in day.today.slots" :key="s.meal_slot" class="mt-3 rounded-[var(--radius-plate)] bg-plate p-5" :aria-labelledby="`slot-${s.meal_slot}`">
-                    <h3 :id="`slot-${s.meal_slot}`" class="font-semibold">{{ s.label }}</h3>
-                    <p class="text-sm text-muted">{{ bn(s.people) }} জন গ্রাহক · {{ bn(s.plates) }} প্লেট</p>
-
-                    <!-- What she is cooking, until 10am -->
+            <FoldCard v-if="day.public?.length" title="🍽️ আশেপাশের সবার জন্য পোস্ট" :hint="publicHint">
+                <p class="text-sm text-muted">“আজকের দাওয়াত”-এ আশেপাশের ক্রেতারা দেখেন। আপনার প্রতি বেলার সীমা থেকে নিয়মিত গ্রাহকের প্লেট বাদ দিয়ে যা থাকে, শুধু সেটুকুই দেওয়া যায়।</p>
+                <div v-for="p in day.public" :key="p.meal_slot" class="mt-4 border-t border-rule pt-3">
+                    <p class="font-semibold">{{ p.label }}</p>
+                    <p v-if="p.why" class="mt-1 rounded-xl border border-chili/40 bg-chili/10 p-3 text-sm font-semibold text-chili" role="note">{{ p.why }}</p>
+                    <p v-else-if="p.regular" class="mt-1 text-sm">বাড়তি প্লেট আগের দিন “কাল {{ p.label }}ে কী রান্না করবেন?” ফর্মে দিতে হয় (সর্বোচ্চ {{ bn(p.free) }}টা)। ওপরের “খাবার তৈরি” চাপলে সেগুলো আশেপাশের ক্রেতারা দেখবেন।</p>
+                    <template v-else-if="p.post">
+                        <p class="mt-1 rounded-xl bg-leaf-soft p-3 text-sm">
+                            “{{ p.post.title }}” · ৳{{ bn(p.post.price_taka) }} ·
+                            <template v-if="p.post.held">{{ bn(p.post.plates_total) }} প্লেট — খাবার তৈরি হলে নিচের বোতাম চাপুন, তখন আশেপাশের ক্রেতারা দেখবেন।</template>
+                            <template v-else>{{ bn(p.post.plates_left) }}/{{ bn(p.post.plates_total) }} প্লেট বাকি — আশেপাশের ক্রেতারা দেখছেন।</template>
+                        </p>
+                        <!-- F162: the feed sees her food once it is ready -->
+                        <template v-if="p.post.held">
+                            <button type="button" class="btn-primary mt-2" :disabled="!p.ready_open || busy === `ready-${p.meal_slot}`" @click="ready(p)">✅ খাবার তৈরি</button>
+                            <p v-if="!p.ready_open" class="locked-note mt-1 text-sm">{{ p.ready_from }} থেকে {{ p.ready_to }}-এর মধ্যে চাপা যাবে।</p>
+                        </template>
+                    </template>
                     <MenuSlotForm
-                        :slot="s"
+                        v-else-if="p.can_post"
+                        :slot="p"
                         :fees="day.fees"
-                        :menu-until="day.menu_until"
-                        endpoint="/my/day/menu"
-                        :question="`আজ ${s.label}ে যা রাঁধছেন`"
-                        :plates-field="null"
+                        :menu-until="p.until"
+                        endpoint="/my/day/public"
+                        :question="`আজ ${p.label}ে সবার জন্য কী রান্না করবেন?`"
+                        :plates-field="{ name: 'plates', label: 'কত প্লেট', min: 1, max: p.free, value: p.free, hint: `আপনার সীমা ${bn(p.cap)} প্লেট।` }"
+                        submit-label="সবার জন্য পোস্ট করুন"
                         @sent="onSent"
                         @failed="(e) => (error = errorMessage(e))"
                     />
-
-                    <!-- Food ready -->
-                    <div class="mt-4 border-t border-rule pt-4">
-                        <p v-if="s.ready_at" class="font-semibold text-leaf-deep">✅ খাবার তৈরি জানানো হয়েছে ({{ clockText(s.ready_at) }})। এলাকা ম্যানেজার এসে নিয়ে যাবেন।</p>
-                        <template v-else>
-                            <button type="button" class="btn-primary" :disabled="!s.ready_open || !s.can_ready || busy === `ready-${s.meal_slot}`" @click="ready(s)">
-                                ✅ খাবার তৈরি
-                            </button>
-                            <p class="mt-1 text-sm" :class="!s.ready_open || !s.can_ready ? 'locked-note' : 'text-muted'">
-                                <template v-if="!s.ready_open">{{ s.ready_from }} থেকে {{ s.ready_to }}-এর মধ্যে চাপা যাবে।</template>
-                                <template v-else-if="!s.can_ready">বক্স বুক হলে চাপা যাবে।</template>
-                                <template v-else>রান্না শেষ হলে চাপুন — এলাকা ম্যানেজার জানবেন।</template>
-                            </p>
-                        </template>
-                    </div>
-                </article>
-
-                <!-- Owner, 3 Dec: the feed for people nearby — only plates left over her regulars -->
-                <section v-if="day.public?.length" class="mt-4 rounded-[var(--radius-plate)] bg-plate p-5" aria-labelledby="pub-h">
-                    <h2 id="pub-h" class="font-semibold">🍽️ আশেপাশের সবার জন্য পোস্ট</h2>
-                    <p class="text-sm text-muted">“আজকের দাওয়াত”-এ আশেপাশের ক্রেতারা দেখেন। আপনার প্রতি বেলার সীমা থেকে নিয়মিত গ্রাহকের প্লেট বাদ দিয়ে যা থাকে, শুধু সেটুকুই দেওয়া যায়।</p>
-                    <div v-for="p in day.public" :key="p.meal_slot" class="mt-4 border-t border-rule pt-3">
-                        <p class="font-semibold">{{ p.label }}</p>
-                        <p v-if="p.why" class="mt-1 rounded-xl border border-chili/40 bg-chili/10 p-3 text-sm font-semibold text-chili" role="note">{{ p.why }}</p>
-                        <p v-else-if="p.regular" class="mt-1 text-sm">বাড়তি প্লেট আগের দিন “কাল {{ p.label }}ে কী রান্না করবেন?” ফর্মে দিতে হয় (সর্বোচ্চ {{ bn(p.free) }}টা)। ওপরের “খাবার তৈরি” চাপলে সেগুলো আশেপাশের ক্রেতারা দেখবেন।</p>
-                        <template v-else-if="p.post">
-                            <p class="mt-1 rounded-xl bg-leaf-soft p-3 text-sm">
-                                “{{ p.post.title }}” · ৳{{ bn(p.post.price_taka) }} ·
-                                <template v-if="p.post.held">{{ bn(p.post.plates_total) }} প্লেট — খাবার তৈরি হলে নিচের বোতাম চাপুন, তখন আশেপাশের ক্রেতারা দেখবেন।</template>
-                                <template v-else>{{ bn(p.post.plates_left) }}/{{ bn(p.post.plates_total) }} প্লেট বাকি — আশেপাশের ক্রেতারা দেখছেন।</template>
-                            </p>
-                            <!-- F162: the feed sees her food once it is ready -->
-                            <template v-if="p.post.held">
-                                <button type="button" class="btn-primary mt-2" :disabled="!p.ready_open || busy === `ready-${p.meal_slot}`" @click="ready(p)">✅ খাবার তৈরি</button>
-                                <p v-if="!p.ready_open" class="locked-note mt-1 text-sm">{{ p.ready_from }} থেকে {{ p.ready_to }}-এর মধ্যে চাপা যাবে।</p>
-                            </template>
-                        </template>
-                        <MenuSlotForm
-                            v-else-if="p.can_post"
-                            :slot="p"
-                            :fees="day.fees"
-                            :menu-until="p.until"
-                            endpoint="/my/day/public"
-                            :question="`আজ ${p.label}ে সবার জন্য কী রান্না করবেন?`"
-                            :plates-field="{ name: 'plates', label: 'কত প্লেট', min: 1, max: p.free, value: p.free, hint: `আপনার সীমা ${bn(p.cap)} প্লেট।` }"
-                            submit-label="সবার জন্য পোস্ট করুন"
-                            @sent="onSent"
-                            @failed="(e) => (error = errorMessage(e))"
-                        />
-                        <p v-else class="locked-note mt-1 text-sm">আজ {{ p.label }}ের পোস্টের সময় পেরিয়ে গেছে।</p>
-                    </div>
-                </section>
-
-                <!-- A regular customer asked for extra meals -->
-                <CookGuestRequests v-if="day.today.serving" class="mt-4" />
-            </section>
+                    <p v-else class="locked-note mt-1 text-sm">আজ {{ p.label }}ের পোস্টের সময় পেরিয়ে গেছে।</p>
+                </div>
+            </FoldCard>
 
             <PushToggle class="mt-6" off-title="সকালে মনে করিয়ে দেওয়া আর জরুরি খবর ফোনে পেতে চালু করুন" />
         </template>
@@ -157,6 +152,7 @@
 import { computed, onMounted, ref } from 'vue';
 import CookGuestRequests from '@/components/CookGuestRequests.vue';
 import CookTabs from '@/components/CookTabs.vue';
+import FoldCard from '@/components/FoldCard.vue';
 import MenuSlotForm from '@/components/MenuSlotForm.vue';
 import PushToggle from '@/components/PushToggle.vue';
 import { api, errorMessage } from '@/lib/api';
@@ -175,6 +171,28 @@ const error = ref('');
 const message = ref('');
 const busy = ref('');
 const tomorrowSlots = computed(() => Object.values(day.value?.tomorrow?.customers ?? {}).filter((x) => x.people));
+
+// F170: one line under each closed part, so she knows what's inside without opening it.
+const todayHint = computed(() => {
+    const t = day.value?.today;
+    if (!t?.serving) return 'আজ খাবার দিচ্ছেন না';
+    if (!t.slots?.length) return 'আজ কোনো নিয়মিত গ্রাহক নেই';
+    return t.slots.map((s) => `${s.label}: ${bn(s.plates)} প্লেট${s.ready_at ? ' ✅' : ''}`).join(' · ');
+});
+const tomorrowHint = computed(() => {
+    const t = day.value?.tomorrow;
+    if (!t) return '';
+    if (t.serving === true) return tomorrowSlots.value.length ? 'হ্যাঁ · ' + tomorrowSlots.value.map((x) => `${x.label}: ${bn(x.people)} জন`).join(' · ') : 'হ্যাঁ, দেবেন';
+    if (t.serving === false) return 'না, দেবেন না';
+    return 'এখনো জানাননি';
+});
+const publicHint = computed(() =>
+    (day.value?.public ?? [])
+        .map((p) =>
+            p.post ? `${p.label}: পোস্ট দেওয়া হয়েছে` : p.regular ? `${p.label}: কালকের ফর্মে বাড়তি প্লেট` : p.why ? `${p.label}: দেওয়া যাবে না` : p.can_post ? `${p.label}: দিতে পারেন` : `${p.label}: সময় শেষ`,
+        )
+        .join(' · '),
+);
 
 function show(data) {
     day.value = data;
