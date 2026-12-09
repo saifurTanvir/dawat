@@ -108,14 +108,16 @@ class CustomerDay
         if (! self::tomorrowOpen()) {
             throw ValidationException::withMessages(['meal_slot' => self::closedMessage()]);
         }
-        if (! in_array($slot->value, $customer->meal_slots ?? [], true)) {
+        $choice = MealChoice::where('customer_id', $customer->id)->whereDate('service_date', $tomorrow)->where('meal_slot', $slot->value)->first();
+        // F176: a day added for them by hand can be said no to like any other.
+        $extra = $choice?->choice === 'extra';
+        if (! $extra && ! in_array($slot->value, $customer->meal_slots ?? [], true)) {
             throw ValidationException::withMessages(['meal_slot' => 'এই বেলার খাবার আপনার বুকিংয়ে নেই।']);
         }
-        if (CustomerPause::where('customer_id', $customer->id)->covering($tomorrow)->exists() || ! $customer->takesOn($tomorrow)) {
+        if (! $extra && (CustomerPause::where('customer_id', $customer->id)->covering($tomorrow)->exists() || ! $customer->takesOn($tomorrow))) {
             throw ValidationException::withMessages(['meal_slot' => 'কাল আপনার খাবারের দিন বন্ধ আছে — সেটিংসে গিয়ে বদলান।']);
         }
 
-        $choice = MealChoice::where('customer_id', $customer->id)->whereDate('service_date', $tomorrow)->where('meal_slot', $slot->value)->first();
         if ($taking) {
             if ($choice?->choice === 'skip') {
                 $choice->delete();
@@ -304,12 +306,15 @@ class CustomerDay
         $tomorrow = self::tomorrow();
         $skips = MealChoice::where('customer_id', $customer->id)->whereDate('service_date', $tomorrow)->where('choice', 'skip')
             ->pluck('meal_slot')->map(fn ($s) => $s instanceof MealSlot ? $s->value : $s)->all();
+        // F176: added by the admin or area manager outside their days.
+        $extra = MealChoice::where('customer_id', $customer->id)->whereDate('service_date', $tomorrow)->where('choice', 'extra')
+            ->pluck('meal_slot')->map(fn ($s) => $s instanceof MealSlot ? $s->value : $s)->all();
 
         $kitchenId = $customer->pairing?->kitchen_id;
 
         return collect(MealSlot::cases())
-            ->filter(fn (MealSlot $s) => in_array($s->value, $customer->meal_slots ?? [], true))
-            ->map(function (MealSlot $s) use ($skips, $kitchenId, $tomorrow, $customer) {
+            ->filter(fn (MealSlot $s) => in_array($s->value, $customer->meal_slots ?? [], true) || in_array($s->value, $extra, true))
+            ->map(function (MealSlot $s) use ($skips, $extra, $kitchenId, $tomorrow, $customer) {
                 // F162: tomorrow's dish and price, once the cook has sent it (or 9pm set it).
                 $menu = $kitchenId ? CookMenu::for($kitchenId, $tomorrow, $s) : null;
                 $price = $menu ? CustomerPrice::plate($menu->price_paisa, $customer->area) : null;
@@ -318,6 +323,7 @@ class CustomerDay
                     'meal_slot' => $s->value,
                     'label' => $s->label(),
                     'taking' => ! in_array($s->value, $skips, true),
+                    'extra' => in_array($s->value, $extra, true),
                     'menu' => $menu?->title,
                     'price_taka' => $price !== null ? intdiv($price, 100) : null,
                     'over_limit' => $price !== null && $customer->max_price_paisa !== null && $price > $customer->max_price_paisa,

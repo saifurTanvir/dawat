@@ -455,21 +455,32 @@ class CookDay
     public function tellCustomers(string $date): int
     {
         $told = 0;
-        CookMenu::whereDate('date', $date)->whereNull('customers_told_at')->with('kitchen')->get()->each(function (CookMenu $menu) use ($date, &$told) {
-            foreach ($this->planner->expected($menu->kitchen, $menu->meal_slot, $date) as $p) {
-                $c = $p->customer;
-                $price = CustomerPrice::plate($menu->price_paisa, $c->area);
-                $limit = $c->max_price_paisa;
-                $over = $limit !== null && $price > $limit;
-                Push::toUser($c->user_id,
-                    'কাল '.$menu->meal_slot->of().': '.$menu->title.' · ৳'.Order::banglaDigits((string) intdiv($price, 100)),
-                    ($over ? 'দাম আপনার ঠিক করা সর্বোচ্চ ৳'.Order::banglaDigits((string) intdiv($limit, 100)).'-এর বেশি। ' : '')
-                    .'খেতে না চাইলে আজ '.Cutoffs::clockOf('customer_tomorrow_until').' মধ্যে অ্যাপে "খাব না" দিন — না বললে খাবার আসবে।',
-                    '/regular', 'menu-'.$c->id.'-'.$date.'-'.$menu->meal_slot->value);
-                $told++;
-            }
-            $menu->forceFill(['customers_told_at' => now()])->save();
+        CookMenu::whereDate('date', $date)->whereNull('customers_told_at')->with('kitchen')->get()->each(function (CookMenu $menu) use (&$told) {
+            $told += $this->tellMenu($menu);
         });
+
+        return $told;
+    }
+
+    /** One menu: each of its regular customers hears the dish and price. */
+    public function tellMenu(CookMenu $menu): int
+    {
+        $told = 0;
+        $date = $menu->date instanceof CarbonInterface ? $menu->date->toDateString() : (string) $menu->date;
+        $menu->loadMissing('kitchen');
+        foreach ($this->planner->expected($menu->kitchen, $menu->meal_slot, $date) as $p) {
+            $c = $p->customer;
+            $price = CustomerPrice::plate($menu->price_paisa, $c->area);
+            $limit = $c->max_price_paisa;
+            $over = $limit !== null && $price > $limit;
+            Push::toUser($c->user_id,
+                'কাল '.$menu->meal_slot->of().': '.$menu->title.' · ৳'.Order::banglaDigits((string) intdiv($price, 100)),
+                ($over ? 'দাম আপনার ঠিক করা সর্বোচ্চ ৳'.Order::banglaDigits((string) intdiv($limit, 100)).'-এর বেশি। ' : '')
+                .'খেতে না চাইলে আজ '.Cutoffs::clockOf('customer_tomorrow_until').' মধ্যে অ্যাপে "খাব না" দিন — না বললে খাবার আসবে।',
+                '/regular', 'menu-'.$c->id.'-'.$date.'-'.$menu->meal_slot->value);
+            $told++;
+        }
+        $menu->forceFill(['customers_told_at' => now()])->save();
 
         return $told;
     }
@@ -538,10 +549,11 @@ class CookDay
     }
 
     /** F162: one meal's menu becomes today's post; her regulars' boxes are booked, the feed's plates held. */
-    public function publishMenu(CookMenu $menu, ?Kitchen $kitchen = null): Post
+    /** @param  int  $more  plates for boxes booked by hand after it goes up (F176) */
+    public function publishMenu(CookMenu $menu, ?Kitchen $kitchen = null, int $more = 0): Post
     {
         $kitchen ??= $menu->kitchen;
-        $plates = (int) $this->planner->expected($kitchen, $menu->meal_slot)->sum(fn (Pairing $p) => $p->customer->plates);
+        $plates = (int) $this->planner->expected($kitchen, $menu->meal_slot)->sum(fn (Pairing $p) => $p->customer->plates) + $more;
         if ($plates < 1) {
             throw ValidationException::withMessages(['text' => 'আজ '.$menu->meal_slot->of().' কোনো গ্রাহক নেই।']);
         }

@@ -53,6 +53,10 @@
                     <button type="button" class="mt-3 text-sm font-semibold text-leaf-deep underline" :aria-expanded="openCook === k.id" @click="toggleCook(k)">
                         {{ openCook === k.id ? 'বন্ধ করুন' : 'এঁর হয়ে কালকের খাবার পাঠান' }}
                     </button>
+                    <button type="button" class="ml-4 mt-3 text-sm font-semibold text-chili underline" :aria-expanded="override === `k${k.id}`" @click="toggleOverride(`k${k.id}`)">
+                        {{ override === `k${k.id}` ? 'বন্ধ করুন' : 'আজ/কাল বদলান' }}
+                    </button>
+                    <DayOverrideForm v-if="override === `k${k.id}`" :endpoint="`/shahidar/kitchens/${k.id}/override`" cook @done="onOverride" />
                     <div v-if="openCook === k.id" class="mt-2 border-t border-rule pt-2">
                         <p v-if="!cookDay" class="text-sm text-muted">লোড হচ্ছে…</p>
                         <template v-else>
@@ -95,6 +99,10 @@
                     <p v-if="c.avoid || c.prefs" class="mt-2 rounded-lg bg-turmeric-soft px-3 py-2 text-xs">
                         <template v-if="c.avoid">খান না: {{ c.avoid }}</template><template v-if="c.avoid && c.prefs"> · </template><template v-if="c.prefs">পছন্দ: {{ c.prefs }}</template>
                     </p>
+                    <button type="button" class="mt-3 text-sm font-semibold text-chili underline" :aria-expanded="override === `c${c.id}`" @click="toggleOverride(`c${c.id}`)">
+                        {{ override === `c${c.id}` ? 'বন্ধ করুন' : 'আজ/কাল বদলান' }}
+                    </button>
+                    <DayOverrideForm v-if="override === `c${c.id}`" :endpoint="`/shahidar/customers/${c.id}/override`" @done="onOverride" />
                 </li>
             </ul>
         </template>
@@ -105,6 +113,7 @@
 import { nextTick, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import AmTabs from '@/components/AmTabs.vue';
+import DayOverrideForm from '@/components/DayOverrideForm.vue';
 import MenuSlotForm from '@/components/MenuSlotForm.vue';
 import { api, errorMessage } from '@/lib/api';
 import { bn } from '@/lib/bn';
@@ -117,6 +126,20 @@ const message = ref('');
 const tab = ref('cooks');
 const openCook = ref(null);
 const cookDay = ref(null);
+const override = ref(null);
+
+function toggleOverride(key) {
+    override.value = override.value === key ? null : key;
+}
+
+// F176: changed outside the usual times.
+function onOverride(data) {
+    error.value = '';
+    message.value = data.message;
+    p.value = data.data;
+    override.value = null;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
 
 async function toggleCook(k) {
     if (openCook.value === k.id) {
