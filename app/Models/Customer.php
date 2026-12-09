@@ -46,6 +46,7 @@ class Customer extends Model
     {
         return [
             'status' => CustomerStatus::class,
+            'cutoffs' => 'array', // F177: the admin's times for this one person
             'meal_slots' => 'array',
             'weekdays' => 'array',
             'weekdays_next' => 'array',

@@ -4,6 +4,8 @@ namespace App\Services\Settings;
 
 use App\Models\AppSetting;
 use App\Models\BotFact;
+use App\Models\Customer;
+use App\Models\Kitchen;
 use App\Models\Order;
 use App\Models\User;
 use App\Support\ContactHours;
@@ -68,6 +70,15 @@ class Cutoffs
 
     public const NUMBER_KEYS = ['decline_minutes', 'customer_days_ahead', 'price_ask_minutes'];
 
+    /** F177 (owner, 9 Dec): the times the admin can set for one cook instead of everyone's. */
+    public const COOK_KEYS = [
+        'cook_tomorrow_from', 'cook_tomorrow_until', 'menu_reminder', 'menu_until', 'menu_publish',
+        'ready_lunch_from', 'ready_lunch_to', 'ready_dinner_from', 'ready_dinner_to', 'decline_minutes',
+    ];
+
+    /** F177: … and for one customer. */
+    public const CUSTOMER_KEYS = ['customer_tomorrow_until', 'customer_days_ahead', 'price_ask_minutes'];
+
     /** @return array<string, string|int> */
     public static function all(): array
     {
@@ -77,12 +88,80 @@ class Cutoffs
         return [...$defaults, ...array_intersect_key(AppSetting::get(self::KEY), $defaults)];
     }
 
-    public static function time(string $key): string
+    /**
+     * F177: this cook's or customer's own value, when the admin set one; else everyone's.
+     */
+    public static function time(string $key, Kitchen|Customer|null $who = null): string
     {
         // F162: the night the new times began (7 Dec), tomorrow's menu and answers stay open until midnight.
         $grace = self::GRACE[now(DhakaTime::TZ)->toDateString()][$key] ?? null;
 
-        return $grace ?? (string) self::all()[$key];
+        return $grace ?? (string) (self::own($key, $who) ?? self::all()[$key]);
+    }
+
+    /** F177: the value set for this person alone, if any. */
+    public static function own(string $key, Kitchen|Customer|null $who): string|int|null
+    {
+        if ($who === null || ! in_array($key, $who instanceof Kitchen ? self::COOK_KEYS : self::CUSTOMER_KEYS, true)) {
+            return null;
+        }
+
+        return ($who->cutoffs ?? [])[$key] ?? null;
+    }
+
+    /** F177: everyone's times with this person's own on top. @return array<string, string|int> */
+    public static function forPerson(Kitchen|Customer $who): array
+    {
+        $all = self::all();
+        foreach ($all as $k => $v) {
+            $all[$k] = self::own($k, $who) ?? $v;
+        }
+
+        return $all;
+    }
+
+    /**
+     * F177: saves one person's own times; an empty value means "as for everyone". Checked like the
+     * admin's page, with everyone's times for the rest.
+     *
+     * @param  array<string, mixed>  $data
+     * @return list<string> what is wrong; empty when saved
+     */
+    public static function savePerson(Kitchen|Customer $who, array $data): array
+    {
+        $keys = $who instanceof Kitchen ? self::COOK_KEYS : self::CUSTOMER_KEYS;
+        $own = [];
+        foreach ($keys as $k) {
+            $v = $data[$k] ?? null;
+            if ($v === null || $v === '') {
+                continue;
+            }
+            if (in_array($k, self::TIME_KEYS, true) && preg_match('/^(([01]\d|2[0-3]):[0-5]\d|24:00)$/', (string) $v)) {
+                $own[$k] = (string) $v;
+            } elseif (in_array($k, self::NUMBER_KEYS, true) && is_numeric($v)) {
+                $own[$k] = (int) $v;
+            }
+        }
+        $merged = [...self::all(), ...$own];
+        $errors = self::problems($merged);
+        if ($errors !== []) {
+            return $errors;
+        }
+        $who->forceFill(['cutoffs' => $own ?: null])->save();
+
+        return [];
+    }
+
+    /** F177: is it this minute now for everyone, or for any cook with her own time? For the scheduler. */
+    public static function isNowForAnyone(string $key, ?Carbon $at = null): bool
+    {
+        if (self::isNow($key, $at)) {
+            return true;
+        }
+        $clock = ($at ?? now(DhakaTime::TZ))->format('H:i');
+
+        return in_array($key, self::COOK_KEYS, true)
+            && Kitchen::whereNotNull('cutoffs')->pluck('cutoffs')->contains(fn ($c) => ($c[$key] ?? null) === $clock);
     }
 
     /** One-off later limits for a night when the rules changed. */
@@ -90,27 +169,27 @@ class Cutoffs
         '2026-12-07' => ['cook_tomorrow_until' => '24:00', 'menu_until' => '24:00', 'customer_tomorrow_until' => '24:00'],
     ];
 
-    public static function number(string $key): int
+    public static function number(string $key, Kitchen|Customer|null $who = null): int
     {
-        return (int) self::all()[$key];
+        return (int) (self::own($key, $who) ?? self::all()[$key]);
     }
 
     /** "সকাল ১০টা", "রাত ১২টা". */
-    public static function clock(string $key): string
+    public static function clock(string $key, Kitchen|Customer|null $who = null): string
     {
-        return ContactHours::clock(self::time($key));
+        return ContactHours::clock(self::time($key, $who));
     }
 
     /** "সকাল ১০টার", "সকাল ১০:৩০-এর" — for "…-এর মধ্যে". */
-    public static function clockOf(string $key): string
+    public static function clockOf(string $key, Kitchen|Customer|null $who = null): string
     {
-        return self::of(self::clock($key));
+        return self::of(self::clock($key, $who));
     }
 
     /** "সকাল ৭টায়", "রাত ৮:৩০-এ" — for "…-এ পোস্ট হবে". */
-    public static function at(string $key): string
+    public static function at(string $key, Kitchen|Customer|null $who = null): string
     {
-        $clock = self::clock($key);
+        $clock = self::clock($key, $who);
 
         return str_ends_with($clock, 'টা') ? $clock.'য়' : $clock.'-এ';
     }
@@ -122,25 +201,25 @@ class Cutoffs
     }
 
     /** @return array{0: ?string, 1: ?string} "খাবার তৈরি" window for lunch or dinner; nulls for other meals. */
-    public static function ready(string $slot): array
+    public static function ready(string $slot, ?Kitchen $who = null): array
     {
         if (! in_array($slot, ['lunch', 'dinner'], true)) {
             return [null, null];
         }
 
-        return [self::time('ready_'.$slot.'_from'), self::time('ready_'.$slot.'_to')];
+        return [self::time('ready_'.$slot.'_from', $who), self::time('ready_'.$slot.'_to', $who)];
     }
 
     /** Has the clock reached this limit today? "24:00" is never reached before midnight. */
-    public static function passed(string $key, ?Carbon $at = null): bool
+    public static function passed(string $key, ?Carbon $at = null, Kitchen|Customer|null $who = null): bool
     {
-        return ($at ?? now(DhakaTime::TZ))->format('H:i') >= self::time($key);
+        return ($at ?? now(DhakaTime::TZ))->format('H:i') >= self::time($key, $who);
     }
 
     /** Is it this minute now? For jobs that run at an admin-set time. */
-    public static function isNow(string $key, ?Carbon $at = null): bool
+    public static function isNow(string $key, ?Carbon $at = null, Kitchen|Customer|null $who = null): bool
     {
-        return ($at ?? now(DhakaTime::TZ))->format('H:i') === self::time($key);
+        return ($at ?? now(DhakaTime::TZ))->format('H:i') === self::time($key, $who);
     }
 
     /**

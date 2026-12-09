@@ -119,7 +119,7 @@ class BookingPlanner
             'post_id' => $post->id,
             'title' => $post->title,
             'food_paisa' => $post->price_paisa * $p->customer->plates,
-            'ask_until' => $ask ? now()->addMinutes(Cutoffs::number('price_ask_minutes')) : null,
+            'ask_until' => $ask ? now()->addMinutes(Cutoffs::number('price_ask_minutes', $p->customer)) : null,
         ]);
     }
 

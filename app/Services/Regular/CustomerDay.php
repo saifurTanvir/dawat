@@ -52,25 +52,25 @@ class CustomerDay
     }
 
     /** Can tomorrow still change? Until the admin's time today (midnight by default). */
-    public static function tomorrowOpen(): bool
+    public static function tomorrowOpen(?Customer $customer = null): bool
     {
-        return ! Cutoffs::passed('customer_tomorrow_until', self::now());
+        return ! Cutoffs::passed('customer_tomorrow_until', self::now(), $customer);
     }
 
     /** The first day the customer can still change: tomorrow, or the day after once tomorrow is closed. */
-    public static function firstOpenDay(): string
+    public static function firstOpenDay(?Customer $customer = null): string
     {
-        return self::now()->addDays(self::tomorrowOpen() ? 1 : 2)->toDateString();
+        return self::now()->addDays(self::tomorrowOpen($customer) ? 1 : 2)->toDateString();
     }
 
-    public static function daysAhead(): int
+    public static function daysAhead(?Customer $customer = null): int
     {
-        return Cutoffs::number('customer_days_ahead');
+        return Cutoffs::number('customer_days_ahead', $customer);
     }
 
-    private static function closedMessage(): string
+    private static function closedMessage(?Customer $customer = null): string
     {
-        return 'কালকের কথা আজ '.Cutoffs::clockOf('customer_tomorrow_until').' মধ্যে জানাতে হয়। এখন বদলাতে এলাকা ম্যানেজারকে ফোন করুন।';
+        return 'কালকের কথা আজ '.Cutoffs::clockOf('customer_tomorrow_until', $customer).' মধ্যে জানাতে হয়। এখন বদলাতে এলাকা ম্যানেজারকে ফোন করুন।';
     }
 
     /** Everything the home page shows. */
@@ -92,10 +92,10 @@ class CustomerDay
                 'day_off' => CustomerPause::where('customer_id', $customer->id)->covering($tomorrow)->exists(),
                 'not_a_day' => $days !== [] && ! $customer->takesOn($tomorrow),
                 'meals' => $this->tomorrowMeals($customer),
-                'open' => self::tomorrowOpen(),
-                'until' => Cutoffs::clock('customer_tomorrow_until'),
-                'until_of' => Cutoffs::clockOf('customer_tomorrow_until'),
-                'menu_at' => Cutoffs::at('menu_until'), // F162: when tomorrow's dish and price are known
+                'open' => self::tomorrowOpen($customer),
+                'until' => Cutoffs::clock('customer_tomorrow_until', $customer),
+                'until_of' => Cutoffs::clockOf('customer_tomorrow_until', $customer),
+                'menu_at' => Cutoffs::at('menu_until', $pairing?->kitchen), // F162: when tomorrow's dish and price are known
             ],
             'shahidar' => $pairing?->shahidar ? ['name' => $pairing->shahidar->name, 'phone' => $pairing->shahidar->phone] : null,
         ];
@@ -105,8 +105,8 @@ class CustomerDay
     public function setTomorrow(Customer $customer, MealSlot $slot, bool $taking): void
     {
         $tomorrow = self::tomorrow();
-        if (! self::tomorrowOpen()) {
-            throw ValidationException::withMessages(['meal_slot' => self::closedMessage()]);
+        if (! self::tomorrowOpen($customer)) {
+            throw ValidationException::withMessages(['meal_slot' => self::closedMessage($customer)]);
         }
         $choice = MealChoice::where('customer_id', $customer->id)->whereDate('service_date', $tomorrow)->where('meal_slot', $slot->value)->first();
         // F176: a day added for them by hand can be said no to like any other.
@@ -144,8 +144,8 @@ class CustomerDay
         $weekdays = $customer->weekdaysOn($tomorrow);
         $pauses = CustomerPause::where('customer_id', $customer->id)->whereDate('ends_on', '>=', $tomorrow)->get();
         $days = [];
-        $first = self::firstOpenDay();
-        for ($i = 1; $i <= self::daysAhead(); $i++) {
+        $first = self::firstOpenDay($customer);
+        for ($i = 1; $i <= self::daysAhead($customer); $i++) {
             $d = self::now()->addDays($i);
             $date = $d->toDateString();
             $days[] = [
@@ -164,8 +164,8 @@ class CustomerDay
             'meals' => collect(MealSlot::cases())->filter(fn (MealSlot $s) => in_array($s->value, $customer->meal_slots ?? [], true))->map(fn (MealSlot $s) => $s->label())->values(),
             'days' => $days,
             'weekday_labels' => Customer::WEEKDAY_LABELS,
-            'until' => Cutoffs::clock('customer_tomorrow_until'),
-            'until_of' => Cutoffs::clockOf('customer_tomorrow_until'),
+            'until' => Cutoffs::clock('customer_tomorrow_until', $customer),
+            'until_of' => Cutoffs::clockOf('customer_tomorrow_until', $customer),
         ];
     }
 
@@ -180,7 +180,7 @@ class CustomerDay
             'food_avoid' => filled($avoid) ? mb_substr(trim($avoid), 0, 300) : null,
             'food_prefs' => filled($prefs) ? mb_substr(trim($prefs), 0, 300) : null,
             'weekdays_next' => $same ? null : $weekdays,
-            'weekdays_next_from' => $same ? null : self::firstOpenDay(),
+            'weekdays_next_from' => $same ? null : self::firstOpenDay($customer),
         ])->save();
     }
 
@@ -188,12 +188,12 @@ class CustomerDay
     public function setDayOff(Customer $customer, string $date, bool $off, ?User $by): void
     {
         $tomorrow = self::tomorrow();
-        $last = self::now()->addDays(self::daysAhead())->toDateString();
-        if ($date === $tomorrow && ! self::tomorrowOpen()) {
-            throw ValidationException::withMessages(['date' => self::closedMessage()]);
+        $last = self::now()->addDays(self::daysAhead($customer))->toDateString();
+        if ($date === $tomorrow && ! self::tomorrowOpen($customer)) {
+            throw ValidationException::withMessages(['date' => self::closedMessage($customer)]);
         }
         if ($date < $tomorrow || $date > $last) {
-            throw ValidationException::withMessages(['date' => 'কাল থেকে সামনের '.Order::banglaDigits(self::daysAhead()).' দিনের মধ্যে একটা দিন বাছুন। কোনো দিনের কথা আগের দিন '.Cutoffs::clockOf('customer_tomorrow_until').' মধ্যে জানাতে হয়।']);
+            throw ValidationException::withMessages(['date' => 'কাল থেকে সামনের '.Order::banglaDigits(self::daysAhead($customer)).' দিনের মধ্যে একটা দিন বাছুন। কোনো দিনের কথা আগের দিন '.Cutoffs::clockOf('customer_tomorrow_until', $customer).' মধ্যে জানাতে হয়।']);
         }
 
         DB::transaction(function () use ($customer, $date, $off, $by) {

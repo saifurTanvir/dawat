@@ -83,17 +83,17 @@ class CookDay
     }
 
     /** From the admin's time (3pm) until the admin's end (midnight): tomorrow's answer can be changed. */
-    public static function toggleOpen(?CarbonInterface $at = null): bool
+    public static function toggleOpen(?CarbonInterface $at = null, ?Kitchen $kitchen = null): bool
     {
         $clock = ($at ?? self::now())->format('H:i');
 
-        return $clock >= Cutoffs::time('cook_tomorrow_from') && $clock < Cutoffs::time('cook_tomorrow_until');
+        return $clock >= Cutoffs::time('cook_tomorrow_from', $kitchen) && $clock < Cutoffs::time('cook_tomorrow_until', $kitchen);
     }
 
     public function setTomorrow(Kitchen $kitchen, bool $serving, ?User $by): void
     {
-        if (! self::toggleOpen()) {
-            throw ValidationException::withMessages(['serving' => 'কালকের খাবারের কথা আজ '.Cutoffs::clock('cook_tomorrow_from').' থেকে '.Cutoffs::clockOf('cook_tomorrow_until').' মধ্যে বদলানো যায়।']);
+        if (! self::toggleOpen(null, $kitchen)) {
+            throw ValidationException::withMessages(['serving' => 'কালকের খাবারের কথা আজ '.Cutoffs::clock('cook_tomorrow_from', $kitchen).' থেকে '.Cutoffs::clockOf('cook_tomorrow_until', $kitchen).' মধ্যে বদলানো যায়।']);
         }
         KitchenServeDay::updateOrCreate(
             ['kitchen_id' => $kitchen->id, 'date' => self::now()->addDay()->toDateString()],
@@ -127,9 +127,9 @@ class CookDay
                 'date' => $tomorrow,
                 'label' => 'কাল '.self::dayName($tomorrow),
                 'serving' => $servingTomorrow,
-                'editable' => self::toggleOpen($now),
-                'opens' => Cutoffs::clock('cook_tomorrow_from'),
-                'closes' => Cutoffs::clock('cook_tomorrow_until'),
+                'editable' => self::toggleOpen($now, $kitchen),
+                'opens' => Cutoffs::clock('cook_tomorrow_from', $kitchen),
+                'closes' => Cutoffs::clock('cook_tomorrow_until', $kitchen),
                 'customers' => collect(self::SLOTS)->mapWithKeys(fn (MealSlot $s) => [$s->value => [
                     'label' => $s->label(),
                     'people' => $this->planner->expected($kitchen, $s, $tomorrow)->count(),
@@ -137,9 +137,9 @@ class CookDay
                 // F162: tomorrow's dish and price for each meal she has regulars for.
                 'slots' => $servingTomorrow ? $this->tomorrowSlots($kitchen, $tomorrow) : [],
             ],
-            'menu_until' => Cutoffs::clock('menu_until'),
-            'menu_reminder' => Cutoffs::clock('menu_reminder'),
-            'menu_publish' => Cutoffs::at('menu_publish'),
+            'menu_until' => Cutoffs::clock('menu_until', $kitchen),
+            'menu_reminder' => Cutoffs::clock('menu_reminder', $kitchen),
+            'menu_publish' => Cutoffs::at('menu_publish', $kitchen),
             'public' => $servingToday ? $this->publicSlots($kitchen, $now) : [],
             // What comes off her price, so the page can show "আপনি পাবেন" while she types.
             'fees' => collect(app(CookFees::class)->rules($kitchen))->map(fn ($r) => ['type' => $r['type'], 'value' => $r['value']])->all(),
@@ -160,7 +160,7 @@ class CookDay
             $post = self::todayPost($kitchen, $slot);
             // F162: before the morning post, last night's menu is what she is cooking.
             $menu = $post ? null : CookMenu::for($kitchen, BookingPlanner::today(), $slot);
-            [$from, $to] = Cutoffs::ready($slot->value);
+            [$from, $to] = Cutoffs::ready($slot->value, $kitchen);
             $collect = $boxes->filter(fn (Order $o) => in_array($o->status, [OrderStatus::Booked, OrderStatus::Asking], true) && ! $o->isSelfPickup() && $o->shahidar_id);
             $readyAt = $boxes->whereNotNull('ready_at')->max('ready_at');
 
@@ -174,7 +174,7 @@ class CookDay
                 // F162: today's dish was settled last night and posted in the morning.
                 'can_send' => false,
                 'posted' => $post !== null,
-                'closed_note' => $post || $menu ? null : 'গত রাতে রান্নার কথা আসেনি — '.Cutoffs::at('menu_publish').' আগের দামে “'.self::AUTO_TITLE.'” যাবে।',
+                'closed_note' => $post || $menu ? null : 'গত রাতে রান্নার কথা আসেনি — '.Cutoffs::at('menu_publish', $kitchen).' আগের দামে “'.self::AUTO_TITLE.'” যাবে।',
                 // "গ্রাহকের পছন্দ-অপছন্দ": what today's customers don't eat or like, without names.
                 'tastes' => CustomerDay::tastes($waiting->map(fn (Pairing $p) => $p->customer)
                     ->merge(Customer::whereIn('id', $boxes->pluck('customer_id')->filter())->get())->unique('id')),
@@ -203,8 +203,8 @@ class CookDay
     {
         $text = trim(preg_replace('/\s+/u', ' ', $text));
         $tomorrow = self::now()->addDay()->toDateString();
-        if (Cutoffs::passed('menu_until', self::now())) {
-            throw ValidationException::withMessages(['text' => 'কালকের রান্নার কথা আজ '.Cutoffs::clockOf('menu_until').' মধ্যে পাঠাতে হয়। এখন আর বদলানো যাবে না।']);
+        if (Cutoffs::passed('menu_until', self::now(), $kitchen)) {
+            throw ValidationException::withMessages(['text' => 'কালকের রান্নার কথা আজ '.Cutoffs::clockOf('menu_until', $kitchen).' মধ্যে পাঠাতে হয়। এখন আর বদলানো যাবে না।']);
         }
         if (! self::serving($kitchen, $tomorrow)) {
             throw ValidationException::withMessages(['text' => 'কাল আপনি খাবার দিচ্ছেন না।']);
@@ -235,7 +235,7 @@ class CookDay
     /** Tomorrow's meals with regular customers: her dish and price so far, until menu_until. */
     private function tomorrowSlots(Kitchen $kitchen, string $tomorrow): array
     {
-        $open = ! Cutoffs::passed('menu_until', self::now());
+        $open = ! Cutoffs::passed('menu_until', self::now(), $kitchen);
 
         return collect(self::SLOTS)->map(function (MealSlot $slot) use ($kitchen, $tomorrow, $open) {
             $waiting = $this->planner->expected($kitchen, $slot, $tomorrow);
@@ -274,7 +274,7 @@ class CookDay
         return collect(self::SLOTS)->map(function (MealSlot $slot) use ($kitchen, $clock) {
             $room = FeedRoom::for($kitchen, $slot);
             $post = self::todayPost($kitchen, $slot);
-            $until = Cutoffs::ready($slot->value)[1];
+            $until = Cutoffs::ready($slot->value, $kitchen)[1];
 
             return [
                 'meal_slot' => $slot->value,
@@ -291,9 +291,9 @@ class CookDay
                     // F162: not on the feed until she taps "খাবার তৈরি".
                     'held' => (bool) $post->hold_until_ready,
                 ] : null,
-                'ready_from' => ContactHours::clock(Cutoffs::ready($slot->value)[0]),
+                'ready_from' => ContactHours::clock(Cutoffs::ready($slot->value, $kitchen)[0]),
                 'ready_to' => ContactHours::clock($until),
-                'ready_open' => $clock >= Cutoffs::ready($slot->value)[0] && $clock < $until,
+                'ready_open' => $clock >= Cutoffs::ready($slot->value, $kitchen)[0] && $clock < $until,
                 'can_post' => $room['regular'] === 0 && $room['free'] > 0 && ! $post && $clock < $until,
                 'until' => ContactHours::clock($until),
                 'price_taka' => ($p = self::price($kitchen, $slot)) ? intdiv($p, 100) : null,
@@ -317,7 +317,7 @@ class CookDay
         if (! self::serving($kitchen, BookingPlanner::today())) {
             throw ValidationException::withMessages(['text' => 'আজ আপনি খাবার দিচ্ছেন না।']);
         }
-        if (self::now()->format('H:i') >= Cutoffs::ready($slot->value)[1]) {
+        if (self::now()->format('H:i') >= Cutoffs::ready($slot->value, $kitchen)[1]) {
             throw ValidationException::withMessages(['text' => 'আজ '.$slot->of().' পোস্ট দেওয়ার সময় পেরিয়ে গেছে।']);
         }
         if ($pricePaisa < 100) {
@@ -333,7 +333,7 @@ class CookDay
             'price_taka' => intdiv($pricePaisa, 100),
             'plates_total' => $plates,
             'meal_slot' => $slot->value,
-            'available_hours' => self::hoursUntilReadyEnds($slot),
+            'available_hours' => self::hoursUntilReadyEnds($slot, $kitchen),
             'reuse_photos' => false,
         ], $images, $by && $by->id !== $kitchen->user_id ? 'shahidar' : 'cook', $by);
         // F162 (owner, 7 Dec): people nearby see it when she taps "খাবার তৈরি".
@@ -343,9 +343,9 @@ class CookDay
     }
 
     /** Hours from now until this meal's "খাবার তৈরি" window closes (at least 3), for a post's life. */
-    public static function hoursUntilReadyEnds(MealSlot $slot): int
+    public static function hoursUntilReadyEnds(MealSlot $slot, ?Kitchen $kitchen = null): int
     {
-        $to = Cutoffs::ready($slot->value)[1] ?? '21:00';
+        $to = Cutoffs::ready($slot->value, $kitchen)[1] ?? '21:00';
         $end = self::now()->setTimeFromTimeString($to === '24:00' ? '23:59' : $to);
 
         return max(3, (int) ceil(self::now()->diffInMinutes($end, false) / 60) + 1);
@@ -354,7 +354,7 @@ class CookDay
     /** "খাবার তৈরি": tells the area manager and marks her ready on today's office round. */
     public function ready(Kitchen $kitchen, MealSlot $slot): int
     {
-        [$from, $to] = Cutoffs::ready($slot->value);
+        [$from, $to] = Cutoffs::ready($slot->value, $kitchen);
         $clock = self::now()->format('H:i');
         if (! $from || $clock < $from || $clock >= $to) {
             throw ValidationException::withMessages(['meal_slot' => $slot->label().'র "খাবার তৈরি" জানানো যায় '.ContactHours::clock($from).' থেকে '.Cutoffs::of(ContactHours::clock($to)).' মধ্যে।']);
@@ -404,13 +404,13 @@ class CookDay
     {
         $tomorrow = self::now()->addDay()->toDateString();
         $n = 0;
-        foreach ($this->servingOn($tomorrow) as $k) {
+        foreach ($this->servingOn($tomorrow)->filter(fn (Kitchen $k) => Cutoffs::isNow('menu_reminder', self::now(), $k)) as $k) {
             $slots = collect(self::SLOTS)->filter(fn (MealSlot $s) => ! CookMenu::for($k, $tomorrow, $s) && $this->planner->expected($k, $s, $tomorrow)->isNotEmpty());
             if ($slots->isEmpty()) {
                 continue;
             }
             $what = $slots->map(fn (MealSlot $s) => $s->label())->implode(' আর ');
-            Push::toUser($k->user_id, "কাল {$what}ে কী রান্না করবেন?", Cutoffs::clockOf('menu_until').' মধ্যে অ্যাপে খাবার আর দাম লিখে পাঠান। না পাঠালে আগের দামে "'.self::AUTO_TITLE.'" চলে যাবে।', '/cook', 'cook-menu-'.$tomorrow);
+            Push::toUser($k->user_id, "কাল {$what}ে কী রান্না করবেন?", Cutoffs::clockOf('menu_until', $k).' মধ্যে অ্যাপে খাবার আর দাম লিখে পাঠান। না পাঠালে আগের দামে "'.self::AUTO_TITLE.'" চলে যাবে।', '/cook', 'cook-menu-'.$tomorrow);
             $n++;
         }
 
@@ -425,7 +425,9 @@ class CookDay
     {
         $tomorrow = self::now()->addDay()->toDateString();
         $n = 0;
-        foreach ($this->servingOn($tomorrow) as $k) {
+        // F177: each cook at her own time (the admin may have set one for her).
+        $closing = $this->servingOn($tomorrow)->filter(fn (Kitchen $k) => Cutoffs::isNow('menu_until', self::now(), $k));
+        foreach ($closing as $k) {
             foreach (self::SLOTS as $slot) {
                 if (CookMenu::for($k, $tomorrow, $slot) || $this->planner->expected($k, $slot, $tomorrow)->isEmpty()) {
                     continue;
@@ -438,14 +440,15 @@ class CookDay
                 }
                 CookMenu::create(['kitchen_id' => $k->id, 'date' => $tomorrow, 'meal_slot' => $slot, 'title' => self::AUTO_TITLE, 'price_paisa' => $price, 'auto' => true]);
                 Push::toUser($k->user_id, 'কাল '.$slot->of().' রান্নার কথা আসেনি',
-                    Cutoffs::clockOf('menu_until').' মধ্যে না আসায় "'.self::AUTO_TITLE.'" নামে আপনার আগের দামে গ্রাহককে জানানো হচ্ছে। খাবার যথারীতি যাবে।', '/cook', 'cook-auto-'.$k->id.'-'.$tomorrow);
+                    Cutoffs::clockOf('menu_until', $k).' মধ্যে না আসায় "'.self::AUTO_TITLE.'" নামে আপনার আগের দামে গ্রাহককে জানানো হচ্ছে। খাবার যথারীতি যাবে।', '/cook', 'cook-auto-'.$k->id.'-'.$tomorrow);
                 $n++;
             }
         }
         // Not after 10:30pm (the first night of F162 closed at midnight): no pushes in the night, and
         // with nobody told, the morning asks again about a price over someone's limit (F30).
         if (self::now()->format('H:i') < '22:30') {
-            $this->tellCustomers($tomorrow);
+            CookMenu::whereDate('date', $tomorrow)->whereNull('customers_told_at')->whereIn('kitchen_id', $closing->pluck('id'))->get()
+                ->each(fn (CookMenu $m) => $this->tellMenu($m));
         }
 
         return $n;
@@ -476,7 +479,7 @@ class CookDay
             Push::toUser($c->user_id,
                 'কাল '.$menu->meal_slot->of().': '.$menu->title.' · ৳'.Order::banglaDigits((string) intdiv($price, 100)),
                 ($over ? 'দাম আপনার ঠিক করা সর্বোচ্চ ৳'.Order::banglaDigits((string) intdiv($limit, 100)).'-এর বেশি। ' : '')
-                .'খেতে না চাইলে আজ '.Cutoffs::clockOf('customer_tomorrow_until').' মধ্যে অ্যাপে "খাব না" দিন — না বললে খাবার আসবে।',
+                .'খেতে না চাইলে আজ '.Cutoffs::clockOf('customer_tomorrow_until', $c).' মধ্যে অ্যাপে "খাব না" দিন — না বললে খাবার আসবে।',
                 '/regular', 'menu-'.$c->id.'-'.$date.'-'.$menu->meal_slot->value);
             $told++;
         }
@@ -494,7 +497,7 @@ class CookDay
     {
         $today = BookingPlanner::today();
         $n = 0;
-        foreach ($this->servingOn($today) as $k) {
+        foreach ($this->servingOn($today)->filter(fn (Kitchen $k) => Cutoffs::isNow('menu_publish', self::now(), $k)) as $k) {
             foreach (self::SLOTS as $slot) {
                 $plates = (int) $this->planner->expected($k, $slot)->sum(fn (Pairing $p) => $p->customer->plates);
                 $menu = CookMenu::for($k, $today, $slot);
@@ -593,7 +596,7 @@ class CookDay
             'price_taka' => intdiv($price, 100),
             'plates_total' => $plates,
             'meal_slot' => $slot->value,
-            'available_hours' => self::hoursUntilReadyEnds($slot),
+            'available_hours' => self::hoursUntilReadyEnds($slot, $kitchen),
             // Today's dish is new: yesterday's photo would show the wrong food.
             'reuse_photos' => false,
         ], $images, $by ? ($by->id === $kitchen->user_id ? 'cook' : 'shahidar') : 'auto', $by);

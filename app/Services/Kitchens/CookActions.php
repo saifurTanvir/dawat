@@ -138,8 +138,8 @@ class CookActions
     public function decline(Order $order, bool $timeLimit = true): void
     {
         abort_unless($order->isOneOff(), 404);
-        if ($timeLimit && $order->created_at->lte(now()->subMinutes(Cutoffs::number('decline_minutes')))) {
-            throw ValidationException::withMessages(['order' => Order::banglaDigits(Cutoffs::number('decline_minutes')).' মিনিট পেরিয়ে গেছে। দিতে না পারলে দাওয়াত টিম বা এলাকা ম্যানেজারকে জানান।']);
+        if ($timeLimit && $order->created_at->lte(now()->subMinutes(Cutoffs::number('decline_minutes', $order->kitchen)))) {
+            throw ValidationException::withMessages(['order' => Order::banglaDigits(Cutoffs::number('decline_minutes', $order->kitchen)).' মিনিট পেরিয়ে গেছে। দিতে না পারলে দাওয়াত টিম বা এলাকা ম্যানেজারকে জানান।']);
         }
 
         $this->planner->cancel($order, 'cook', 'গৃহিণী দিতে পারছেন না');

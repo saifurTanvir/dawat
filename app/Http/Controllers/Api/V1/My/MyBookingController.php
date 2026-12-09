@@ -81,7 +81,7 @@ class MyBookingController extends Controller
                     'receive' => $o->receive,
                     'phone' => $o->isSelfPickup() && $o->status === OrderStatus::Booked ? $o->recipient()->phone : null,
                     'total_paisa' => $o->totalPaisa(),
-                    'can_decline' => $o->isOneOff() && $o->status === OrderStatus::Booked && $o->created_at->gt(now()->subMinutes(Cutoffs::number('decline_minutes'))),
+                    'can_decline' => $o->isOneOff() && $o->status === OrderStatus::Booked && $o->created_at->gt(now()->subMinutes(Cutoffs::number('decline_minutes', $o->kitchen))),
                     'can_hand' => $o->isSelfPickup() && $o->status === OrderStatus::Booked,
                     'plates' => $o->plates,
                     'status' => $o->status->value,

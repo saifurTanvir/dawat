@@ -31,6 +31,7 @@ class Kitchen extends Model
     {
         return [
             'location' => AsGeoPoint::class,
+            'cutoffs' => 'array', // F177: the admin's times for this one person
             'public_location' => AsGeoPoint::class,
             'status' => KitchenStatus::class,
             'approved_at' => 'datetime',

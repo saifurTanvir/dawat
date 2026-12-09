@@ -33,9 +33,9 @@ Schedule::command('rounds:tick')->everyMinute()->withoutOverlapping();
 // Simple cook journey: days off after midnight; the menu reminder and the posting of unsent menus
 // run at the admin's times (admin → সময়সীমা; 9am and 10am by default).
 Schedule::command('cook-days apply')->dailyAt('00:01')->timezone('Asia/Dhaka')->withoutOverlapping();
-Schedule::command('cook-days remind')->everyMinute()->when(fn () => Cutoffs::isNow('menu_reminder'))->withoutOverlapping();
-Schedule::command('cook-days close')->everyMinute()->when(fn () => Cutoffs::isNow('menu_until'))->withoutOverlapping();
-Schedule::command('cook-days publish')->everyMinute()->when(fn () => Cutoffs::isNow('menu_publish'))->withoutOverlapping(); // F162
+Schedule::command('cook-days remind')->everyMinute()->when(fn () => Cutoffs::isNowForAnyone('menu_reminder'))->withoutOverlapping();
+Schedule::command('cook-days close')->everyMinute()->when(fn () => Cutoffs::isNowForAnyone('menu_until'))->withoutOverlapping();
+Schedule::command('cook-days publish')->everyMinute()->when(fn () => Cutoffs::isNowForAnyone('menu_publish'))->withoutOverlapping(); // F162
 
 // F64: the cook has 5 minutes to answer a guest-meal request.
 Schedule::command('guests:follow-up')->everyMinute()->withoutOverlapping();
