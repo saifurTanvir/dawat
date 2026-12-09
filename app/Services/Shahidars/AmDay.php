@@ -92,7 +92,7 @@ class AmDay
             $dayOff = CustomerPause::where('customer_id', $c->id)->covering($tomorrow)->exists();
             $notDay = ! $c->takesOn($tomorrow);
             $meals = collect($this->customers->tomorrowMeals($c))->map(fn (array $m) => $m + [
-                'coming' => $m['taking'] && ! $cookOff && ! $dayOff && ! $notDay,
+                'coming' => $m['taking'] && ! $cookOff && ($m['extra'] || (! $dayOff && ! $notDay)),
             ]);
 
             return [

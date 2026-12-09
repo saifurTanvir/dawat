@@ -55,15 +55,17 @@ class BookingPlanner
     public function expected(Kitchen $kitchen, MealSlot $slot, ?string $date = null): Collection
     {
         $date ??= self::today();
+        // F176: a day the admin or area manager added by hand, outside their days.
+        $extra = MealChoice::whereDate('service_date', $date)->where('meal_slot', $slot->value)->where('choice', 'extra')->pluck('customer_id')->all();
 
         return Pairing::open()
             ->where('kitchen_id', $kitchen->id)
             ->whereHas('customer', fn ($q) => $q->where('status', CustomerStatus::Active))
             ->with(['customer.user', 'customer.area'])
             ->get()
-            ->filter(fn (Pairing $p) => in_array($slot->value, $p->customer->meal_slots, true)
-                && $p->customer->takesOn($date))
-            ->reject(fn (Pairing $p) => CustomerPause::where('customer_id', $p->customer_id)->covering($date)->exists())
+            ->filter(fn (Pairing $p) => in_array($p->customer_id, $extra, true) || (in_array($slot->value, $p->customer->meal_slots, true)
+                && $p->customer->takesOn($date)))
+            ->reject(fn (Pairing $p) => ! in_array($p->customer_id, $extra, true) && CustomerPause::where('customer_id', $p->customer_id)->covering($date)->exists())
             // F61: said "আজ খাব না" or "এই খাবার খাব না" for this meal.
             ->reject(fn (Pairing $p) => MealChoice::where('customer_id', $p->customer_id)->whereDate('service_date', $date)->where('meal_slot', $slot->value)->whereIn('choice', ['skip', 'change', 'pick'])->exists())
             ->reject(fn (Pairing $p) => Order::where('customer_id', $p->customer_id)

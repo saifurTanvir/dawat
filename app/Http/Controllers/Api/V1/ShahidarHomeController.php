@@ -7,8 +7,10 @@ use App\Http\Controllers\Controller;
 use App\Models\BoxRound;
 use App\Models\BoxRoundStop;
 use App\Models\BoxSupply;
+use App\Models\Customer;
 use App\Models\Kitchen;
 use App\Models\Order;
+use App\Services\Exceptions\DayOverride;
 use App\Services\Kitchens\CookDay;
 use App\Services\Money\ShahidarPay;
 use App\Services\Shahidars\AmDay;
@@ -72,6 +74,58 @@ class ShahidarHomeController extends Controller
             'data' => AmDay::kitchenDay($kitchen->fresh()),
             'message' => $kitchen->display_name.'-এর কাল '.$slot->of().' খাবার পাঠানো হলো। গ্রাহক আর গৃহিণী দুজনেই দেখবেন।',
         ]);
+    }
+
+    /**
+     * F176: POST /api/v1/shahidar/kitchens/{kitchen}/override {day, meal_slot, serve, title?, price_taka?, reason}
+     * — one of his cooks' today or tomorrow, outside the usual times.
+     */
+    public function overrideKitchen(Request $request, Kitchen $kitchen, DayOverride $override): JsonResponse
+    {
+        abort_unless(DayOverride::mayKitchen($request->user(), $kitchen), 404);
+        $data = $request->validate([
+            'day' => ['required', Rule::in(['today', 'tomorrow'])],
+            'meal_slot' => ['required', Rule::in(array_map(fn (MealSlot $s) => $s->value, CookDay::SLOTS))],
+            'serve' => ['required', 'boolean'],
+            'title' => ['nullable', 'required_if:serve,true,1', 'string', 'min:2', 'max:100'],
+            'price_taka' => ['nullable', 'required_if:serve,true,1', 'integer', 'min:1', 'max:2000'],
+            'reason' => ['required', 'string', 'min:3', 'max:200'],
+        ], [
+            'title.required_if' => 'কী রান্না হবে লিখুন।',
+            'price_taka.required_if' => 'এক প্লেটের দাম লিখুন।',
+            'reason.required' => 'কেন বদলাচ্ছেন লিখুন।',
+            'reason.min' => 'কেন বদলাচ্ছেন লিখুন।',
+        ]);
+        $slot = MealSlot::from($data['meal_slot']);
+        $serve = (bool) $data['serve'];
+        $price = (int) ($data['price_taka'] ?? 0) * 100;
+        $me = $request->user();
+        match ([$data['day'], $serve]) {
+            ['tomorrow', false] => $override->cookTomorrow($kitchen, false, $me, $data['reason']),
+            ['tomorrow', true] => $override->cookTomorrowMenu($kitchen, $slot, $data['title'], $price, $me, $data['reason']),
+            ['today', false] => $override->cookTodayOff($kitchen, $slot, $me, $data['reason']),
+            default => $override->cookToday($kitchen, $slot, $data['title'], $price, $me, $data['reason']),
+        };
+
+        return response()->json(['data' => $this->am->people($me), 'message' => $kitchen->display_name.'-এর '.($data['day'] === 'today' ? 'আজকের' : 'কালকের').' খাবার বদলানো হলো। উনি ফোনে জানবেন।']);
+    }
+
+    /** F176: POST /api/v1/shahidar/customers/{customer}/override {day, meal_slot, taking, reason} */
+    public function overrideCustomer(Request $request, Customer $customer, DayOverride $override): JsonResponse
+    {
+        abort_unless(DayOverride::mayCustomer($request->user(), $customer), 404);
+        $data = $request->validate([
+            'day' => ['required', Rule::in(['today', 'tomorrow'])],
+            'meal_slot' => ['required', Rule::in(array_map(fn (MealSlot $s) => $s->value, CookDay::SLOTS))],
+            'taking' => ['required', 'boolean'],
+            'reason' => ['required', 'string', 'min:3', 'max:200'],
+        ], ['reason.required' => 'কেন বদলাচ্ছেন লিখুন।', 'reason.min' => 'কেন বদলাচ্ছেন লিখুন।']);
+        $slot = MealSlot::from($data['meal_slot']);
+        $data['day'] === 'today'
+            ? $override->customerToday($customer, $slot, (bool) $data['taking'], $request->user(), $data['reason'])
+            : $override->customerTomorrow($customer, $slot, (bool) $data['taking'], $request->user(), $data['reason']);
+
+        return response()->json(['data' => $this->am->people($request->user()), 'message' => ($customer->user?->name ?: 'গ্রাহক').'-এর খাবার বদলানো হলো। উনি ফোনে জানবেন।']);
     }
 
     /** GET /api/v1/shahidar/boxes — "বক্সের হিসাব" */

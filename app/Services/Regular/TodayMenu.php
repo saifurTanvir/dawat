@@ -338,7 +338,7 @@ class TodayMenu
                 'label' => $slot->label(),
                 'title' => $title,
                 // No answer = eats (the default); 'confirmed' when they said "খাব" themselves.
-                'choice' => $choice?->choice ?? 'eat',
+                'choice' => $choice?->choice === 'extra' ? 'eat' : ($choice?->choice ?? 'eat'),
                 'confirmed' => $choice?->choice === 'eat',
                 'wish' => $choice?->wish,
                 // F85: the other cook's food they picked instead.
