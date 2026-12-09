@@ -66,9 +66,10 @@ class ShahidarController extends Controller
         $pairings = Pairing::open()->where('shahidar_id', $me->id)->with(['kitchen.user', 'customer.user'])->get();
         $tomorrow = now(DhakaTime::TZ)->addDay()->toDateString();
         $clock = now(DhakaTime::TZ)->format('H:i');
-        if ($clock >= Cutoffs::time('cook_tomorrow_from') && ! Cutoffs::passed('menu_until')) {
-            foreach ($pairings->groupBy('kitchen_id') as $group) {
-                $kitchen = $group->first()->kitchen;
+        foreach ($pairings->groupBy('kitchen_id') as $group) {
+            $kitchen = $group->first()->kitchen;
+            // F177: each cook's own window, when the admin set one.
+            if ($clock >= Cutoffs::time('cook_tomorrow_from', $kitchen) && ! Cutoffs::passed('menu_until', null, $kitchen)) {
                 if (! CookDay::serving($kitchen, $tomorrow)) {
                     continue;
                 }

@@ -7,6 +7,7 @@ use App\Filament\Actions\CloneActions;
 use App\Filament\Actions\DayOverrideActions;
 use App\Filament\Actions\KitchenModerationActions;
 use App\Filament\Actions\LoginHelpActions;
+use App\Filament\Actions\PersonalCutoffsAction;
 use App\Filament\Actions\PinLinkActions;
 use App\Filament\Actions\PostForCookActions;
 use App\Filament\Actions\RemarkActions;
@@ -48,6 +49,7 @@ class ViewKitchen extends ViewRecord
                 ->modalSubmitActionLabel('রাখুন')
                 ->action(fn ($record, array $data) => $record->update(['daily_plates' => (int) $data['daily_plates']])),
             DayOverrideActions::kitchen(), // F176
+            PersonalCutoffsAction::make(), // F177
             $moderation['approveContact'],
             $moderation['rejectContact'],
             ActionGroup::make([

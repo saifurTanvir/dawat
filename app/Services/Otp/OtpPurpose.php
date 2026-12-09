@@ -75,7 +75,7 @@ enum OtpPurpose: string
                 $context['box'] ?? '',
             ),
             self::CookNewOrder => sprintf(
-                'দাওয়াত: নতুন অর্ডার — %s, %s প্লেট, বক্স %s%s। %s%s দিতে না পারলে '.Order::banglaDigits(Cutoffs::number('decline_minutes')).' মিনিটের মধ্যে অ্যাপে জানান।',
+                'দাওয়াত: নতুন অর্ডার — %s, %s প্লেট, বক্স %s%s। %s%s দিতে না পারলে '.($context['decline_minutes'] ?? Order::banglaDigits(Cutoffs::number('decline_minutes'))).' মিনিটের মধ্যে অ্যাপে জানান।',
                 $context['title'] ?? '',
                 $context['plates'] ?? '১',
                 $context['box'] ?? '',

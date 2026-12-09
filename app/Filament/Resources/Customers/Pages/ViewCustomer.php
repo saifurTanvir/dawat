@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Customers\Pages;
 use App\Filament\Actions\CloneActions;
 use App\Filament\Actions\DayOverrideActions;
 use App\Filament\Actions\LoginHelpActions;
+use App\Filament\Actions\PersonalCutoffsAction;
 use App\Filament\Actions\RemarkActions;
 use App\Filament\Actions\RemovalActions;
 use App\Filament\Actions\ViewAsAction;
@@ -21,6 +22,7 @@ class ViewCustomer extends ViewRecord
             ViewAsAction::make(fn ($record) => $record->user, 'গ্রাহকের অ্যাপ দেখুন', 'customer'),
             LoginHelpActions::group(fn ($record) => $record->user),
             DayOverrideActions::customer(), // F176
+            PersonalCutoffsAction::make(), // F177
             RemarkActions::add(fn ($record) => $record->user),
             CustomerResource::pairAction(),
             CustomerResource::pinAction(),

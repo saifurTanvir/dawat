@@ -111,7 +111,7 @@ class DayOverride
         });
 
         // Customers hear at menu_until; after it (or once told) they hear the new dish now.
-        if ($menu->customers_told_at !== null || Cutoffs::passed('menu_until', CookDay::now())) {
+        if ($menu->customers_told_at !== null || Cutoffs::passed('menu_until', CookDay::now(), $kitchen)) {
             $menu->forceFill(['customers_told_at' => null])->save();
             $this->cookDay->tellMenu($menu->fresh());
         }
@@ -254,7 +254,7 @@ class DayOverride
             }
             $post = CookDay::todayPost($pairing->kitchen, $slot);
             if (! $post) {
-                if (Cutoffs::passed('menu_publish', CookDay::now())) {
+                if (Cutoffs::passed('menu_publish', CookDay::now(), $pairing->kitchen)) {
                     throw ValidationException::withMessages(['taking' => $pairing->kitchen->display_name.'-এর আজ '.$slot->of().' খাবার নেই — আগে গৃহিণীর আজকের খাবার চালু করুন।']);
                 }
                 // Before the morning post: booked with the rest when it goes up.
