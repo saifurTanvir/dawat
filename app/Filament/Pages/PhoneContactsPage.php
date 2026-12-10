@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Services\Contacts\DawatContacts;
+use App\Support\AdminFeatures;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Pages\Page;
@@ -37,9 +38,8 @@ class PhoneContactsPage extends Page
 
     public static function canAccess(): bool
     {
-        $user = auth()->user();
-
-        return $user !== null && $user->isTeam() && ! $user->isBlocked();
+        // F178 (owner, 10 Dec): given from a staff role ("যোগাযোগ ও ফলো-আপ"), like every other menu
+        return AdminFeatures::allows(static::class);
     }
 
     protected function getHeaderActions(): array

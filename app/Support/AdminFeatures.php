@@ -5,15 +5,22 @@ namespace App\Support;
 use App\Filament\Pages\AreaManagerBoxesPage;
 use App\Filament\Pages\BaddaAdsReport;
 use App\Filament\Pages\CookFeesPage;
+use App\Filament\Pages\CutoffsPage;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\DeliveryFeesPage;
 use App\Filament\Pages\DeliveryQuality;
 use App\Filament\Pages\ImportPeople;
 use App\Filament\Pages\MealCalculatorPage;
 use App\Filament\Pages\Money;
+use App\Filament\Pages\OpsStatus;
+use App\Filament\Pages\PairingsPage;
+use App\Filament\Pages\PhoneContactsPage;
 use App\Filament\Pages\PriceCalculatorPage;
+use App\Filament\Pages\RoundRoutes;
+use App\Filament\Pages\StatsReports;
 use App\Filament\Pages\ZoneMap;
 use App\Filament\PageWidgets\DeliveryQualityTable;
+use App\Filament\Resources\Areas\AreaResource;
 use App\Filament\Resources\Bills\BillResource;
 use App\Filament\Resources\BotFacts\BotFactResource;
 use App\Filament\Resources\CallRequests\CallRequestResource;
@@ -30,6 +37,8 @@ use App\Filament\Resources\QrCodes\QrCodeResource;
 use App\Filament\Resources\Reports\ReportResource;
 use App\Filament\Resources\ShahidarApplications\ShahidarApplicationResource;
 use App\Filament\Resources\Shahidars\ShahidarResource;
+use App\Filament\Resources\Staff\StaffResource;
+use App\Filament\Resources\StaffRoles\StaffRoleResource;
 use App\Filament\Resources\Stickers\StickerResource;
 use App\Filament\Resources\Tags\TagResource;
 use App\Filament\Resources\Users\UserResource;
@@ -64,22 +73,32 @@ final class AdminFeatures
 {
     /** key => [label, what it opens] */
     public const FEATURES = [
-        'contacts' => ['যোগাযোগ ও ফলো-আপ', 'যোগাযোগ করতে হবে, আজকের ফলো-আপ, রিমার্কস, Messenger চ্যাট, বটের জ্ঞান'],
-        'kitchens' => ['রান্নাঘর ও পোস্ট', 'রান্নাঘর, পোস্ট, ট্যাগ, জোনের হিসাব, পিন যাচাই'],
-        'customers' => ['নিয়মিত গ্রাহক ও অফিস', 'নিয়মিত গ্রাহক, অফিস, অন্য খাবার ও অতিথির খাবারের অনুরোধ'],
-        'orders' => ['অর্ডার ও ডেলিভারি', 'অর্ডার (বক্স), বক্স স্টিকার, ডেলিভারির হিসাব, আজকের প্লেট, ড্যাশবোর্ডের "আজ" ও "এখনই দেখুন"'],
+        'contacts' => ['যোগাযোগ ও ফলো-আপ', 'যোগাযোগ করতে হবে, আজকের ফলো-আপ, রিমার্কস, Messenger চ্যাট, বটের জ্ঞান, উত্তরের অবস্থা, ফোনে কন্টাক্ট'],
+        'kitchens' => ['গৃহিণী ও পোস্ট', 'গৃহিণী (রান্নাঘর), পোস্ট, ট্যাগ, জোন, পিন যাচাই'],
+        'customers' => ['নিয়মিত গ্রাহক ও অফিস', 'নিয়মিত গ্রাহক, অফিস, গ্রাহক–গৃহিণী জুটি, অন্য খাবার ও অতিথির খাবারের অনুরোধ'],
+        'orders' => ['অর্ডার ও ডেলিভারি', 'অর্ডার (বক্স), বক্স স্টিকার, ডেলিভারির হিসাব, রাউন্ডের পথের হিসাব, আজকের প্লেট, ড্যাশবোর্ডের "আজ" ও "এখনই দেখুন"'],
         'shahidars' => ['এলাকা ম্যানেজার', 'এলাকা ম্যানেজার, এলাকা ম্যানেজার আবেদন'],
-        'money' => ['টাকা ও বিল', 'টাকার হিসাব, বিল, গৃহিণীর ফি, দামের হিসাব, সম্ভাব্য দামের তালিকা'],
+        'money' => ['টাকা ও বিল', 'টাকার হিসাব, বিল, বক্সের হিসাব, গৃহিণীর ফি ও কাটা, গ্রাহকের ডেলিভারি চার্জ, দামের হিসাব (ক্যালকুলেটর), খাবারের দাম হিসাব, বাজারদর, দাম হিসাবের খাবার, সম্ভাব্য দামের তালিকা'],
         'import' => ['নতুন মানুষ যোগ', 'তালিকা থেকে যোগ, ড্যাশবোর্ডের দ্রুত যোগের বাটন'],
         'reports' => ['রিপোর্ট ও ইউজার', 'রিপোর্ট, ইউজার, কোড না আসার সমস্যা'],
-        'stats' => ['পরিসংখ্যান ও QR', 'ড্যাশবোর্ডের সংখ্যা, জোনের হিসাব ও চার্ট, হিসাবের রিপোর্ট, QR কোড'],
+        'stats' => ['পরিসংখ্যান ও QR', 'ড্যাশবোর্ডের সংখ্যা ও তালিকা, জোনের হিসাব ও চার্ট, হিসাবের রিপোর্ট, বাড্ডা অ্যাডের রিপোর্ট, QR কোড'],
+        // F178 (owner, 10 Dec): every menu is given from a staff role
+        'cutoffs' => ['সময়সীমা', 'সবার সময়সীমা (কখন পর্যন্ত মেনু, হ্যাঁ/না, বাতিল)'],
     ];
+
+    /**
+     * F178: the only menus no role can give — who may log in and where Dawat runs.
+     * A test checks that every other menu sits in PARTS.
+     */
+    public const ADMIN_ONLY = [AreaResource::class, StaffResource::class, StaffRoleResource::class];
 
     /** Panel page/resource/widget class => feature key. */
     public const PARTS = [
         CallRequestResource::class => 'contacts',
         MessengerThreadResource::class => 'contacts',
         BotFactResource::class => 'contacts',
+        OpsStatus::class => 'contacts',
+        PhoneContactsPage::class => 'contacts',
         CallList::class => 'contacts',
         CallOnboardingPending::class => 'contacts',
         FollowUps::class => 'contacts',
@@ -91,11 +110,13 @@ final class AdminFeatures
         TopKitchens::class => 'kitchens',
         CustomerResource::class => 'customers',
         CompanyResource::class => 'customers',
+        PairingsPage::class => 'customers',
         MealRequests::class => 'customers',
         GuestMealRequests::class => 'customers',
         OrderResource::class => 'orders',
         StickerResource::class => 'orders',
         DeliveryQuality::class => 'orders',
+        RoundRoutes::class => 'orders',
         DeliveryQualityTable::class => 'orders',
         TodayPlates::class => 'orders',
         AttentionNow::class => 'orders',
@@ -123,9 +144,11 @@ final class AdminFeatures
         TrendChart::class => 'stats',
         FocusSplitWidget::class => 'stats',
         BaddaAdsReport::class => 'stats',
+        StatsReports::class => 'stats',
         DailyActivityChart::class => 'stats',
         TopQrCodes::class => 'stats',
         QrCodeResource::class => 'stats',
+        CutoffsPage::class => 'cutoffs',
     ];
 
     public const PREFIX = 'feature:';

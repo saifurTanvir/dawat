@@ -35,7 +35,7 @@ class StatsReports extends Page
 
     public static function canAccess(): bool
     {
-        return collect([DawatStats::class, TodayPlates::class, TopKitchens::class, BaddaAdsSummary::class])
+        return AdminFeatures::allows(static::class) || collect([DawatStats::class, TodayPlates::class, TopKitchens::class, BaddaAdsSummary::class])
             ->contains(fn ($w) => AdminFeatures::allows($w));
     }
 

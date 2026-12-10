@@ -19,7 +19,7 @@ use Filament\Support\Icons\Heroicon;
 /**
  * F78: is the Messenger / WhatsApp reply loop working right now? Each loop checks in
  * (POST /admin-tools/heartbeat); a loop silent for 30 minutes shows as stopped.
- * Admins only (not in AdminFeatures::PARTS). Refreshes itself every minute.
+ * Admins, and staff whose role has "যোগাযোগ ও ফলো-আপ" (F178). Refreshes itself every minute.
  */
 class OpsStatus extends Page
 {

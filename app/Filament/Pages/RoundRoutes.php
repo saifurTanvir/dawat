@@ -21,7 +21,7 @@ use UnitEnum;
 
 /**
  * F134: watch the office-round planner — is the road router up, and how far
- * are planned times from real ones (straight line vs road)? Admins only.
+ * are planned times from real ones (straight line vs road)? Admins, and staff whose role has "অর্ডার ও ডেলিভারি" (F178).
  */
 class RoundRoutes extends Page
 {

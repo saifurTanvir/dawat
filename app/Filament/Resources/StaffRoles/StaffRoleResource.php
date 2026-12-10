@@ -61,7 +61,7 @@ class StaffRoleResource extends Resource
             CheckboxList::make('features')->label('কোন কাজগুলো দেখবেন')->required()
                 ->options(AdminFeatures::options())->descriptions(AdminFeatures::descriptions())
                 ->afterStateHydrated(fn ($component, ?Role $record) => $component->state(self::featuresOf($record)))
-                ->helperText('এর বাইরে কিছু দেখবেন না। এলাকা, স্টাফ, লগইন লিংক, "তাঁর মতো করে দেখুন" আর মুছে ফেলা শুধু অ্যাডমিনের।')
+                ->helperText('এর বাইরে কিছু দেখবেন না। মেনুর সব পাতা এখান থেকে দেওয়া যায়, শুধু এলাকা, স্টাফ আর স্টাফের ভূমিকা অ্যাডমিনের। লগইন লিংক, "তাঁর মতো করে দেখুন" আর মুছে ফেলাও শুধু অ্যাডমিনের।')
                 ->columns(1),
         ]);
     }

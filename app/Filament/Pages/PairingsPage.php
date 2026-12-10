@@ -64,7 +64,7 @@ class PairingsPage extends Page implements HasTable
 
     public static function canAccess(): bool
     {
-        return AdminFeatures::allows(CustomerResource::class);
+        return AdminFeatures::allows(static::class); // F178: its own line in staff roles (with customers)
     }
 
     public static function link(string $tab = 'paired', ?int $zone = null): ?string
