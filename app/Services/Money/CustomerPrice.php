@@ -2,8 +2,11 @@
 
 namespace App\Services\Money;
 
+use App\Enums\MealSlot;
 use App\Models\Area;
+use App\Models\Customer;
 use App\Models\Post;
+use App\Services\Delivery\OfficeTrips;
 
 /**
  * F121 (owner, 30 Nov): a customer sees one price per plate — the cook's price
@@ -26,6 +29,19 @@ final class CustomerPrice
     public static function plate(int $cookPaisa, ?Area $area): int
     {
         return $cookPaisa + self::delivery($area);
+    }
+
+    /**
+     * F179: what this customer will likely pay per plate on that day: an office customer's
+     * delivery is their trip's estimated share; anyone else's is the area's charge.
+     *
+     * @return array{paisa: int, estimate: bool}
+     */
+    public static function forCustomer(int $cookPaisa, Customer $customer, string $date, MealSlot $slot): array
+    {
+        $trip = app(OfficeTrips::class)->forecast($customer, $date, $slot);
+
+        return ['paisa' => $cookPaisa + ($trip ?? self::delivery($customer->area)), 'estimate' => $trip !== null];
     }
 
     /** A post's delivered price, with its area's fee. */

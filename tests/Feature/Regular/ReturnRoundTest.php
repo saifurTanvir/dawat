@@ -13,9 +13,11 @@ use App\Models\Company;
 use App\Models\Customer;
 use App\Models\Kitchen;
 use App\Models\OfficeDrop;
+use App\Models\Order;
 use App\Models\Post;
 use App\Models\RoundStop;
 use App\Models\Settlement;
+use App\Models\TripFare;
 use App\Models\User;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Orders\Settlements;
@@ -95,7 +97,9 @@ class ReturnRoundTest extends TestCase
         $drop = $this->drop();
         $money = app(Settlements::class);
         $held = $money->cashHeldBy($this->shahidar);
-        $this->assertSame(3 * 24000, $held); // 2 plates × ৳120 per box, three boxes
+        // 2 plates × ৳120 per box, three boxes; F179: and the trip's delivery, shared by its six plates.
+        $this->assertSame(3 * 24000 + (int) Order::sum('delivery_fee_paisa'), $held);
+        $this->assertSame(6 * TripFare::sole()->per_plate_paisa, (int) Order::sum('delivery_fee_paisa'));
         $owed = fn (Kitchen $k) => $money->dueFor($k)['payable'];
         $this->assertGreaterThan(0, $owed($this->daily));
         $base = "/api/v1/shahidar/drops/{$drop->id}/return";

@@ -13,6 +13,11 @@
             মোট <strong>{{ bn(drop.boxes) }}টা বক্স</strong> ({{ bn(drop.plates) }} প্লেট) ·
             তুলতে {{ bn(drop.booked) }} · পথে {{ bn(drop.picked) }} · পৌঁছেছে {{ bn(drop.delivered) }}
         </p>
+        <!-- F179: what this trip pays the rider -->
+        <p v-if="drop.fare_paisa" class="mt-1 text-sm">
+            এই ট্রিপে আপনার আয়: <strong>{{ drop.fare_estimate ? 'আনুমানিক ' : '' }}৳{{ bn(Math.round(drop.fare_paisa / 100)) }}</strong>
+            <span v-if="drop.fare_estimate" class="block text-xs text-muted">রওনা দেওয়ার জায়গা আর আসল পথ ধরে অফিসে বক্স দিলে ঠিক হবে।</span>
+        </p>
         <div v-if="drop.contact" class="mt-2 flex items-center justify-between gap-3 rounded-lg bg-steel/50 px-3 py-2 text-sm">
             <span>বুঝে নেবেন: <strong>{{ drop.contact.name || drop.contact.phone }}</strong></span>
             <CallButtons :phone="drop.contact.phone" :contact="drop.contact.card" />

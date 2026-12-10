@@ -38,8 +38,9 @@
                     <template v-else>
                     <p class="flex items-baseline justify-between gap-3">
                         <span class="font-semibold">{{ o.meal }}<template v-if="o.title"> · {{ o.title }}</template></span>
-                        <span class="shrink-0 font-bold">{{ taka(o.total_paisa) }}</span>
+                        <span class="shrink-0 font-bold"><template v-if="o.estimate">আনুমানিক </template>{{ taka(o.total_paisa) }}</span>
                     </p>
+                    <p v-if="o.estimate" class="text-xs text-muted">ডেলিভারি চার্জের জন্য দাম একটু কম-বেশি হতে পারে — বক্স অফিসে পৌঁছালে ঠিক হবে, সাধারণত কমই হয়।</p>
                     <p class="text-sm text-muted">{{ o.status_label }}<template v-if="o.plates > 1"> · {{ bn(o.plates) }} প্লেট</template></p>
                     <p v-if="o.spot" class="mt-1 inline-block rounded-lg border-2 border-leaf px-3 py-1 font-semibold text-leaf">অফিসে আপনার বক্স: {{ o.spot }}</p>
                     <p v-if="o.delivery_code" class="mt-2 rounded-lg bg-steel p-3 text-sm">
@@ -71,7 +72,8 @@
                         <p :id="`t-${m.meal_slot}`" class="mb-1 text-sm font-semibold">{{ m.label }}</p>
                         <!-- F162: the cook's dish and price for tomorrow, sent the evening before. -->
                         <p v-if="m.menu" class="mb-2 rounded-xl bg-leaf-soft px-3 py-2 text-sm">
-                            🍛 {{ m.menu }} · <span class="font-semibold">৳{{ bn(m.price_taka) }}</span>
+                            🍛 {{ m.menu }} · <span class="font-semibold"><template v-if="m.estimate">আনুমানিক </template>৳{{ bn(m.price_taka) }}</span>
+                            <span v-if="m.estimate" class="mt-1 block text-xs text-muted">ডেলিভারি চার্জের জন্য একটু কম-বেশি হতে পারে, সাধারণত কমই হয়।</span>
                             <span v-if="m.over_limit" class="mt-1 block font-semibold text-chili">দাম আপনার ঠিক করা সর্বোচ্চ দামের বেশি। না নিতে চাইলে "নেব না" চাপুন।</span>
                         </p>
                         <p v-else class="mb-2 text-sm text-muted">কাল কী খাবার আর দাম কত, আজ {{ day.tomorrow.menu_at }} জানা যাবে।</p>

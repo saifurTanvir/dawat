@@ -9,7 +9,10 @@ use App\Models\Kitchen;
 use App\Models\OfficeDrop;
 use App\Models\Order;
 use App\Models\Sticker;
+use App\Models\TripFare as TripFareRow;
 use App\Models\User;
+use App\Services\Delivery\OfficeTrips;
+use App\Services\Money\CustomerPrice;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Orders\BoxLabels;
 use App\Services\Orders\Delivery;
@@ -40,18 +43,21 @@ class OfficeDrops
             return;
         }
 
-        $drop = OfficeDrop::firstOrCreate([
-            'company_id' => $company->id,
-            'service_date' => $order->service_date->toDateString(),
-            'meal_slot' => $order->meal_slot->value,
-        ]);
+        // F179: the office's boxes go in trips; a new box joins a trip not yet on its way.
+        $key = ['company_id' => $company->id, 'service_date' => $order->service_date->toDateString(), 'meal_slot' => $order->meal_slot->value];
+        $drops = OfficeDrop::where('company_id', $company->id)->whereDate('service_date', $key['service_date'])->where('meal_slot', $key['meal_slot'])->orderBy('trip')->get();
+        $drop = $drops->first(fn (OfficeDrop $d) => ! OfficeTrips::moving($d))
+            ?? OfficeDrop::create($key + ['trip' => (int) $drops->max('trip') + 1, 'code_hash' => $drops->firstWhere('code_hash', '!=', null)?->code_hash]);
         $order->forceFill(['office_drop_id' => $drop->id])->save();
 
         if (! $drop->code_hash && $order->status === OrderStatus::Booked) {
             $code = (string) random_int(1000, 9999);
             $drop->forceFill(['code_hash' => Hash::make($code)])->save();
+            OfficeDrop::where('company_id', $company->id)->whereDate('service_date', $key['service_date'])->where('meal_slot', $key['meal_slot'])
+                ->whereNull('code_hash')->update(['code_hash' => $drop->code_hash]);
             SendOfficeDropCode::dispatch($drop->id, $code)->afterCommit();
         }
+        app(OfficeTrips::class)->refresh($company, $key['service_date'], $order->meal_slot);
     }
 
     /**
@@ -73,8 +79,13 @@ class OfficeDrops
             if ($want === $now) {
                 continue;
             }
-            $order->forceFill(['office_drop_id' => null])->save();
+            $left = $order->office_drop_id ? OfficeDrop::with('company')->find($order->office_drop_id) : null;
+            $order->forceFill(['office_drop_id' => null, 'delivery_fee_paisa' => CustomerPrice::delivery($customer->area) * max(1, (int) $order->plates)])->save();
             $this->attach($order->setRelation('customer', $customer->setRelation('company', $company)));
+            // F179: the office it left re-forms its trips.
+            if ($left?->company) {
+                app(OfficeTrips::class)->refresh($left->company, $left->service_date->toDateString(), $left->meal_slot);
+            }
             $moved++;
         }
 
@@ -141,7 +152,9 @@ class OfficeDrops
                 throw ValidationException::withMessages(['order' => 'এই অফিসের কোনো বক্স এখন পথে নেই। আগে পিকআপ করুন।']);
             }
             $company = $drop->company;
-            foreach ($orders as $order) {
+            // F179: the trip's real fare, shared by its plates, before they count as delivered.
+            app(OfficeTrips::class)->settle($drop, $orders);
+            foreach ($orders->map->fresh() as $order) {
                 $order = $this->delivery->deliverInDrop($order, $by, $method);
                 // F79: where in the office their box is.
                 Push::toUser($order->recipient(), 'খাবার অফিসে পৌঁছেছে',
@@ -178,9 +191,18 @@ class OfficeDrops
         $cash = $orders->filter(fn (Order $o) => ! $o->customer?->paysByBill() && ! $o->paid_at && $o->status !== OrderStatus::Failed)
             ->sum(fn (Order $o) => $o->totalPaisa());
 
+        // F179: an office's boxes in trips; what the trip pays (estimated until handed over).
+        $trips = OfficeDrop::where('company_id', $drop->company_id)->whereDate('service_date', $drop->service_date)->where('meal_slot', $drop->meal_slot->value)->count();
+        $paid = TripFareRow::where('office_drop_id', $drop->id)->get();
+        $fare = $paid->isNotEmpty() ? (int) $paid->sum('fare_paisa') : ($orders->isNotEmpty() ? app(OfficeTrips::class)->estimate($drop)['fare'] : 0);
+
         return [
             'id' => $drop->id,
-            'company' => $company->name,
+            'company' => $company->name.($trips > 1 ? ' · ট্রিপ '.Order::banglaDigits((string) $drop->trip) : ''),
+            'trip' => $drop->trip,
+            'trips' => $trips,
+            'fare_paisa' => $fare,
+            'fare_estimate' => $paid->isEmpty(),
             'address' => $company->address,
             'area' => $company->area?->name,
             'note' => $company->drop_note,

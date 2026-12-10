@@ -290,6 +290,8 @@ class CustomerDay
                 'title' => $o->title,
                 'plates' => $o->plates,
                 'total_paisa' => $o->totalPaisa(),
+                // F179: an office trip's delivery is settled when the boxes reach the office.
+                'estimate' => $o->office_drop_id !== null && in_array($o->status, [OrderStatus::Booked, OrderStatus::Asking, OrderStatus::PickedUp], true),
                 'status' => $o->status->value,
                 'status_label' => $o->status->label(),
                 'spot' => BoxLabels::spot($o),
@@ -317,7 +319,9 @@ class CustomerDay
             ->map(function (MealSlot $s) use ($skips, $extra, $kitchenId, $tomorrow, $customer) {
                 // F162: tomorrow's dish and price, once the cook has sent it (or 9pm set it).
                 $menu = $kitchenId ? CookMenu::for($kitchenId, $tomorrow, $s) : null;
-                $price = $menu ? CustomerPrice::plate($menu->price_paisa, $customer->area) : null;
+                // F179: an office customer's delivery is their trip's likely share.
+                $quote = $menu ? CustomerPrice::forCustomer($menu->price_paisa, $customer, $tomorrow, $s) : null;
+                $price = $quote['paisa'] ?? null;
 
                 return [
                     'meal_slot' => $s->value,
@@ -326,6 +330,7 @@ class CustomerDay
                     'extra' => in_array($s->value, $extra, true),
                     'menu' => $menu?->title,
                     'price_taka' => $price !== null ? intdiv($price, 100) : null,
+                    'estimate' => (bool) ($quote['estimate'] ?? false),
                     'over_limit' => $price !== null && $customer->max_price_paisa !== null && $price > $customer->max_price_paisa,
                 ];
             })
