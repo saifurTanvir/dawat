@@ -6,6 +6,7 @@ use App\Enums\MealSlot;
 use App\Enums\OrderStatus;
 use App\Services\Delivery\OfficeTrips;
 use App\Services\Money\CookFees;
+use App\Services\Money\OpsHeadPay;
 use App\Services\Money\ShahidarPay;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -29,7 +30,8 @@ class Order extends Model
             }
             // Owner, 3 Dec: the area manager's earning is fixed on the box as it is delivered.
             if ($order->isDirty('status') && $order->status === OrderStatus::Delivered) {
-                ShahidarPay::stamp($order);
+                // F184: the Operation Head's share is stamped around the rider's.
+                OpsHeadPay::stamp($order, fn (Order $o) => ShahidarPay::stamp($o));
             }
         });
 
@@ -80,6 +82,8 @@ class Order extends Model
             'paid_at' => 'datetime',
             'customer_paid_at' => 'datetime',
             'shahidar_fee_paisa' => 'integer',
+            'ops_head_fee_paisa' => 'integer',
+            'dispatched_at' => 'datetime',
             'ask_until' => 'datetime',
             'ready_at' => 'datetime',
         ];
@@ -190,6 +194,12 @@ class Order extends Model
     }
 
     /** F68: the office drop this box travels in. */
+    /** F184: the Operation Head who set this box's delivery man. */
+    public function opsHead(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'ops_head_id');
+    }
+
     public function officeDrop(): BelongsTo
     {
         return $this->belongsTo(OfficeDrop::class);
