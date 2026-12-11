@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\Delivery\OfficeReceivers;
 use App\Services\Delivery\OfficeTrips;
 use App\Services\Delivery\TripFare;
+use App\Services\Kitchens\CookPickupNotice;
 use App\Services\Money\CustomerPrice;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Orders\BoxLabels;
@@ -125,6 +126,7 @@ class OfficeDrops
             }
             // F95: on a round, the next house is told he is coming.
             app(OfficeRounds::class)->picked($drop, $kitchen, $shahidar);
+            CookPickupNotice::tell($kitchen, $orders, $shahidar);
 
             return $orders->count();
         });

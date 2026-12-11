@@ -2,20 +2,35 @@
     <section class="pt-2" aria-labelledby="amcash-title">
         <AmTabs />
         <h1 id="amcash-title" class="font-serif text-xl font-bold">হাতের টাকা</h1>
-        <p class="text-sm text-muted">গ্রাহকের কাছ থেকে যা পেয়েছেন, গৃহিণীদের যা দিয়েছেন, আর দাওয়াতে যা জমা দেবেন।</p>
+        <p class="text-sm text-muted">গ্রাহকের কাছ থেকে যা পেয়েছেন, আর {{ c?.head ? 'অপারেশন হেডকে' : 'দাওয়াতে' }} যা দেবেন।</p>
 
         <p v-if="message" class="mt-3 rounded-xl bg-leaf-soft p-3 text-sm" role="status">{{ message }}</p>
         <p v-if="error" class="error-text" role="alert">{{ error }}</p>
         <p v-if="loading" class="mt-6 text-muted">লোড হচ্ছে…</p>
 
         <template v-else-if="c">
-            <!-- The one number that matters -->
+            <!-- The one number that matters (F186: it goes to the Operation Head, who confirms) -->
             <div class="mt-4 rounded-[var(--radius-plate)] bg-leaf p-5 text-white">
-                <p class="text-sm opacity-90">দাওয়াতে জমা দেবেন</p>
+                <p class="text-sm opacity-90">{{ c.head ? `অপারেশন হেড ${c.head.name}-কে দেবেন` : 'দাওয়াতে জমা দেবেন' }}</p>
                 <p class="font-serif text-3xl font-bold">{{ c.held_paisa < 0 ? '—' : taka(c.held_paisa) }}</p>
                 <p v-if="c.held_paisa < 0" class="text-sm">দাওয়াত আপনাকে {{ taka(-c.held_paisa) }} দেবে।</p>
-                <p class="mt-1 text-sm opacity-90">পেয়েছেন {{ taka(c.collected_paisa) }} − গৃহিণীদের দিয়েছেন {{ taka(c.paid_cooks_paisa) }}</p>
+                <p v-if="c.paid_cooks_paisa" class="mt-1 text-sm opacity-90">পেয়েছেন {{ taka(c.collected_paisa) }} − গৃহিণীদের দিয়েছেন {{ taka(c.paid_cooks_paisa) }}</p>
+                <p v-if="c.waiting_paisa" class="mt-2 rounded-lg bg-white/20 px-3 py-1.5 text-sm">{{ taka(c.waiting_paisa) }} দিয়েছেন — {{ c.head?.name }} "বুঝে পেয়েছি" চাপলে এখান থেকে কমবে।</p>
+                <button v-if="c.head && c.not_given_paisa > 0" type="button" class="mt-3 w-full rounded-xl bg-white px-4 py-3 font-bold text-leaf-deep" :disabled="busy === 'give'" @click="give">
+                    ✔ {{ c.head.name }}-কে {{ taka(c.not_given_paisa) }} দিলাম
+                </button>
             </div>
+
+            <!-- F186: what he gave the Operation Head -->
+            <section v-if="c.given?.length" class="mt-4 rounded-[var(--radius-plate)] bg-plate p-4" aria-labelledby="given-h">
+                <h2 id="given-h" class="font-semibold">অপারেশন হেডকে দেওয়া টাকা</h2>
+                <ul class="mt-2 divide-y divide-rule text-sm">
+                    <li v-for="h in c.given" :key="h.id" class="flex justify-between gap-3 py-2">
+                        <span>{{ h.day }} · {{ h.to }} <span class="text-muted">· {{ h.state }}</span></span>
+                        <strong class="shrink-0">{{ taka(h.amount_paisa) }}</strong>
+                    </li>
+                </ul>
+            </section>
 
             <!-- Cooks to pay at their door -->
             <section v-if="c.cooks_due.length" class="mt-4 rounded-[var(--radius-plate)] bg-plate p-4" aria-labelledby="due-h">
@@ -93,6 +108,21 @@ const busy = ref(null);
 
 async function load() {
     c.value = (await api.get('/shahidar/cash')).data.data;
+}
+
+async function give() {
+    if (!(await ask(`${c.value.head.name}-কে ${taka(c.value.not_given_paisa)} হাতে দিয়েছেন?`, { yes: 'হ্যাঁ, দিয়েছি' }))) return;
+    error.value = '';
+    busy.value = 'give';
+    try {
+        const { data } = await api.post('/shahidar/cash/handover');
+        c.value = data.data;
+        message.value = data.message;
+    } catch (e) {
+        error.value = errorMessage(e);
+    } finally {
+        busy.value = null;
+    }
 }
 
 async function payCook(k) {

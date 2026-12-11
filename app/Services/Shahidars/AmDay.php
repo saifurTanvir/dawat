@@ -3,6 +3,7 @@
 namespace App\Services\Shahidars;
 
 use App\Enums\MealSlot;
+use App\Models\CashHandover;
 use App\Models\CookMenu;
 use App\Models\CustomerPause;
 use App\Models\Kitchen;
@@ -11,6 +12,7 @@ use App\Models\Pairing;
 use App\Models\Settlement;
 use App\Models\User;
 use App\Services\Kitchens\CookDay;
+use App\Services\Money\CashHandovers;
 use App\Services\Money\CookLedger;
 use App\Services\Money\DoorPayouts;
 use App\Services\Orders\Settlements;
@@ -18,6 +20,7 @@ use App\Services\Regular\CustomerDay;
 use App\Support\DhakaTime;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Simple area-manager journey (owner, 3 Dec; staging first): the pages besides
@@ -33,8 +36,11 @@ class AmDay
      */
     public function cash(User $me): array
     {
-        $collected = Order::whereNotNull('paid_at')->where('collected_by', $me->id)->whereNull('shahidar_settlement_id')
-            ->with(['customer.user', 'buyer'])->orderByDesc('service_date')->get();
+        // F186: what he holds now — his own collections not yet confirmed by the Operation Head.
+        $collected = CashHandovers::heldQuery($me)->with(['customer.user', 'buyer'])->orderByDesc('service_date')->get();
+        $head = CashHandovers::headFor($me);
+        $waiting = CashHandovers::waitingFrom($me);
+        $given = CashHandover::where('from_user_id', $me->id)->whereNotNull('to_user_id')->latest('id')->limit(10)->get();
         $paidCooks = Settlement::where('kind', 'cook')->where('cash_from_shahidar_id', $me->id)->whereNull('offset_settlement_id')
             ->with('kitchen')->latest()->get();
         $door = $this->door->forShahidar($me);
@@ -76,6 +82,17 @@ class AmDay
             ])->values(),
             'cooks_due' => $door['cooks'],
             'handovers' => $handovers,
+            // F186 (owner, 11 Dec): the cash goes to the Operation Head, who confirms getting it.
+            'head' => $head ? ['name' => $head->name, 'phone' => $head->phone] : null,
+            'not_given_paisa' => (int) Order::whereNotNull('paid_at')->whereNull('shahidar_settlement_id')->where('collected_by', $me->id)->whereNull('handover_id')->sum(DB::raw(Order::TOTAL_SQL)),
+            'waiting_paisa' => (int) $waiting->sum('amount_paisa'),
+            'given' => $given->map(fn (CashHandover $h) => [
+                'id' => $h->id,
+                'day' => CookDay::dayName($h->created_at->timezone(DhakaTime::TZ)->toDateString()),
+                'amount_paisa' => (int) $h->amount_paisa,
+                'to' => $h->to?->name,
+                'state' => $h->confirmed_at ? 'বুঝে পেয়েছেন ✅' : ($h->rejected_at ? 'বলছেন পাননি — ফোন করুন' : 'বুঝে নেওয়া বাকি'),
+            ])->values(),
         ];
     }
 

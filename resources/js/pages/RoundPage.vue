@@ -60,6 +60,16 @@
                     <strong>{{ bn(next.boxes) }}টা বক্স</strong>
                     <template v-if="next.eta"> · পৌঁছাবেন আনুমানিক {{ next.eta }}</template>
                 </p>
+                <!-- F186 (owner, 11 Dec): at her door, each box gets its customer's name and number written on it -->
+                <div v-if="next.write?.length" class="mt-2 rounded-lg border-2 border-turmeric bg-turmeric-soft px-3 py-2 text-sm">
+                    <p class="font-semibold">✍️ বক্স নেওয়ার সময় প্রতিটা বক্সে লিখুন:</p>
+                    <ul class="mt-1 space-y-0.5">
+                        <li v-for="(w, i) in next.write" :key="i" class="flex justify-between gap-2">
+                            <span class="font-semibold">{{ w.name }}</span>
+                            <span>{{ w.phone }}<template v-if="w.plates > 1"> · {{ bn(w.plates) }} প্লেট</template></span>
+                        </li>
+                    </ul>
+                </div>
                 <p v-if="next.reply === 'ready'" class="mt-2 rounded-lg bg-leaf-soft px-3 py-1.5 text-sm font-semibold">✓ গৃহিণী জানিয়েছেন বক্স তৈরি</p>
                 <p v-else-if="next.ready_at" class="mt-2 rounded-lg bg-turmeric-soft px-3 py-1.5 text-sm font-semibold">গৃহিণী জানিয়েছেন {{ next.ready_at }}-এ তৈরি হবে</p>
                 <p v-if="!next.has_pin" class="mt-2 rounded-lg bg-turmeric-soft px-3 py-1.5 text-sm">এই বাসার পিন নেই — ম্যাপে ঠিকানা খোঁজা হবে। ফোন করে পথ জেনে নিন।</p>

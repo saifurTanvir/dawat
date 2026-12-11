@@ -3,10 +3,12 @@
 namespace App\Services\Orders;
 
 use App\Enums\OrderStatus;
+use App\Models\CashHandover;
 use App\Models\Kitchen;
 use App\Models\Order;
 use App\Models\Settlement;
 use App\Models\User;
+use App\Services\Money\CashHandovers;
 use App\Support\BnDate;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -79,22 +81,33 @@ class Settlements
      */
     public function shahidarCash(): Collection
     {
-        $rows = Order::whereNotNull('paid_at')->where('payment_method', 'cash')->whereNull('shahidar_settlement_id')
-            ->selectRaw('collected_by, COUNT(*) AS n, SUM(food_paisa + delivery_fee_paisa + receiver_paisa) AS cash')
-            ->groupBy('collected_by')->get()->keyBy('collected_by');
+        // F186: a box's cash is with the rider until the Operation Head says she got it, then with her.
+        $orders = Order::whereNotNull('paid_at')->where('payment_method', 'cash')->whereNull('shahidar_settlement_id')
+            ->with('handover')->get(['id', 'collected_by', 'handover_id', 'food_paisa', 'delivery_fee_paisa', 'receiver_paisa']);
+        $rows = $orders->groupBy(fn (Order $o) => CashHandovers::holderOf($o));
         $paid = $this->cookPayoutsQuery()->selectRaw('cash_from_shahidar_id, SUM(amount_paisa) AS paid')
             ->groupBy('cash_from_shahidar_id')->pluck('paid', 'cash_from_shahidar_id');
-        $ids = $rows->keys()->merge($paid->keys())->unique();
+        $ids = $rows->keys()->merge($paid->keys())->filter()->unique();
         $users = User::whereIn('id', $ids)->get()->keyBy('id');
+        $toDawat = CashHandover::whereNull('to_user_id')->whereNull('confirmed_at')->whereNull('rejected_at')->get()->groupBy('from_user_id');
+        $sent = CashHandover::whereNotNull('to_user_id')->whereNull('confirmed_at')->whereNull('rejected_at')->get()->groupBy('from_user_id');
 
         return $ids->filter(fn ($id) => isset($users[$id]))
-            ->map(fn ($id) => [
-                'shahidar' => $users[$id],
-                'orders' => (int) ($rows[$id]->n ?? 0),
-                'collected' => (int) ($rows[$id]->cash ?? 0),
-                'paid_cooks' => (int) ($paid[$id] ?? 0),
-                'cash' => (int) ($rows[$id]->cash ?? 0) - (int) ($paid[$id] ?? 0),
-            ])
+            ->map(function ($id) use ($rows, $paid, $users, $toDawat, $sent) {
+                $cash = (int) ($rows[$id] ?? collect())->sum(fn (Order $o) => $o->totalPaisa());
+
+                return [
+                    'shahidar' => $users[$id],
+                    'orders' => ($rows[$id] ?? collect())->count(),
+                    'collected' => $cash,
+                    'paid_cooks' => (int) ($paid[$id] ?? 0),
+                    'cash' => $cash - (int) ($paid[$id] ?? 0),
+                    'is_head' => $users[$id]->hasRole(CashHandovers::HEAD_ROLE),
+                    // F186: "দাওয়াতকে দিলাম" said and not yet confirmed here; given to the Operation Head, not yet confirmed by her
+                    'said_given_paisa' => (int) ($toDawat[$id] ?? collect())->sum('amount_paisa'),
+                    'sent_to_head_paisa' => (int) ($sent[$id] ?? collect())->sum('amount_paisa'),
+                ];
+            })
             ->sortByDesc('cash')->values();
     }
 
@@ -135,10 +148,7 @@ class Settlements
 
     public function cashHeldBy(User $shahidar): int
     {
-        $collected = (int) Order::whereNotNull('paid_at')->where('collected_by', $shahidar->id)
-            ->whereNull('shahidar_settlement_id')->sum(DB::raw(Order::TOTAL_SQL));
-
-        return $collected - (int) $this->cookPayoutsQuery()->where('cash_from_shahidar_id', $shahidar->id)->sum('amount_paisa');
+        return CashHandovers::held($shahidar) - (int) $this->cookPayoutsQuery()->where('cash_from_shahidar_id', $shahidar->id)->sum('amount_paisa');
     }
 
     /** @param  User|null  $fromCashOf  F110: an area manager paid her at the door from the cash he holds */
@@ -177,8 +187,8 @@ class Settlements
     public function receiveFromShahidar(User $shahidar, User $by, ?string $note = null): Settlement
     {
         return DB::transaction(function () use ($shahidar, $by, $note) {
-            $orders = Order::whereNotNull('paid_at')->where('collected_by', $shahidar->id)
-                ->whereNull('shahidar_settlement_id')->lockForUpdate()->get();
+            // F186: what he holds — a rider's own cash, or what riders gave this Operation Head.
+            $orders = CashHandovers::heldQuery($shahidar)->lockForUpdate()->get();
             // F110: what he paid cooks from this cash comes off what he hands over.
             $payouts = $this->cookPayoutsQuery()->where('cash_from_shahidar_id', $shahidar->id)->lockForUpdate()->get();
             if ($orders->isEmpty() && $payouts->isEmpty()) {
@@ -204,6 +214,11 @@ class Settlements
                 'settled_by' => $by->id,
             ]);
             Order::whereIn('id', $orders->pluck('id'))->update(['shahidar_settlement_id' => $settlement->id]);
+            // F186: a rider's hand-over still waiting for the Operation Head is settled by Dawat now; her "দাওয়াতকে দিলাম" is done.
+            CashHandover::whereIn('id', $orders->pluck('handover_id')->filter()->unique())->whereNull('confirmed_at')
+                ->update(['confirmed_at' => now(), 'confirmed_by' => $by->id]);
+            CashHandover::where('from_user_id', $shahidar->id)->whereNull('to_user_id')->whereNull('confirmed_at')->whereNull('rejected_at')
+                ->update(['confirmed_at' => now(), 'confirmed_by' => $by->id]);
             Settlement::whereIn('id', $payouts->pluck('id'))->update(['offset_settlement_id' => $settlement->id]);
 
             return $settlement;

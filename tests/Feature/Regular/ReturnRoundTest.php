@@ -8,6 +8,7 @@ use App\Enums\MealSlot;
 use App\Enums\OrderStatus;
 use App\Jobs\SendRoundSms;
 use App\Models\AppNotification;
+use App\Models\AppSetting;
 use App\Models\Area;
 use App\Models\Company;
 use App\Models\Customer;
@@ -47,6 +48,7 @@ class ReturnRoundTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        AppSetting::put('door_payouts', ['on' => true]); // F186: off by default; these test the door payout itself
         config(['dawat.orders.sms' => false, 'dawat.rounds.sms' => true]);
         Queue::fake();
         $this->travelTo(Carbon::parse('2026-11-24 12:00', 'Asia/Dhaka')); // a Tuesday

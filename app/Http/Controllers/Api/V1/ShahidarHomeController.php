@@ -12,10 +12,12 @@ use App\Models\Kitchen;
 use App\Models\Order;
 use App\Services\Exceptions\DayOverride;
 use App\Services\Kitchens\CookDay;
+use App\Services\Money\CashHandovers;
 use App\Services\Money\ShahidarPay;
 use App\Services\Shahidars\AmDay;
 use App\Services\Shahidars\BoxRounds;
 use App\Services\Shahidars\BoxStock;
+use App\Support\BnDate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -29,6 +31,16 @@ class ShahidarHomeController extends Controller
     public function cash(Request $request): JsonResponse
     {
         return response()->json(['data' => $this->am->cash($request->user())]);
+    }
+
+    /** F186: POST /api/v1/shahidar/cash/handover — "অপারেশন হেডকে ৳… দিলাম". */
+    public function handover(Request $request, CashHandovers $handovers): JsonResponse
+    {
+        $data = $request->validate(['note' => ['nullable', 'string', 'max:200']]);
+        $h = $handovers->give($request->user(), $data['note'] ?? null);
+
+        return response()->json(['data' => $this->am->cash($request->user()),
+            'message' => BnDate::taka($h->amount_paisa).' দিয়েছেন বলে জানানো হলো — '.$h->to->name.' "বুঝে পেয়েছি" চাপলে আপনার হাত থেকে কমবে।']);
     }
 
     /** GET /api/v1/shahidar/income */

@@ -2,6 +2,7 @@
 
 namespace App\Services\Money;
 
+use App\Models\AppSetting;
 use App\Models\Kitchen;
 use App\Models\Order;
 use App\Models\Pairing;
@@ -11,7 +12,6 @@ use App\Models\User;
 use App\Services\Orders\Settlements;
 use App\Services\Push\Push;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -24,18 +24,26 @@ class DoorPayouts
 {
     public function __construct(private readonly Settlements $money) {}
 
+    /**
+     * F186 (owner, 11 Dec): off for now — Dawat pays every cook itself (bKash or by hand,
+     * "টাকার হিসাব" → "পরিশোধ করেছি"); riders do not pay cooks from the cash they hold.
+     */
+    public static function enabled(): bool
+    {
+        return (bool) (AppSetting::get('door_payouts', ['on' => false])['on'] ?? false);
+    }
+
     /** "আজকের হিসাব" and the cooks he can pay now. */
     public function forShahidar(User $shahidar): array
     {
-        $collected = (int) Order::whereNotNull('paid_at')->where('collected_by', $shahidar->id)->whereNull('shahidar_settlement_id')
-            ->sum(DB::raw(Order::TOTAL_SQL));
+        $collected = CashHandovers::held($shahidar);
         $paid = (int) Settlement::where('kind', 'cook')->where('cash_from_shahidar_id', $shahidar->id)->whereNull('offset_settlement_id')->sum('amount_paisa');
 
         return [
             'collected_paisa' => $collected,
             'paid_cooks_paisa' => $paid,
             'to_dawat_paisa' => $collected - $paid,
-            'cooks' => $this->kitchens($shahidar)->map(function (Kitchen $k) {
+            'cooks' => ! self::enabled() ? collect() : $this->kitchens($shahidar)->map(function (Kitchen $k) {
                 $due = $this->money->dueFor($k);
 
                 return [
@@ -54,6 +62,9 @@ class DoorPayouts
     public function pay(Kitchen $kitchen, User $shahidar): Settlement
     {
         abort_unless($this->kitchens($shahidar)->contains('id', $kitchen->id), 404);
+        if (! self::enabled()) {
+            throw ValidationException::withMessages(['kitchen' => 'গৃহিণীর টাকা এখন দাওয়াত নিজে দেয় — আপনি দেবেন না।']);
+        }
         if (! $kitchen->paidOn(now('Asia/Dhaka'))) {
             throw ValidationException::withMessages(['kitchen' => 'উনি টাকা নেন '.$kitchen->payLabel().' — আজ নয়।']);
         }

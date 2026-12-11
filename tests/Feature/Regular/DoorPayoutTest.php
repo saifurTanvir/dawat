@@ -8,6 +8,7 @@ use App\Enums\MealSlot;
 use App\Enums\OrderStatus;
 use App\Filament\Pages\Money;
 use App\Models\AppNotification;
+use App\Models\AppSetting;
 use App\Models\Customer;
 use App\Models\Kitchen;
 use App\Models\Order;
@@ -27,6 +28,12 @@ use Tests\TestCase;
 class DoorPayoutTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        AppSetting::put('door_payouts', ['on' => true]); // F186: off by default; these test the door payout itself
+    }
 
     public function test_the_manager_pays_a_cook_on_her_day_and_she_confirms(): void
     {

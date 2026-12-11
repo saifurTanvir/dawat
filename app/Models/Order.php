@@ -159,6 +159,12 @@ class Order extends Model
         return $this->isOneOff() ? $this->buyer_note : $this->customer->note;
     }
 
+    /** F186: the rider's hand-over of this box's cash to the Operation Head. */
+    public function handover(): BelongsTo
+    {
+        return $this->belongsTo(CashHandover::class, 'handover_id');
+    }
+
     public function shahidar(): BelongsTo
     {
         return $this->belongsTo(User::class, 'shahidar_id');

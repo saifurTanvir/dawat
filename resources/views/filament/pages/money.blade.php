@@ -16,18 +16,22 @@
             .dawat-money td[data-label=""] > * , .dawat-money td[data-label=""] button { width: 100%; justify-content: center; }
         }
     </style>
-    <x-filament::section heading="এলাকা ম্যানেজারের কাছে নগদ" description="ডেলিভারিতে তোলা টাকা, ফেরত রাউন্ডে গৃহিণীদের হাতে দেওয়া টাকা বাদে — এখনো দাওয়াতকে জমা দেওয়া হয়নি।">
+    {{-- F186 (owner, 11 Dec): cash goes rider → Operation Head → Dawat; it is with whoever has confirmed getting it. --}}
+    <x-filament::section heading="রাইডার আর অপারেশন হেডের কাছে নগদ" description="গ্রাহকের কাছ থেকে তোলা নগদ — রাইডার অপারেশন হেডকে দেন, উনি “বুঝে পেয়েছি” চাপলে টাকা ওনার কাছে ধরা হয়; তারপর উনি দাওয়াতকে দেন। এখনো দাওয়াতকে জমা দেওয়া হয়নি।">
         @if ($shahidars->isEmpty())
             <p class="text-sm text-gray-500">কারো কাছে জমা টাকা নেই।</p>
         @else
             <table class="dawat-money w-full text-sm">
-                <thead><tr class="text-left text-gray-500"><th class="py-2">এলাকা ম্যানেজার</th><th>বক্স</th><th class="r">তোলা</th><th class="r">গৃহিণীদের দিয়েছেন</th><th class="r">জমা দেবেন</th><th></th></tr></thead>
+                <thead><tr class="text-left text-gray-500"><th class="py-2">কার কাছে</th><th>বক্স</th><th class="r">টাকা</th><th class="r">গৃহিণীদের দিয়েছেন</th><th class="r">জমা দেবেন</th><th></th></tr></thead>
                 <tbody>
                     @foreach ($shahidars as $row)
                         <tr class="border-t border-gray-200 dark:border-white/10">
-                            <td data-label="এলাকা ম্যানেজার" data-first class="py-2 font-medium">{{ $row['shahidar']->name }} <span class="muted">{{ $row['shahidar']->phone }}</span></td>
+                            <td data-label="কার কাছে" data-first class="py-2 font-medium">{{ $row['shahidar']->name }} <span class="muted">{{ $row['is_head'] ? 'অপারেশন হেড' : 'রাইডার' }} · {{ $row['shahidar']->phone }}</span>
+                                @if ($row['said_given_paisa'])<span class="muted" style="color:#b45309">বলেছেন দাওয়াতকে {{ $tk($row['said_given_paisa']) }} দিয়েছেন — গুনে বুঝে নিন</span>@endif
+                                @if ($row['sent_to_head_paisa'])<span class="muted">অপারেশন হেডকে {{ $tk($row['sent_to_head_paisa']) }} দিয়েছেন বলেছেন — উনি এখনো বুঝে নেননি</span>@endif
+                            </td>
                             <td data-label="বক্স">{{ \App\Models\Order::banglaDigits($row['orders']) }}</td>
-                            <td data-label="তোলা" class="r">{{ $tk($row['collected']) }}</td>
+                            <td data-label="টাকা" class="r">{{ $tk($row['collected']) }}</td>
                             <td data-label="গৃহিণীদের দিয়েছেন" class="r">{{ $row['paid_cooks'] ? $tk($row['paid_cooks']) : '—' }}</td>
                             <td data-label="জমা দেবেন" class="r" style="font-weight:600">{{ $row['cash'] < 0 ? 'দাওয়াত দেবে '.$tk(-$row['cash']) : $tk($row['cash']) }}</td>
                             <td data-label="" class="r">{{ ($this->receiveCashAction)(['shahidar' => $row['shahidar']->id]) }}</td>

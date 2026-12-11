@@ -41,6 +41,7 @@ class SimpleAreaManagerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        AppSetting::put('door_payouts', ['on' => true]); // F186: off by default; these test the door payout itself
         Storage::fake(config('filesystems.media_disk'));
         $this->seed(TagSeeder::class);
         AppSetting::put(CookFees::KEY, ['platform_fee_type' => 'fixed', 'platform_fee_value' => 1500, 'delivery_cut_type' => 'fixed', 'delivery_cut_value' => 0]);

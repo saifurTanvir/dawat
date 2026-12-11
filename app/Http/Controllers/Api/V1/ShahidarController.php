@@ -17,6 +17,7 @@ use App\Models\Sticker;
 use App\Models\User;
 use App\Services\Images\UnreadablePhotoException;
 use App\Services\Kitchens\CookDay;
+use App\Services\Kitchens\CookPickupNotice;
 use App\Services\Money\CookFees;
 use App\Services\Money\DoorPayouts;
 use App\Services\Orders\BookingPlanner;
@@ -120,7 +121,10 @@ class ShahidarController extends Controller
         $this->mine($request, $order);
         $data = $request->validate(['sticker' => ['nullable', 'string', 'max:200']]);
 
-        return $this->done($this->delivery->pickup($order, $request->user(), $data['sticker'] ?? null), 'পিকআপ হয়েছে।');
+        $order = $this->delivery->pickup($order, $request->user(), $data['sticker'] ?? null);
+        CookPickupNotice::tell($order->kitchen, collect([$order]), $request->user()); // F186
+
+        return $this->done($order, 'পিকআপ হয়েছে।');
     }
 
     public function deliver(Request $request, Order $order): JsonResponse

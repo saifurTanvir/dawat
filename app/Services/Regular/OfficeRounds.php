@@ -9,6 +9,7 @@ use App\Models\OfficeDrop;
 use App\Models\Order;
 use App\Models\RoundStop;
 use App\Models\User;
+use App\Services\Money\DoorPayouts;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Orders\Settlements;
 use App\Services\Push\Push;
@@ -137,7 +138,7 @@ class OfficeRounds
             }
             $kitchen = $stop->kitchen;
             $settlement = null;
-            if ($kitchen->paidOn(now('Asia/Dhaka')) && app(Settlements::class)->dueFor($kitchen)['payable'] > 0) {
+            if (DoorPayouts::enabled() && $kitchen->paidOn(now('Asia/Dhaka')) && app(Settlements::class)->dueFor($kitchen)['payable'] > 0) {
                 $settlement = app(Settlements::class)->payCook($kitchen, $shahidar, 'ফেরত রাউন্ডে এলাকা ম্যানেজার নগদে দিয়েছেন', $shahidar);
             }
             $stop->forceFill(['picked_at' => now(), 'settlement_id' => $settlement?->id, 'paid_paisa' => (int) $settlement?->amount_paisa])->save();
@@ -278,7 +279,7 @@ class OfficeRounds
             ->with(['drop', 'kitchen'])->orderBy('kind')->orderBy('eta_at')->get()
             ->map(function (RoundStop $s) use ($clock, $kitchen) {
                 $back = $s->isReturn();
-                $due = $back && ! $s->picked_at && $kitchen->paidOn(now('Asia/Dhaka')) ? app(Settlements::class)->dueFor($kitchen)['payable'] : 0;
+                $due = $back && ! $s->picked_at && DoorPayouts::enabled() && $kitchen->paidOn(now('Asia/Dhaka')) ? app(Settlements::class)->dueFor($kitchen)['payable'] : 0;
 
                 return [
                     'id' => $s->id,
@@ -325,6 +326,10 @@ class OfficeRounds
             'ready_at' => $s->cook_ready_at && $s->cook_ready_at->isFuture() ? ContactHours::clock($s->cook_ready_at->timezone('Asia/Dhaka')->format('H:i')) : null,
             'told' => $s->next_sent_at ? 'now' : ($s->soon_sent_at ? 'soon' : null),
             'later' => $s->later,
+            // F186 (owner, 11 Dec): at the cook's door he writes each customer's name and number on the box.
+            'write' => $s->isReturn() ? [] : Order::where('office_drop_id', $s->office_drop_id)->where('kitchen_id', $k->id)->where('shahidar_id', $s->shahidar_id)
+                ->whereIn('status', [OrderStatus::Booked, OrderStatus::Asking, OrderStatus::PickedUp, OrderStatus::Delivered])->with('customer.user')->orderBy('seq')->get()
+                ->map(fn (Order $o) => ['name' => $o->recipient()?->name ?: 'গ্রাহক', 'phone' => $o->recipient()?->phone, 'plates' => (int) $o->plates])->values()->all(),
             // F110: on the return round, what to pay her today (her whole due on her pay day)
             ...($s->isReturn() ? $this->payRow($s) : []),
         ];
@@ -333,7 +338,7 @@ class OfficeRounds
     private function payRow(RoundStop $s): array
     {
         $k = $s->kitchen;
-        $dueToday = ! $s->picked_at && $k->paidOn(now('Asia/Dhaka'));
+        $dueToday = ! $s->picked_at && DoorPayouts::enabled() && $k->paidOn(now('Asia/Dhaka'));
         $due = $dueToday ? app(Settlements::class)->dueFor($k) : null;
 
         return [

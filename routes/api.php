@@ -206,6 +206,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::get('/today', [ShahidarController::class, 'today'])->name('today');
             // Simple area-manager journey (staging): হাতের টাকা, আমার আয়, আমার মানুষ
             Route::get('/cash', [ShahidarHomeController::class, 'cash'])->name('cash');
+            Route::post('/cash/handover', [ShahidarHomeController::class, 'handover'])->middleware('throttle:comments')->name('cash.handover'); // F186
             Route::get('/income', [ShahidarHomeController::class, 'income'])->name('income');
             Route::get('/people', [ShahidarHomeController::class, 'people'])->name('people');
             Route::get('/boxes', [ShahidarHomeController::class, 'boxes'])->name('boxes');
