@@ -6,30 +6,48 @@ SLOW = float(os.environ.get('SLOW', '1'))   # 0 = no pauses (testing)
 SHOTS = os.environ.get('SHOTS')              # folder for screenshots while testing
 VOICE = os.environ.get('VOICE')              # folder: narration wavs + timings for this clip
 
-_tts = None
-
-
 def speak(text):
-    """Synthesize the narration; returns (wav path, seconds) or (None, 0)."""
-    global _tts
+    """Narration with Microsoft's Bangla voice (bn-BD-NabanitaNeural); returns (wav path, seconds)."""
     if not VOICE:
         return None, 0
-    import sherpa_onnx, soundfile as sf, hashlib
+    import hashlib, subprocess, asyncio, certifi, soundfile as sf
     from bnspeak import speakable
     t = speakable(text)
+    voice = os.environ.get('NARRATOR', 'bn-BD-NabanitaNeural')
     os.makedirs(VOICE, exist_ok=True)
     cache = os.environ.get('TTS_CACHE', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tts-cache'))
     os.makedirs(cache, exist_ok=True)
-    path = os.path.join(cache, hashlib.md5(t.encode()).hexdigest()[:12] + '.wav')
+    key = hashlib.md5((voice + t).encode()).hexdigest()[:12]
+    path = os.path.join(cache, key + '.wav')
     if not os.path.exists(path):
-        if _tts is None:
-            d = os.environ.get('TTS_MODEL', '/tmp/tts/vits-coqui-bn-custom_female')
-            _tts = sherpa_onnx.OfflineTts(sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.OfflineTtsModelConfig(
-                vits=sherpa_onnx.OfflineTtsVitsModelConfig(model=d + '/model.onnx', lexicon='', tokens=d + '/tokens.txt'), num_threads=2)))
-        a = _tts.generate(t, sid=0, speed=1.0)
-        sf.write(path, a.samples, a.sample_rate)
-    info = __import__('soundfile').info(path)
+        # The session's proxy re-signs TLS; edge-tts pins certifi's bundle, so point it at ours when set.
+        if os.environ.get('SSL_CERT_FILE') and os.path.exists(os.environ['SSL_CERT_FILE']):
+            certifi.where = lambda: os.environ['SSL_CERT_FILE']
+        import edge_tts
+        mp3 = os.path.join(cache, key + '.mp3')
+        for attempt in range(4):
+            try:
+                # Playwright's sync API owns this thread's event loop: talk to the voice service from another thread.
+                import threading
+                err = []
+                def run():
+                    try:
+                        asyncio.run(edge_tts.Communicate(t, voice, rate=os.environ.get('NARRATOR_RATE', '-5%')).save(mp3))
+                    except Exception as e:
+                        err.append(e)
+                th = threading.Thread(target=run)
+                th.start(); th.join(60)
+                if err:
+                    raise err[0]
+                break
+            except Exception as e:
+                print('tts retry', e, flush=True)
+                time.sleep(3)
+        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', mp3, '-ar', '44100', '-ac', '1', path], check=True)
+        os.remove(mp3)
+    info = sf.info(path)
     return path, info.frames / info.samplerate
+
 
 CAPTION_JS = """
 (() => {

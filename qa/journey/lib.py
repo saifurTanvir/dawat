@@ -22,6 +22,13 @@ def app_login(page, phone):
     page.context.clear_cookies()
     php('App\\Models\\OtpCode::query()->delete(); Illuminate\\Support\\Facades\\Cache::flush();')
     page.goto(BASE + '/login')
+    try:
+        page.wait_for_selector('#phone', timeout=6000)
+    except Exception:
+        # still signed in from the last person: forget them and open the login again
+        page.evaluate("() => { try { localStorage.clear(); sessionStorage.clear(); } catch(e){} }")
+        page.goto(BASE + '/login')
+        page.wait_for_selector('#phone', timeout=15000)
     page.fill('#phone', phone)
     page.click('button[type=submit]')
     page.wait_for_selector('#code')
