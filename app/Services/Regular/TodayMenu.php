@@ -15,6 +15,7 @@ use App\Models\Order;
 use App\Models\Pairing;
 use App\Models\Post;
 use App\Models\User;
+use App\Services\Cx\CxIssues;
 use App\Services\Feed\FeedQuery;
 use App\Services\Feed\FeedRadius;
 use App\Services\Money\CustomerPrice;
@@ -145,7 +146,7 @@ class TodayMenu
         if ($choice === 'eat') {
             // Back on (or still on): book now if the cook has already posted.
             $this->planner->bookLate($customer);
-        } elseif ($result && $result->choice === 'change' && ($result->wasRecentlyCreated || $result->wasChanged(['choice', 'wish', 'status']))) {
+        } elseif ($result && in_array($result->choice, ['change', 'skip'], true) && ($result->wasRecentlyCreated || $result->wasChanged(['choice', 'wish', 'status']))) {
             $this->alert($result->loadMissing('customer.user'));
         }
 
@@ -224,22 +225,27 @@ class TodayMenu
 
         $order = $choice->order;
         $name = $customer->user->name ?: $customer->user->phone;
-        Push::toUser($pairing->shahidar_id, "{$name} আজ অন্য রান্নাঘর থেকে নিচ্ছেন",
-            "{$slot->label()}: {$post->title} — {$post->kitchen->display_name} থেকে তুলবেন (বক্স {$order->code()})।", '/shahidar', 'meal-choice-'.$choice->id);
+        // F188: Customer Experience hears of it (nothing to arrange — the box is booked).
+        CxIssues::raise('pick', "{$name} আজ অন্য গৃহিণীর খাবার নিলেন", "{$slot->label()}: {$post->title} — {$post->kitchen->display_name} (বক্স {$order->code()})।", [
+            'meal_choice_id' => $choice->id, 'customer_id' => $customer->id, 'kitchen_id' => $post->kitchen_id, 'order_id' => $order->id,
+            'service_date' => $today, 'meal_slot' => $slot->value,
+        ], open: false);
         Push::toUser($post->kitchen->user_id, "নতুন বক্স {$order->code()} · {$slot->label()}", "আপনার \"{$post->title}\" থেকে একজন নিয়মিত গ্রাহক নিলেন। এলাকা ম্যানেজার এসে নেবেন।", '/cook', 'order-'.$order->id);
 
         return $choice;
     }
 
-    /** The shahidar and every admin hear about "অন্য কিছু চাই" at once. */
+    /** F188: "আজ নেব না" and "অন্য কিছু চাই" go to Customer Experience at once (no longer the area manager). */
     private function alert(MealChoice $c): void
     {
         $name = $c->customer->user->name ?: $c->customer->user->phone;
-        $title = "{$name} আজ {$c->meal_slot->food()} খাবেন না";
-        $body = ($c->menu_title ? "রান্না: {$c->menu_title}। " : '')."চান: {$c->wish}। ফোন করে অন্য খাবারের ব্যবস্থা করুন।";
+        if ($c->choice === 'skip') {
+            CxIssues::forChoice($c, 'skip', "{$name} আজ {$c->meal_slot->food()} খাবেন না", ($c->menu_title ? "রান্না: {$c->menu_title}। " : '').'বক্স বাতিল হয়েছে।');
 
-        Push::toUser($c->shahidar_id, $title, $body, '/shahidar', 'meal-choice-'.$c->id);
-        User::role(Roles::ADMIN)->pluck('id')->each(fn ($id) => Push::toUser($id, $title, $body, '/admin', 'meal-choice-'.$c->id));
+            return;
+        }
+        CxIssues::forChoice($c, 'change', "{$name} আজ {$c->meal_slot->food()} এই খাবার খাবেন না",
+            ($c->menu_title ? "রান্না: {$c->menu_title}। " : '')."চান: {$c->wish}। ফোন করে অন্য খাবারের ব্যবস্থা করুন।");
     }
 
     /** "ব্যবস্থা হয়েছে": the shahidar or an admin sorted it out. */

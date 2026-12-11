@@ -30,6 +30,7 @@ use App\Filament\Resources\BotFacts\BotFactResource;
 use App\Filament\Resources\CallRequests\CallRequestResource;
 use App\Filament\Resources\Companies\CompanyResource;
 use App\Filament\Resources\Customers\CustomerResource;
+use App\Filament\Resources\CxIssues\CxIssueResource;
 use App\Filament\Resources\Kitchens\KitchenResource;
 use App\Filament\Resources\MealDishes\MealDishResource;
 use App\Filament\Resources\MealIngredients\MealIngredientResource;
@@ -90,6 +91,8 @@ final class AdminFeatures
         // F184 (owner, 11 Dec): the Operation Head
         'dispatch' => ['রাইডার বণ্টন', 'প্রতিটা ট্রিপে ডেলিভারি ম্যান ঠিক করা, রাইডারের কাছ থেকে নগদ বুঝে নেওয়া আর দাওয়াতকে দেওয়া (হাতের টাকা), আর নিজের আয় (প্রতি সফল ডেলিভারিতে চার্জের ভাগ)'],
         'cutoffs' => ['সময়সীমা', 'সবার সময়সীমা (কখন পর্যন্ত মেনু, হ্যাঁ/না, বাতিল)'],
+        // F188 (owner, 12 Dec)
+        'cx' => ['গ্রাহক সেবা', 'সমস্যা ও অনুরোধ: গ্রাহক খাবেন না, গৃহিণী খাবার দেবেন না, খাবার পছন্দ হয়নি, অতিথির খাবার — ফোন, রিমার্কস, ব্যবস্থা; এগুলোর নোটিফিকেশনও'],
     ];
 
     /**
@@ -116,6 +119,7 @@ final class AdminFeatures
         PinReviews::class => 'kitchens',
         TopKitchens::class => 'kitchens',
         CustomerResource::class => 'customers',
+        CxIssueResource::class => 'cx', // F188
         CompanyResource::class => 'customers',
         PairingsPage::class => 'customers',
         MealRequests::class => 'customers',

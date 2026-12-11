@@ -11,6 +11,7 @@ use App\Jobs\SendWebPush;
 use App\Models\AppSetting;
 use App\Models\BoxReview;
 use App\Models\Customer;
+use App\Models\CxIssue;
 use App\Models\Kitchen;
 use App\Models\Order;
 use App\Models\Pairing;
@@ -112,7 +113,9 @@ class ReviewsTest extends TestCase
         $this->deliverBoth();
         $this->actingAs($this->customer->user, 'sanctum')->postJson("/api/v1/my/history/{$this->regular->id}/review", ['stars' => 2, 'body' => 'ঠান্ডা ছিল'])->assertOk();
 
-        Queue::assertPushed(SendWebPush::class, fn ($j) => $j->userId === $this->shahidar->id && str_starts_with($j->title, 'কম রেটিং'));
+        // F188: Customer Experience (admins when none), not the area manager.
+        Queue::assertNotPushed(SendWebPush::class, fn ($j) => $j->userId === $this->shahidar->id && str_starts_with($j->title, 'কম রেটিং'));
+        $this->assertSame('low_review', CxIssue::sole()->kind);
         Queue::assertPushed(SendWebPush::class, fn ($j) => $j->userId === $admin->id && str_contains($j->body, 'ঠান্ডা ছিল'));
     }
 

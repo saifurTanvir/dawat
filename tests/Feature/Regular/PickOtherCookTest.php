@@ -10,6 +10,7 @@ use App\Enums\PostStatus;
 use App\Jobs\SendWebPush;
 use App\Models\BotFact;
 use App\Models\Customer;
+use App\Models\CxIssue;
 use App\Models\Kitchen;
 use App\Models\MealChoice;
 use App\Models\Order;
@@ -114,8 +115,9 @@ class PickOtherCookTest extends TestCase
         $choice = MealChoice::firstOrFail();
         $this->assertSame('pick', $choice->choice);
         $this->assertSame($new->id, $choice->order_id);
-        // Her shahidar and the other cook hear; her own cook does not.
-        Queue::assertPushed(SendWebPush::class, fn ($j) => $j->userId === $this->shahidar->id);
+        // F188: Customer Experience (admins when none) and the other cook hear; her own cook and her shahidar do not.
+        $this->assertSame(['pick', 'handled'], [CxIssue::sole()->kind, CxIssue::sole()->status]);
+        Queue::assertNotPushed(SendWebPush::class, fn ($j) => $j->userId === $this->shahidar->id);
         Queue::assertPushed(SendWebPush::class, fn ($j) => $j->userId === $near->user_id);
         Queue::assertNotPushed(SendWebPush::class, fn ($j) => $j->userId === $this->kitchen->user_id);
 

@@ -15,6 +15,7 @@ use App\Models\MealChoice;
 use App\Models\Order;
 use App\Models\Pairing;
 use App\Models\Post;
+use App\Services\Cx\CxIssues;
 use App\Services\Money\CustomerPrice;
 use App\Services\Otp\OtpPurpose;
 use App\Services\Push\Push;
@@ -281,12 +282,22 @@ class BookingPlanner
         // F43: also stops today's daily-menu post for this meal.
         KitchenDayOff::firstOrCreate(['kitchen_id' => $kitchen->id, 'date' => self::today(), 'meal_slot' => $slot->value]);
 
-        return DB::transaction(fn () => $this->expected($kitchen, $slot)->map(
+        $orders = DB::transaction(fn () => $this->expected($kitchen, $slot)->map(
             fn (Pairing $p) => $this->createOrder($p, $slot, OrderStatus::Cancelled, [
                 'cancelled_by' => 'cook',
                 'cancel_reason' => 'আজ রান্না নেই',
             ])
         ));
+        // F188: Customer Experience arranges these customers' food.
+        if ($orders->isNotEmpty()) {
+            $names = $orders->map(fn (Order $o) => $o->customer?->user?->name ?: $o->customer?->user?->phone)->filter()->implode(', ');
+            CxIssues::raise('cook_off', "{$kitchen->display_name} আজ {$slot->of()} খাবার দেবেন না",
+                Order::banglaDigits((string) $orders->count()).' জন গ্রাহকের খাবার আসছে না: '.$names, [
+                    'kitchen_id' => $kitchen->id, 'service_date' => self::today(), 'meal_slot' => $slot->value,
+                ]);
+        }
+
+        return $orders;
     }
 
     /** F30: the customer (or their shahidar) says yes to today's higher price. */

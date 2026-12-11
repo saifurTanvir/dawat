@@ -16,6 +16,7 @@ use App\Models\Pairing;
 use App\Models\Post;
 use App\Models\RoundStop;
 use App\Models\User;
+use App\Services\Cx\CxIssues;
 use App\Services\Images\FoodPhotoProcessor;
 use App\Services\Money\CookFees;
 use App\Services\Money\CustomerPrice;
@@ -95,10 +96,28 @@ class CookDay
         if (! self::toggleOpen(null, $kitchen)) {
             throw ValidationException::withMessages(['serving' => 'কালকের খাবারের কথা আজ '.Cutoffs::clock('cook_tomorrow_from', $kitchen).' থেকে '.Cutoffs::clockOf('cook_tomorrow_until', $kitchen).' মধ্যে বদলানো যায়।']);
         }
+        $tomorrow = self::now()->addDay()->toDateString();
+        $was = self::serving($kitchen, $tomorrow);
         KitchenServeDay::updateOrCreate(
-            ['kitchen_id' => $kitchen->id, 'date' => self::now()->addDay()->toDateString()],
+            ['kitchen_id' => $kitchen->id, 'date' => $tomorrow],
             ['serving' => $serving, 'set_by' => $by?->id],
         );
+        if ($was && ! $serving) {
+            self::tellCxTomorrowOff($kitchen, $tomorrow);
+        }
+    }
+
+    /** F188: a cook not cooking tomorrow — Customer Experience arranges her customers. */
+    public static function tellCxTomorrowOff(Kitchen $kitchen, string $tomorrow): void
+    {
+        $customers = Pairing::open()->where('kitchen_id', $kitchen->id)->with('customer.user')->get()
+            ->filter(fn (Pairing $p) => $p->customer && $p->customer->takesOn($tomorrow));
+        if ($customers->isEmpty()) {
+            return;
+        }
+        CxIssues::raise('cook_off', "{$kitchen->display_name} কাল খাবার দেবেন না",
+            Order::banglaDigits((string) $customers->count()).' জন গ্রাহক: '.$customers->map(fn ($p) => $p->customer->user?->name ?: $p->customer->user?->phone)->implode(', '),
+            ['kitchen_id' => $kitchen->id, 'service_date' => $tomorrow]);
     }
 
     /** Everything page 1 shows. */
