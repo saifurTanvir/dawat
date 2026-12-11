@@ -20,6 +20,26 @@
         @endif
     </x-filament::section>
 
+    @if ($receiverDues->isNotEmpty())
+        {{-- F182 --}}
+        <x-filament::section heading="অফিসের রিসিভারকে দাওয়াতের দেনা" description="অফিস “অফিসের কেউ নেবেন — দাওয়াত তাঁকে টাকা দেবে” হলে প্রতি ট্রিপে যা জমেছে। দেওয়ার পর “দিয়েছি” চাপুন।">
+            <table class="w-full text-sm">
+                <thead><tr class="text-left text-gray-500"><th class="py-2">অফিস</th><th>রিসিভার</th><th>ট্রিপ</th><th>টাকা</th><th></th></tr></thead>
+                <tbody>
+                    @foreach ($receiverDues as $d)
+                        <tr class="border-t border-gray-200 dark:border-white/10">
+                            <td class="py-2">{{ $d->name }}</td>
+                            <td>{{ $d->receiver_name ?: '—' }} {{ $d->receiver_phone }}</td>
+                            <td>{{ \App\Models\Order::banglaDigits((string) $d->trips) }}</td>
+                            <td class="font-semibold">৳{{ \App\Models\Order::banglaDigits((string) intdiv((int) $d->amount, 100)) }}</td>
+                            <td><x-filament::button size="xs" wire:click="receiverPaid({{ $d->company_id }})">দিয়েছি</x-filament::button></td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </x-filament::section>
+    @endif
+
     <x-filament::section heading="সবার জন্য" description="গ্রাহক এক প্লেটের জন্য দেখেন: গৃহিণীর দাম + ডেলিভারি চার্জ, একটাই দাম। যেখানে জোন বা এলাকার আলাদা চার্জ নেই, সেখানে এটা।">
         <p class="text-2xl font-semibold">{{ $tk($global) }} <span class="text-sm font-normal text-gray-500">প্রতি প্লেট</span></p>
     </x-filament::section>

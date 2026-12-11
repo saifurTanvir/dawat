@@ -65,6 +65,14 @@ class CompanyResource extends Resource
                 ->helperText('এলাকা ম্যানেজারের রাউন্ডে শেষ গন্তব্য — ম্যাপ এখানেই পথ দেখাবে। শুধু অ্যাডমিন আর সেই এলাকা ম্যানেজার দেখেন।')
                 ->afterStateHydrated(fn ($component, ?Company $record) => $component->state($record?->location ? sprintf('%.6f, %.6f', $record->location->lat, $record->location->lng) : null)),
             TextInput::make('drop_note')->label('ডেলিভারির নোট')->maxLength(200)->placeholder('যেমন: দুপুর ১২:৩০-এর মধ্যে, রিসেপশনে'),
+            // F182: who takes each trip, agreed on the phone.
+            Select::make('receive_mode')->label('প্রতি ট্রিপ কে বুঝে নেবেন')->options(Company::RECEIVE_MODES)->default('office_free')->required()->native(false)->live()
+                ->helperText('দলের একজন হলে এলাকা ম্যানেজার প্রতি ট্রিপে কাউকে বেছে দেন; ছাড় বা পাওনা "গ্রাহকের ডেলিভারি চার্জ" পাতার শতাংশে, বাকিদের মধ্যে ভাগ।'),
+            TextInput::make('receiver_name')->label('অফিসের যিনি নেবেন — নাম')->maxLength(60)
+                ->visible(fn ($get) => in_array($get('receive_mode'), ['office_free', 'office_paid'], true)),
+            TextInput::make('receiver_phone')->label('ওনার ফোন')->tel()->maxLength(20)
+                ->visible(fn ($get) => in_array($get('receive_mode'), ['office_free', 'office_paid'], true))
+                ->dehydrateStateUsing(fn (?string $state) => filled($state) ? PhoneNumber::normalize($state) : null),
             Toggle::make('is_active')->label('চালু')->default(true),
         ]);
     }

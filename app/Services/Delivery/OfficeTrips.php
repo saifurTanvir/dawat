@@ -4,6 +4,7 @@ namespace App\Services\Delivery;
 
 use App\Enums\MealSlot;
 use App\Enums\OrderStatus;
+use App\Jobs\SendOfficeDropCode;
 use App\Models\Company;
 use App\Models\Customer;
 use App\Models\Kitchen;
@@ -56,16 +57,20 @@ class OfficeTrips
             $free = $drops->diff($frozen)->values();
             $orders = Order::whereIn('office_drop_id', $free->pluck('id'))->whereIn('status', self::OPEN)->with('kitchen')->get();
 
+            // F182: cooks whose customer takes the trip for the team, so each trip gets one.
+            $receivers = $company->receivesByTeam()
+                ? $orders->loadMissing('customer')->filter(fn (Order $o) => $o->customer?->is_receiver)->pluck('kitchen_id')->unique()->values()->all()
+                : [];
             $groups = $this->group($orders->groupBy('kitchen_id')->map(fn (Collection $o) => [
                 'kitchen' => $o->first()->kitchen, 'plates' => (int) $o->sum('plates'),
-            ])->values()->all(), $company->location);
+            ])->values()->all(), $company->location, $receivers);
 
-            $code = $drops->firstWhere('code_hash', '!=', null)?->code_hash;
+            $first = $drops->firstWhere('code_hash', '!=', null);
             $nextTrip = (int) $drops->max('trip');
             foreach ($groups as $i => $kitchenIds) {
                 $drop = $free[$i] ?? OfficeDrop::create([
                     'company_id' => $company->id, 'service_date' => $date, 'meal_slot' => $slot->value,
-                    'trip' => ++$nextTrip, 'code_hash' => $code,
+                    'trip' => ++$nextTrip, 'code_hash' => $first?->code_hash, 'code' => $first?->code,
                 ]);
                 Order::whereIn('id', $orders->whereIn('kitchen_id', $kitchenIds)->pluck('id'))->where('office_drop_id', '!=', $drop->id)
                     ->update(['office_drop_id' => $drop->id, 'drop_row' => null, 'drop_col' => null]);
@@ -81,9 +86,73 @@ class OfficeTrips
                 }
             }
             foreach ($free->take(count($groups)) as $drop) {
+                $this->pickReceiver($drop->setRelation('company', $company));
                 $this->stampEstimate($drop);
             }
         });
+    }
+
+    /**
+     * F182: the trip's receiver from the team — kept if still on the trip, else one of the
+     * team who has taken trips before. A new one hears the office's code.
+     */
+    public function pickReceiver(OfficeDrop $drop): void
+    {
+        $company = $drop->company;
+        $onTrip = $drop->orders()->whereIn('status', self::OPEN)->pluck('customer_id')->filter()->all();
+        $keep = $company?->receivesByTeam() && in_array($drop->receiver_customer_id, $onTrip, true);
+        $id = $keep ? $drop->receiver_customer_id
+            : ($company?->receivesByTeam() ? Customer::whereIn('id', $onTrip)->where('is_receiver', true)->orderBy('id')->value('id') : null);
+        if ($id !== $drop->receiver_customer_id) {
+            $drop->forceFill(['receiver_customer_id' => $id])->save();
+            if ($id && $drop->code) {
+                SendOfficeDropCode::dispatch($drop->id, $drop->code)->afterCommit();
+            }
+        }
+    }
+
+    /**
+     * F182: the receiver's part. A team receiver with a discount pays pct less on their box and
+     * the rest of the trip's plates share it; an office person whom Dawat pays gets pct of an
+     * average plate, shared by all the trip's plates. Returns what Dawat owes the receiver.
+     *
+     * @param  Collection<int, Order>  $orders
+     */
+    public function applyReceiver(OfficeDrop $drop, Collection $orders): int
+    {
+        $company = $drop->company;
+        $pct = TripFare::get('receiver_pct');
+        $taka = fn (float $p) => (int) round($p / 100) * 100;
+        $set = [];
+        $pay = 0;
+        $receiver = $orders->firstWhere('customer_id', $drop->receiver_customer_id);
+        if ($company?->receive_mode === 'team_discount' && $receiver && $pct > 0) {
+            $others = $orders->where('id', '!=', $receiver->id);
+            $plates = (int) $others->sum('plates');
+            if ($plates > 0) {
+                $off = $taka(($receiver->food_paisa + $receiver->delivery_fee_paisa) * $pct / 100);
+                $set[$receiver->id] = -$off;
+                $per = TripFare::perPlate($off, $plates);
+                foreach ($others as $o) {
+                    $set[$o->id] = $per * max(1, (int) $o->plates);
+                }
+            }
+        } elseif ($company?->receive_mode === 'office_paid' && $pct > 0 && $orders->isNotEmpty()) {
+            $plates = max(1, (int) $orders->sum('plates'));
+            $pay = $taka($orders->sum(fn (Order $o) => $o->food_paisa + $o->delivery_fee_paisa) / $plates * $pct / 100);
+            $per = TripFare::perPlate($pay, $plates);
+            foreach ($orders as $o) {
+                $set[$o->id] = $per * max(1, (int) $o->plates);
+            }
+        }
+        foreach ($orders as $o) {
+            $v = $set[$o->id] ?? 0;
+            if ((int) $o->receiver_paisa !== $v && $o->paid_at === null && $o->bill_id === null) {
+                $o->forceFill(['receiver_paisa' => $v])->save();
+            }
+        }
+
+        return $pay;
     }
 
     /** Something already happened on this trip: a box picked up or handed over, or the round begun. */
@@ -100,7 +169,7 @@ class OfficeTrips
      * @param  list<array{kitchen: Kitchen, plates: int}>  $cooks
      * @return list<list<int>> kitchen ids per trip
      */
-    public function group(array $cooks, ?GeoPoint $office): array
+    public function group(array $cooks, ?GeoPoint $office, array $receivers = []): array
     {
         if ($cooks === []) {
             return [];
@@ -144,6 +213,53 @@ class OfficeTrips
             $sum += $c['plates'];
         }
         $trips[] = $cur;
+
+        return $receivers === [] ? $trips : $this->spreadReceivers($trips, $cooks, $receivers, $limit);
+    }
+
+    /**
+     * F182: every trip should carry one of the team who takes it. A trip without one swaps a
+     * cook with a trip that has two, when the plates still fit.
+     *
+     * @param  list<list<int>>  $trips
+     * @param  list<int>  $receivers  kitchen ids with a receiver customer
+     * @return list<list<int>>
+     */
+    private function spreadReceivers(array $trips, array $cooks, array $receivers, int $limit): array
+    {
+        $plates = [];
+        foreach ($cooks as $c) {
+            $plates[$c['kitchen']->id] = $c['plates'];
+        }
+        $sum = fn (array $t) => array_sum(array_map(fn ($id) => $plates[$id], $t));
+        $has = fn (array $t) => count(array_intersect($t, $receivers));
+        foreach ($trips as $i => $t) {
+            if ($has($t) > 0) {
+                continue;
+            }
+            foreach ($trips as $j => $u) {
+                if ($i === $j || $has($u) < 2) {
+                    continue;
+                }
+                foreach (array_intersect($u, $receivers) as $r) {
+                    // Move the receiver's cook over, or swap it for one of this trip's cooks.
+                    if ($sum($t) + $plates[$r] <= $limit) {
+                        $trips[$i][] = $r;
+                        $trips[$j] = array_values(array_diff($u, [$r]));
+
+                        continue 3;
+                    }
+                    foreach ($t as $x) {
+                        if ($sum($t) - $plates[$x] + $plates[$r] <= $limit && $sum($u) - $plates[$r] + $plates[$x] <= $limit) {
+                            $trips[$i] = [...array_values(array_diff($t, [$x])), $r];
+                            $trips[$j] = [...array_values(array_diff($u, [$r])), $x];
+
+                            continue 4;
+                        }
+                    }
+                }
+            }
+        }
 
         return $trips;
     }
@@ -234,12 +350,15 @@ class OfficeTrips
         if ($e['plates'] < 1) {
             return;
         }
-        foreach ($drop->orders()->whereIn('status', self::OPEN)->whereNull('paid_at')->whereNull('bill_id')->get() as $order) {
+        $open = $drop->orders()->whereIn('status', self::OPEN)->get();
+        foreach ($open as $order) {
             $fee = $e['per_plate'] * max(1, (int) $order->plates);
-            if ($order->delivery_fee_paisa !== $fee) {
+            if ($order->delivery_fee_paisa !== $fee && $order->paid_at === null && $order->bill_id === null) {
                 $order->forceFill(['delivery_fee_paisa' => $fee])->save();
             }
         }
+        $drop->loadMissing('company');
+        $this->applyReceiver($drop, $open);
     }
 
     /**
@@ -269,7 +388,11 @@ class OfficeTrips
                     $order->forceFill(['delivery_fee_paisa' => $per * max(1, (int) $order->plates)])->save();
                 }
             }
+            // F182: the receiver's discount or pay on the boxes handed over.
+            $drop->loadMissing('company');
+            $receiverPay = $this->applyReceiver($drop, $boxes->map->fresh());
             TripFareRow::create([
+                'receive_mode' => $drop->company?->receive_mode, 'receiver_customer_id' => $drop->receiver_customer_id, 'receiver_pay_paisa' => $receiverPay,
                 'office_drop_id' => $drop->id, 'shahidar_id' => $shahidarId ?: null, 'plates' => $plates, 'stops' => $d['stops'],
                 'first_leg_m' => $d['first_leg_m'], 'route_m' => $d['route_m'], 'raw_paisa' => $fare['raw'], 'fare_paisa' => $fare['fare'],
                 'per_plate_paisa' => $per, 'distance_source' => $d['source'],

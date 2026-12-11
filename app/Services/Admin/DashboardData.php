@@ -343,7 +343,7 @@ class DashboardData
 
         return [
             'collected' => (int) Order::whereBetween('paid_at', self::dayUtc($date))->where('payment_method', '!=', 'cash_to_cook')->tap($inZone)
-                ->sum(DB::raw('food_paisa + delivery_fee_paisa')),
+                ->sum(DB::raw(Order::TOTAL_SQL)),
             'revenue' => (int) $this->orders($zone, $date)->where('status', OrderStatus::Delivered)->where('payment_method', '!=', 'cash_to_cook')
                 ->sum(DB::raw(self::INCOME_SQL)),
             'cash_held' => (int) $settlements->shahidarCash()->sum('cash'),

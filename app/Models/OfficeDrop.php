@@ -13,7 +13,7 @@ class OfficeDrop extends Model
 {
     protected $guarded = ['id'];
 
-    protected $hidden = ['code_hash'];
+    protected $hidden = ['code_hash', 'code'];
 
     public const METHODS = [
         'office_code' => 'অফিসের কোড দিয়ে',
@@ -27,7 +27,14 @@ class OfficeDrop extends Model
             'service_date' => 'date',
             'meal_slot' => MealSlot::class,
             'delivered_at' => 'datetime',
+            'code' => 'encrypted',
         ];
+    }
+
+    /** F182: the one of the team who takes this trip. */
+    public function receiver(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class, 'receiver_customer_id');
     }
 
     public function company(): BelongsTo

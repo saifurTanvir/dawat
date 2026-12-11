@@ -18,10 +18,50 @@
             এই ট্রিপে আপনার আয়: <strong>{{ drop.fare_estimate ? 'আনুমানিক ' : '' }}৳{{ bn(Math.round(drop.fare_paisa / 100)) }}</strong>
             <span v-if="drop.fare_estimate" class="block text-xs text-muted">রওনা দেওয়ার জায়গা আর আসল পথ ধরে অফিসে বক্স দিলে ঠিক হবে।</span>
         </p>
-        <div v-if="drop.contact" class="mt-2 flex items-center justify-between gap-3 rounded-lg bg-steel/50 px-3 py-2 text-sm">
+        <!-- F182: one receiver per trip -->
+        <div v-if="receiverShown" class="mt-2 flex items-center justify-between gap-3 rounded-lg bg-steel/50 px-3 py-2 text-sm">
+            <span>
+                বুঝে নেবেন: <strong>{{ drop.receive.name || drop.receive.phone }}</strong>
+                <span class="block text-xs text-muted">{{ drop.receive.mode_label }}<template v-if="['team_discount', 'office_paid'].includes(drop.receive.mode)"> · {{ bn(drop.receive.pct) }}%</template></span>
+            </span>
+            <CallButtons v-if="drop.receive.phone" :phone="drop.receive.phone" />
+        </div>
+        <div v-else-if="drop.contact" class="mt-2 flex items-center justify-between gap-3 rounded-lg bg-steel/50 px-3 py-2 text-sm">
             <span>বুঝে নেবেন: <strong>{{ drop.contact.name || drop.contact.phone }}</strong></span>
             <CallButtons :phone="drop.contact.phone" :contact="drop.contact.card" />
         </div>
+        <p v-if="drop.receive?.missing && !drop.done" class="mt-2 rounded-lg bg-turmeric-soft px-3 py-2 text-sm font-semibold text-chili" role="status">এই ট্রিপের রিসিভার ঠিক হয়নি — দলের কাউকে ফোন করে ঠিক করুন।</p>
+
+        <details v-if="drop.receive && !drop.done && drop.booked" class="mt-2 text-sm">
+            <summary class="cursor-pointer font-semibold">রিসিভার / রাইডার বদলান</summary>
+            <form class="mt-2 space-y-2" @submit.prevent="saveReceiver">
+                <label class="block">কীভাবে নেবেন
+                    <select v-model="rv.mode" class="field mt-1">
+                        <option v-for="m in drop.receive.modes" :key="m.value" :value="m.value">{{ m.label }}</option>
+                    </select>
+                </label>
+                <label v-if="rv.mode.startsWith('team')" class="block">দলের কে নেবেন
+                    <select v-model="rv.customer_id" class="field mt-1">
+                        <option :value="null">— বাছুন —</option>
+                        <option v-for="t in drop.receive.team" :key="t.id" :value="t.id">{{ t.name }}{{ t.receiver_before ? ' (আগেও নিয়েছেন)' : '' }}</option>
+                    </select>
+                </label>
+                <template v-else>
+                    <label class="block">অফিসের যিনি নেবেন — নাম<input v-model="rv.name" type="text" maxlength="60" class="field mt-1" /></label>
+                    <label class="block">ফোন<input v-model="rv.phone" type="tel" inputmode="tel" class="field mt-1" /></label>
+                </template>
+                <button type="submit" class="btn-primary w-full" :disabled="busy">রিসিভার রাখুন</button>
+            </form>
+            <form v-if="drop.receive.riders.length > 1" class="mt-3 space-y-2 border-t border-rule pt-2" @submit.prevent="giveRider">
+                <label class="block">এই ট্রিপ অন্য ডেলিভারি ম্যানকে দিন
+                    <select v-model="riderId" class="field mt-1">
+                        <option :value="null">— বাছুন —</option>
+                        <option v-for="r in drop.receive.riders" :key="r.id" :value="r.id">{{ r.name }}</option>
+                    </select>
+                </label>
+                <button type="submit" class="btn-quiet w-full" :disabled="busy || !riderId">দিয়ে দিন</button>
+            </form>
+        </details>
 
         <!-- F95: go house by house on the map; each cook hears before he comes -->
         <RouterLink v-if="!inRound && !drop.done && (drop.booked || drop.picked)" :to="`/shahidar/round/${drop.id}`" class="btn-primary mt-3 flex items-center justify-center gap-2">
@@ -97,6 +137,22 @@ const picking = ref(null); // kitchen whose boxes are being picked up
 const handing = ref(false);
 const code = ref('');
 const cash = ref(false); // nothing is marked paid unless he ticks it
+
+// F182: who takes this trip; which rider carries it.
+const receiverShown = computed(() => props.drop.receive && (props.drop.receive.name || props.drop.receive.phone));
+const rv = ref({ mode: props.drop.receive?.mode ?? 'office_free', customer_id: props.drop.receive?.customer_id ?? null, name: props.drop.receive?.mode?.startsWith('team') ? '' : (props.drop.receive?.name ?? ''), phone: props.drop.receive?.mode?.startsWith('team') ? '' : (props.drop.receive?.phone ?? '') });
+const riderId = ref(null);
+
+async function saveReceiver() {
+    const body = { mode: rv.value.mode };
+    if (rv.value.mode.startsWith('team')) body.customer_id = rv.value.customer_id;
+    else Object.assign(body, { name: rv.value.name || null, phone: rv.value.phone || null });
+    await post('receiver', body);
+}
+
+async function giveRider() {
+    if (await post('rider', { shahidar_id: riderId.value })) riderId.value = null;
+}
 
 async function post(path, body) {
     busy.value = true;

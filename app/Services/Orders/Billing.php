@@ -38,7 +38,7 @@ class Billing
 
     public function unbilledTotal(Customer $customer): int
     {
-        return (int) $this->unbilled($customer)->sum(DB::raw('food_paisa + delivery_fee_paisa'));
+        return (int) $this->unbilled($customer)->sum(DB::raw(Order::TOTAL_SQL));
     }
 
     public function issue(Customer $customer, ?User $by = null, ?string $to = null, bool $notify = true): Bill
@@ -51,7 +51,8 @@ class Billing
                 throw ValidationException::withMessages(['customer' => 'বিল করার মতো কোনো বক্স নেই।']);
             }
             $food = (int) $orders->sum('food_paisa');
-            $delivery = (int) $orders->sum('delivery_fee_paisa');
+            // F182: the receiver's discount or share rides with delivery on the bill.
+            $delivery = (int) $orders->sum('delivery_fee_paisa') + (int) $orders->sum('receiver_paisa');
 
             $bill = Bill::create([
                 'number' => $this->nextNumber(),
@@ -165,7 +166,7 @@ class Billing
         $unbilled = Order::whereNotNull('customer_id')
             ->whereIn('status', [OrderStatus::Delivered, OrderStatus::Failed])
             ->whereNull('paid_at')->whereNull('bill_id')->where('payment_method', '!=', 'cash_to_cook')
-            ->selectRaw('customer_id, COUNT(*) AS n, SUM(food_paisa + delivery_fee_paisa) AS amount')
+            ->selectRaw('customer_id, COUNT(*) AS n, SUM(food_paisa + delivery_fee_paisa + receiver_paisa) AS amount')
             ->groupBy('customer_id')->get()->keyBy('customer_id');
 
         $ids = $open->keys()->merge($unbilled->keys())->unique();

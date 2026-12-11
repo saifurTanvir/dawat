@@ -449,6 +449,8 @@ async function onPrinted(message) {
     try {
         const { data: fresh } = await api.get('/shahidar/today');
         day.value.orders = fresh.data.orders;
+        // F182: a trip handed to another rider leaves this list.
+        if (!data.data) day.value.office_drops = fresh.data.office_drops;
         day.value.office_drops = fresh.data.office_drops;
     } catch {
         /* the next refresh brings them */
@@ -465,6 +467,8 @@ async function onDrop(data) {
     try {
         const { data: fresh } = await api.get('/shahidar/today');
         day.value.orders = fresh.data.orders;
+        // F182: a trip handed to another rider leaves this list.
+        if (!data.data) day.value.office_drops = fresh.data.office_drops;
     } catch {
         /* the next refresh brings them */
     }

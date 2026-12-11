@@ -27,6 +27,19 @@ class Company extends Model
         });
     }
 
+    /** F182: how the office takes its trips (agreed on the phone; the default needs nothing). */
+    public const RECEIVE_MODES = [
+        'office_free' => 'অফিসের কেউ নেবেন — টাকা লাগবে না',
+        'office_paid' => 'অফিসের কেউ নেবেন — দাওয়াত তাঁকে টাকা দেবে',
+        'team_discount' => 'দলের একজন নেবেন — তিনি ছাড় পাবেন',
+        'team_free' => 'দলের একজন নেবেন — ছাড় ছাড়া',
+    ];
+
+    public function receivesByTeam(): bool
+    {
+        return in_array($this->receive_mode, ['team_discount', 'team_free'], true);
+    }
+
     protected function casts(): array
     {
         return ['is_active' => 'boolean', 'location' => AsGeoPoint::class];

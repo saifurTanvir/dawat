@@ -4,6 +4,7 @@ namespace App\Services\Regular;
 
 use App\Enums\OrderStatus;
 use App\Jobs\SendOfficeDropCode;
+use App\Models\Company;
 use App\Models\Customer;
 use App\Models\Kitchen;
 use App\Models\OfficeDrop;
@@ -11,7 +12,9 @@ use App\Models\Order;
 use App\Models\Sticker;
 use App\Models\TripFare as TripFareRow;
 use App\Models\User;
+use App\Services\Delivery\OfficeReceivers;
 use App\Services\Delivery\OfficeTrips;
+use App\Services\Delivery\TripFare;
 use App\Services\Money\CustomerPrice;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Orders\BoxLabels;
@@ -47,14 +50,14 @@ class OfficeDrops
         $key = ['company_id' => $company->id, 'service_date' => $order->service_date->toDateString(), 'meal_slot' => $order->meal_slot->value];
         $drops = OfficeDrop::where('company_id', $company->id)->whereDate('service_date', $key['service_date'])->where('meal_slot', $key['meal_slot'])->orderBy('trip')->get();
         $drop = $drops->first(fn (OfficeDrop $d) => ! OfficeTrips::moving($d))
-            ?? OfficeDrop::create($key + ['trip' => (int) $drops->max('trip') + 1, 'code_hash' => $drops->firstWhere('code_hash', '!=', null)?->code_hash]);
+            ?? OfficeDrop::create($key + ['trip' => (int) $drops->max('trip') + 1, 'code_hash' => $drops->firstWhere('code_hash', '!=', null)?->code_hash, 'code' => $drops->firstWhere('code_hash', '!=', null)?->code]);
         $order->forceFill(['office_drop_id' => $drop->id])->save();
 
         if (! $drop->code_hash && $order->status === OrderStatus::Booked) {
             $code = (string) random_int(1000, 9999);
-            $drop->forceFill(['code_hash' => Hash::make($code)])->save();
+            $drop->forceFill(['code_hash' => Hash::make($code), 'code' => $code])->save();
             OfficeDrop::where('company_id', $company->id)->whereDate('service_date', $key['service_date'])->where('meal_slot', $key['meal_slot'])
-                ->whereNull('code_hash')->update(['code_hash' => $drop->code_hash]);
+                ->whereNull('code_hash')->get()->each(fn (OfficeDrop $d) => $d->forceFill(['code_hash' => $drop->code_hash, 'code' => $code])->save());
             SendOfficeDropCode::dispatch($drop->id, $code)->afterCommit();
         }
         app(OfficeTrips::class)->refresh($company, $key['service_date'], $order->meal_slot);
@@ -184,6 +187,29 @@ class OfficeDrops
             ->map(fn (OfficeDrop $drop) => self::row($drop));
     }
 
+    /** F182 @param Collection<int, Order> $orders */
+    private static function receiveRow(OfficeDrop $drop, Collection $orders): array
+    {
+        $company = $drop->company;
+        $team = $company->receivesByTeam();
+        $receiver = $team ? $drop->receiver()->with('user')->first() : null;
+        $pct = TripFare::get('receiver_pct');
+
+        return [
+            'mode' => $company->receive_mode,
+            'mode_label' => Company::RECEIVE_MODES[$company->receive_mode] ?? '',
+            'modes' => collect(Company::RECEIVE_MODES)->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values(),
+            'pct' => $pct,
+            'name' => $team ? $receiver?->user?->name : $company->receiver_name,
+            'phone' => $team ? $receiver?->user?->phone : $company->receiver_phone,
+            'customer_id' => $receiver?->id,
+            'missing' => $team && ! $receiver,
+            'team' => $orders->filter(fn (Order $o) => $o->customer && in_array($o->status, [OrderStatus::Booked, OrderStatus::Asking], true))
+                ->map(fn (Order $o) => ['id' => $o->customer_id, 'name' => $o->customer->user?->name ?: 'কর্মী', 'receiver_before' => (bool) $o->customer->is_receiver])->values(),
+            'riders' => OfficeReceivers::riders($drop),
+        ];
+    }
+
     public static function row(OfficeDrop $drop): array
     {
         $company = $drop->company;
@@ -208,6 +234,8 @@ class OfficeDrops
             'note' => $company->drop_note,
             'meal_slot' => $drop->meal_slot->value,
             'meal_slot_label' => $drop->meal_slot->label(),
+            // F182: who takes this trip, and how the office takes them.
+            'receive' => self::receiveRow($drop, $orders),
             'contact' => $company->contact ? [
                 'name' => $company->contact->name,
                 'phone' => $company->contact->phone,

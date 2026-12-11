@@ -65,7 +65,7 @@ class History
         $orders = Order::where('shahidar_id', $u->id);
         $delivered = (clone $orders)->where('status', OrderStatus::Delivered)->count();
         $failed = (clone $orders)->where('status', OrderStatus::Failed)->count();
-        $collected = (int) Order::where('collected_by', $u->id)->where('payment_method', 'cash')->whereNotNull('paid_at')->sum(\DB::raw('food_paisa + delivery_fee_paisa'));
+        $collected = (int) Order::where('collected_by', $u->id)->where('payment_method', 'cash')->whereNotNull('paid_at')->sum(\DB::raw(Order::TOTAL_SQL));
         $handed = (int) Settlement::where('shahidar_id', $u->id)->where('kind', 'shahidar')->sum('amount_paisa');
         $reviews = BoxReview::whereIn('order_id', (clone $orders)->select('id'));
         $count = (clone $reviews)->count();
@@ -89,14 +89,14 @@ class History
         $orders = Order::where(fn ($q) => $q->where('buyer_id', $u->id)->when($c, fn ($q) => $q->orWhere('customer_id', $c->id)));
         $delivered = (clone $orders)->whereIn('status', [OrderStatus::Delivered, OrderStatus::Failed]);
         $skipped = (clone $orders)->where('status', OrderStatus::Cancelled)->where('cancelled_by', 'customer')->count();
-        $owed = (int) (clone $delivered)->whereNull('paid_at')->where('payment_method', '!=', 'cash_to_cook')->sum(\DB::raw('food_paisa + delivery_fee_paisa'));
+        $owed = (int) (clone $delivered)->whereNull('paid_at')->where('payment_method', '!=', 'cash_to_cook')->sum(\DB::raw(Order::TOTAL_SQL));
         $billDue = $c ? (int) $c->bills()->whereIn('status', ['open', 'partial'])->get()->sum(fn ($b) => $b->duePaisa()) : 0;
 
         return [
             ['label' => 'বক্স', 'value' => $this->bn((clone $orders)->count())],
             ['label' => 'পৌঁছেছে', 'value' => $this->bn((clone $orders)->where('status', OrderStatus::Delivered)->count())],
             ['label' => '"আজ লাগবে না"', 'value' => $this->bn($skipped)],
-            ['label' => 'মোট খাবার', 'value' => $this->tk((int) (clone $delivered)->sum(\DB::raw('food_paisa + delivery_fee_paisa')))],
+            ['label' => 'মোট খাবার', 'value' => $this->tk((int) (clone $delivered)->sum(\DB::raw(Order::TOTAL_SQL)))],
             ['label' => 'বাকি', 'value' => $this->tk($owed), 'hint' => $billDue ? 'এর মধ্যে বিলে '.$this->tk($billDue) : null],
             ['label' => 'রিভিউ দিয়েছেন', 'value' => $this->bn(BoxReview::where('user_id', $u->id)->count())],
         ];
