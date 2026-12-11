@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Artisan;
  */
 class DemoTraining extends Command
 {
-    protected $signature = 'demo:training {scenario : ops, cx or delivery} {--keep : add to what is there instead of wiping first}';
+    protected $signature = 'demo:training {scenario : ops, cx, delivery or journey} {--keep : add to what is there instead of wiping first} {--night : journey only: the menus for tomorrow close, customers told} {--morning : journey only: the night passes — tomorrow becomes today, menus posted, boxes booked}';
 
     protected $description = 'Staging only: wipe and fill the database with pretend data for training one team';
 
@@ -28,6 +28,20 @@ class DemoTraining extends Command
             $this->error('Scenario must be one of: '.implode(', ', array_keys(TrainingDemo::SCENARIOS)));
 
             return self::FAILURE;
+        }
+        if ($this->option('night')) {
+            $this->info('রাত: '.$demo->night().' জন গ্রাহককে কালকের খাবার আর দাম জানানো হলো।');
+
+            return self::SUCCESS;
+        }
+        if ($this->option('morning')) {
+            $out = $demo->nextMorning();
+            $this->info("সকাল: {$out['posts']}টা পোস্ট, {$out['boxes']}টা বক্স বুক।");
+            foreach ($out['drops'] as $line) {
+                $this->line('  '.$line);
+            }
+
+            return self::SUCCESS;
         }
         if (! $this->option('keep')) {
             $this->info('Wiping the database…');

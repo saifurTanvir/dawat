@@ -8,18 +8,22 @@ use App\Enums\CustomerStatus;
 use App\Enums\KitchenStatus;
 use App\Enums\MealSlot;
 use App\Enums\OrderStatus;
+use App\Enums\PostStatus;
 use App\Enums\ShahidarApplicationStatus;
 use App\Enums\UserStatus;
+use App\Models\AppNotification;
 use App\Models\Area;
 use App\Models\CallRequest;
 use App\Models\Company;
 use App\Models\CookMenu;
 use App\Models\Customer;
+use App\Models\GuestMeal;
 use App\Models\Kitchen;
 use App\Models\KitchenServeDay;
 use App\Models\MealChoice;
 use App\Models\OfficeDrop;
 use App\Models\Order;
+use App\Models\Post;
 use App\Models\Remark;
 use App\Models\ShahidarApplication;
 use App\Models\User;
@@ -28,10 +32,12 @@ use App\Services\Delivery\OfficeReceivers;
 use App\Services\Kitchens\CookActions;
 use App\Services\Kitchens\CookDay;
 use App\Services\Orders\BookingPlanner;
+use App\Services\Regular\CustomerDay;
 use App\Support\Geo\GeoPoint;
 use App\Support\Roles;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Spatie\Permission\Models\Role;
 
@@ -52,6 +58,7 @@ class TrainingDemo
         'ops' => 'অপারেশন ম্যানেজার',
         'cx' => 'কাস্টমার এক্সপেরিয়েন্স',
         'delivery' => 'ডেলিভারি ম্যান',
+        'journey' => 'একদিনের পুরো জার্নি (ভিডিও)',
     ];
 
     /** Five pretend offices round Badda: name, lat, lng, area slug, how they take the boxes. */
@@ -103,7 +110,7 @@ class TrainingDemo
         if (app()->isProduction()) {
             throw new RuntimeException('Training demo data never goes on production.');
         }
-        $this->team($scenario === 'delivery' ? 2 : 3);
+        $this->team($scenario === 'ops' || $scenario === 'cx' ? 3 : 2);
         $this->{$scenario}();
 
         return ['sheet' => $this->sheet, 'codes' => $this->codes];
@@ -253,6 +260,134 @@ class TrainingDemo
         $this->sheet[] = ['গ্রাহক', $this->span('018', 1), $skip->user->phone.' কাল নেবেন না · '.$quit->user->phone.' বন্ধ করতে চান · '.$this->last('018').' জোড়া বাকি · অন্যরা ফোন করার তালিকায়'];
     }
 
+    // ── One whole day, for the owner's video (F187): the evening before, nothing sent yet ──
+
+    private function journey(): void
+    {
+        $tomorrow = CookDay::now()->addDay()->toDateString();
+        [$an, $alat, $alng, $aslug] = self::OFFICES[0];
+        [$bn, $blat, $blng, $bslug] = self::OFFICES[1];
+        $a = $this->office($an, $alat, $alng, $aslug, 'office_free');
+        $b = $this->office($bn, $blat, $blng, $bslug, 'team_discount');
+        // Office A's receiver is not settled yet: Customer Experience calls and sets it.
+        $a->forceFill(['receiver_name' => null, 'receiver_phone' => null])->save();
+        $cooksAt = $this->at('017');
+        $k1 = $this->cook($a->location, 0, 7);
+        $k2 = $this->cook($a->location, 1, 7);
+        $k3 = $this->cook($b->location, 2, 8);
+        $k4 = $this->cook(GeoPoint::make(23.7840, 90.4230), 3, 6); // lunch and dinner
+        $k5 = $this->cook(GeoPoint::make(23.7905, 90.4300), 4, 4); // will say "কাল দেব না"
+        $people = $this->at('018');
+        // Office A: 5 people paying cash at the office; Office B: 12 plates (two trips), weekly bill.
+        foreach (range(0, 4) as $n) {
+            $this->pair($this->customer($a->area_id, $a, null, [MealSlot::Lunch], 1, billing: 'each'), $n < 3 ? $k1 : $k2, $this->riders[0]);
+        }
+        foreach (range(0, 10) as $n) {
+            $c = $this->customer($b->area_id, $b, null, [MealSlot::Lunch], $n === 0 ? 2 : 1, billing: 'weekly');
+            $this->pair($c, $n < 7 ? $k3 : ($n < 9 ? $k2 : $k1), $this->riders[1]);
+        }
+        $h1 = $this->customer($k4->area_id, null, GeoPoint::make(23.7832, 90.4255), [MealSlot::Lunch, MealSlot::Dinner], 1, billing: 'each');
+        $this->pair($h1, $k4, $this->riders[0]);
+        $h2 = $this->customer($k5->area_id, null, GeoPoint::make(23.7915, 90.4280), [MealSlot::Lunch], 1, billing: 'each');
+        $this->pair($h2, $k5, $this->riders[0]);
+        $this->sheet[] = ['গৃহিণী', $this->span('017', $cooksAt), '১–৩ শুধু দুপুর, ৪ দুপুর আর রাত, ৫ "কাল দেব না" বলবেন'];
+        $this->sheet[] = ['গ্রাহক', $this->span('018', $people), 'অফিস ক: নগদ · অফিস খ: সাপ্তাহিক বিল (১২ প্লেট) · ২ বাসা'];
+
+        // Today's lunch already went out (so tonight's prices are her last ones); nothing for tomorrow yet.
+        // Today's lunch (and the home dinner) went out already: delivered; cash ones paid by bKash, the office on its weekly bill.
+        $this->publishToday();
+        $done = now()->setTime(13, 10);
+        foreach (Order::with('customer')->get() as $o) {
+            $o->forceFill(['status' => OrderStatus::Delivered, 'ready_at' => $done->copy()->subHour(), 'picked_at' => $done->copy()->subMinutes(40), 'delivered_at' => $done,
+                'paid_at' => $o->customer?->billing === 'each' ? $done : null, 'payment_method' => $o->customer?->billing === 'each' ? 'bkash' : $o->payment_method])->save();
+        }
+        OfficeDrop::query()->update(['delivered_at' => $done]);
+
+        // People Customer Experience calls tonight.
+        $cx = User::where('email', 'cx1@dawat.test')->first();
+        foreach ([
+            ['নতুন গ্রাহক — উত্তর বাড্ডার অফিসে দুপুরের খাবার চান (সবুজ সফটওয়্যার)', 'messenger'],
+            ['নতুন গ্রাহক — বাড্ডা অফিস, দাম জানতে চান', 'comment'],
+            ['নতুন গ্রাহক — বাড্ডা, বাসায় দুপুরের খাবার', 'whatsapp'],
+        ] as $i => [$reason, $source]) {
+            $this->call(['phone' => $this->phone('018'), 'name' => ['ইমন', 'রুবিনা', 'জাহিদ'][$i], 'reason' => $reason, 'source' => $source,
+                'status' => CallRequestStatus::Pending, 'created_by' => $this->admin->id]);
+        }
+        $this->sheet[] = ['নতুন লিড', $this->span('018', $this->at('018') - 3), 'ইমন রাজি হবেন · রুবিনা "এখন না" · জাহিদ ফোন ধরবেন না'];
+        $this->remark($h1->user, 'রাতে কম তেলের খাবার চেয়েছিলেন — গৃহিণীকে বলা আছে।', null, $cx);
+        AppNotification::query()->delete(); // the video starts with empty bells
+    }
+
+    /** F187: the evening's end — tomorrow's menus closed and every regular customer told the dish and price. */
+    public function night(): int
+    {
+        if (app()->isProduction()) {
+            throw new RuntimeException('Never on production.');
+        }
+        app(CookDay::class)->closeMenus();
+
+        return app(CookDay::class)->tellCustomers(CookDay::now()->addDay()->toDateString());
+    }
+
+    /**
+     * F187: "রাত পেরিয়ে সকাল" for the video — what was said for tomorrow becomes today's, then
+     * what the night and the morning do on their own: cooks off today tell their customers,
+     * tomorrow's menus close, and the menus are posted and boxes booked.
+     *
+     * @return array{boxes: int, posts: int, drops: list<string>}
+     */
+    public function nextMorning(): array
+    {
+        if (app()->isProduction()) {
+            throw new RuntimeException('Never on production.');
+        }
+        $today = BookingPlanner::today();
+        $tomorrow = CookDay::now()->addDay()->toDateString();
+        app(CookDay::class)->closeMenus();
+        $yesterday = CookDay::now()->subDay()->toDateString();
+        DB::transaction(function () use ($today, $tomorrow, $yesterday) {
+            // What happened today becomes yesterday.
+            Order::whereDate('service_date', $today)->update(['service_date' => $yesterday]);
+            OfficeDrop::whereDate('service_date', $today)->update(['service_date' => $yesterday]);
+            CookMenu::whereDate('date', $today)->update(['date' => $yesterday]);
+            MealChoice::whereDate('service_date', $today)->update(['service_date' => $yesterday]);
+            KitchenServeDay::whereDate('date', $today)->update(['date' => $yesterday]);
+            Post::query()->update(['published_at' => now()->subDay(), 'status' => PostStatus::Expired]);
+            CookMenu::whereDate('date', $tomorrow)->update(['date' => $today]);
+            MealChoice::whereDate('service_date', $tomorrow)->update(['service_date' => $today]);
+            KitchenServeDay::whereDate('date', $tomorrow)->update(['date' => $today]);
+            GuestMeal::whereDate('service_date', $tomorrow)->update(['service_date' => $today]);
+        });
+        app(CookDay::class)->applyDaysOff();
+        app(CustomerDay::class)->applyMidnight();
+        $n = 0;
+        foreach (Kitchen::where('status', KitchenStatus::Approved)->orderBy('id')->get() as $k) {
+            if (! CookDay::serving($k, $today)) {
+                continue;
+            }
+            foreach ([MealSlot::Lunch, MealSlot::Dinner] as $slot) {
+                if (app(BookingPlanner::class)->expected($k, $slot)->isEmpty()) {
+                    continue;
+                }
+                $menu = CookMenu::for($k, $today, $slot) ?? new CookMenu(['kitchen_id' => $k->id, 'date' => $today, 'meal_slot' => $slot, 'title' => CookDay::AUTO_TITLE, 'price_paisa' => (int) CookDay::price($k, $slot), 'auto' => true]);
+                $n += app(CookDay::class)->publishMenu($menu, $k)->exists ? 1 : 0;
+            }
+        }
+        // A team-received office: one person on each trip takes the boxes (and gets the discount).
+        foreach (OfficeDrop::whereDate('service_date', $today)->with('company')->get() as $drop) {
+            if ($drop->company->receivesByTeam() && ! $drop->receiver_customer_id) {
+                $first = $drop->orders()->whereIn('status', [OrderStatus::Booked, OrderStatus::Asking])->orderBy('id')->first();
+                if ($first) {
+                    app(OfficeReceivers::class)->set($drop, ['mode' => $drop->company->receive_mode, 'customer_id' => $first->customer_id]);
+                }
+            }
+        }
+        $drops = OfficeDrop::whereDate('service_date', $today)->with('company')->orderBy('company_id')->orderBy('trip')->get()
+            ->map(fn (OfficeDrop $d) => $d->company->name.' · ট্রিপ '.$d->trip.' — কোড '.$d->code.($d->receiver_customer_id ? ' · রিসিভার '.Customer::find($d->receiver_customer_id)?->user?->name.' ('.Customer::find($d->receiver_customer_id)?->user?->phone.')' : ''))->all();
+
+        return ['boxes' => Order::whereDate('service_date', $today)->count(), 'posts' => $n, 'drops' => $drops];
+    }
+
     // ── Delivery man: three trips each, set by the Operation Head with a notification ──
 
     private function delivery(): void
@@ -362,7 +497,7 @@ class TrainingDemo
         $u = $this->person('017', $name, null, Roles::COOK);
         $k = new Kitchen;
         $k->forceFill([
-            'user_id' => $u->id, 'display_name' => "{$name}র রান্নাঘর", 'area_id' => $this->areaAt($at)->id,
+            'user_id' => $u->id, 'display_name' => $name.(preg_match('/[\x{09BE}-\x{09CC}]$/u', $name) ? 'র' : 'ের').' রান্নাঘর', 'area_id' => $this->areaAt($at)->id,
             'pickup_address' => 'বাসা '.(10 + $i).', রোড '.(2 + $i % 7).', বাড্ডা', 'daily_plates' => $plates,
             'allow_call' => true, 'allow_message' => true, 'allow_comment' => true, 'status' => KitchenStatus::Pending,
         ]);

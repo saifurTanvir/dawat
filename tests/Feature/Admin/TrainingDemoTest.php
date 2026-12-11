@@ -9,6 +9,7 @@ use App\Filament\Resources\CallRequests\CallRequestResource;
 use App\Models\AppNotification;
 use App\Models\CallRequest;
 use App\Models\Company;
+use App\Models\CookMenu;
 use App\Models\Customer;
 use App\Models\Kitchen;
 use App\Models\KitchenServeDay;
@@ -18,6 +19,7 @@ use App\Models\Order;
 use App\Models\Remark;
 use App\Models\User;
 use App\Services\Delivery\Dispatch;
+use App\Services\Kitchens\CookDay;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Training\TrainingDemo;
 use Database\Seeders\DatabaseSeeder;
@@ -119,6 +121,25 @@ class TrainingDemoTest extends TestCase
         $this->postJson("/api/v1/shahidar/orders/{$home->id}/pickup")->assertOk();
         $this->postJson("/api/v1/shahidar/orders/{$home->id}/deliver", ['code' => $home->fresh()->delivery_code])->assertOk();
         $this->assertSame(9, Order::where('shahidar_id', $rider->id)->where('status', OrderStatus::Delivered)->count());
+    }
+
+    /** F187: the owner's one-day video — the evening before, the night, the morning. */
+    public function test_journey_runs_from_the_evening_to_booked_trips(): void
+    {
+        $this->artisan('demo:training', ['scenario' => 'journey', '--keep' => true])->assertSuccessful();
+        $this->assertSame(0, AppNotification::count());
+        $this->assertSame(0, Order::whereDate('service_date', BookingPlanner::today())->where('status', '!=', OrderStatus::Delivered)->count());
+        $tomorrow = CookDay::now()->addDay()->toDateString();
+        CookMenu::create(['kitchen_id' => Kitchen::orderBy('id')->value('id'), 'date' => $tomorrow, 'meal_slot' => 'lunch', 'title' => 'ভাত, ডাল', 'price_paisa' => 15000]);
+
+        $this->artisan('demo:training', ['scenario' => 'journey', '--night' => true])->assertSuccessful();
+        $this->assertTrue(AppNotification::where('title', 'like', 'কাল দুপুর%')->exists());
+
+        $this->artisan('demo:training', ['scenario' => 'journey', '--morning' => true])->assertSuccessful();
+        $today = Order::whereDate('service_date', BookingPlanner::today())->get();
+        $this->assertGreaterThanOrEqual(17, $today->where('status', OrderStatus::Booked)->count());
+        $this->assertSame(3, OfficeDrop::whereDate('service_date', BookingPlanner::today())->count()); // A: 1 trip, B: 2
+        $this->assertSame(0, OfficeDrop::whereDate('service_date', BookingPlanner::today())->whereHas('company', fn ($q) => $q->where('receive_mode', 'team_discount'))->whereNull('receiver_customer_id')->count());
     }
 
     public function test_never_on_production(): void
