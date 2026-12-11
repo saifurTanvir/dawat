@@ -16,3 +16,5 @@ pip install playwright        # Chrome আলাদা লাগে: CHROME=/pat
 বাংলা বর্ণনা: Microsoft-এর `bn-BD-NabanitaNeural` কণ্ঠ (`pip install edge-tts soundfile`; `speech.platform.bing.com`
 অনুমতি লাগে; প্রক্সির পেছনে `SSL_CERT_FILE` দিন)। অন্য কণ্ঠ: `NARRATOR=bn-BD-PradeepNeural`। আগে `dry.sh` (সব বর্ণনা
 একবার বানিয়ে রাখে), তারপর `record.sh`; `mix.py` প্রতিটা বর্ণনা ঠিক সময়ে ক্লিপের নিচে বসায়।
+
+আলাদা ভূমিকার ভিডিও: পুরো দিন রেকর্ড হওয়ার পর `python3 roles.py` — প্রত্যেকের অংশ কেটে শুরু আর শেষে কণ্ঠসহ কার্ড ("কী করবেন / কী করবেন না", `roles.json`)। ফল `roles/*.mp4`।
