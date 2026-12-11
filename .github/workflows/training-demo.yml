@@ -1,0 +1,59 @@
+name: Training demo (staging)
+
+# F185 (owner, 11 Dec): wipe staging and fill it with one training set —
+#   ops      অপারেশন ম্যানেজার: 5 offices × 10 people, every kind of trip, nothing assigned yet
+#   cx       কাস্টমার এক্সপেরিয়েন্স: people to call, customers and cooks saying "no"
+#   delivery ডেলিভারি ম্যান: 3 trips each, set by the Operation Head with a notification
+# Never touches production: runs only in /var/www/dawat-staging, and the command refuses
+# unless APP_ENV is staging. The logins and office codes are in the run's summary.
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: which training
+        type: choice
+        options: [ops, cx, delivery]
+        default: ops
+
+concurrency:
+  group: staging-qa
+  cancel-in-progress: false
+
+jobs:
+  demo:
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 15
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      SCENARIO: ${{ inputs.scenario }}
+    steps:
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          key="$(printf '%s' "$DEPLOY_SSH_KEY" | tr -d '\r')"
+          case "$key" in
+            *"-----BEGIN"*) printf '%s\n' "$key" > ~/.ssh/deploy_key ;;
+            *) printf '%s' "$key" | tr -d ' \n' | base64 -d > ~/.ssh/deploy_key 2>/dev/null || true ;;
+          esac
+          chmod 600 ~/.ssh/deploy_key
+          if [ -n "$DEPLOY_KNOWN_HOSTS" ]; then printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts; else ssh-keyscan -p "$DEPLOY_PORT" -H "$DEPLOY_HOST" > ~/.ssh/known_hosts; fi
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Fill staging
+        run: |
+          set -o pipefail
+          case "$SCENARIO" in ops|cx|delivery) ;; *) echo "unknown scenario"; exit 1 ;; esac
+          ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd /var/www/dawat-staging/current && grep -q '^APP_ENV=staging' .env && php -d memory_limit=512M artisan demo:training $SCENARIO" | tee out.txt
+          {
+            echo "### ট্রেনিং ডেমো: $SCENARIO (staging.dawat.cloud)"
+            echo '```'
+            cat out.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

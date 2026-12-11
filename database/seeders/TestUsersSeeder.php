@@ -14,7 +14,7 @@ use RuntimeException;
 
 /**
  * Owner's test numbers (3 Dec): cooks 0170000000x, customers 0180000000x, area
- * managers 0160000000x, admin 01300000001 — counting up from 1.
+ * managers (delivery) 0140000000x (owner, 11 Dec), admin 01300000001 — counting up from 1.
  *
  * One login per role for trying the app by hand:
  *   php artisan db:seed --class=TestUsersSeeder
@@ -67,7 +67,7 @@ class TestUsersSeeder extends Seeder
             'status' => KitchenStatus::Pending,
         ]);
 
-        $shahidar = $this->user('01600000001', 'করিম (এলাকা ম্যানেজার)', Roles::SHAHIDAR, 'shahidar@dawat.test');
+        $shahidar = $this->user('01400000001', 'করিম (এলাকা ম্যানেজার)', Roles::SHAHIDAR, 'shahidar@dawat.test');
         $shahidar->shahidarAreas()->syncWithoutDetaching([$area->id]);
 
         $this->user('01800000018', 'টেস্ট ক্রেতা', Roles::BUYER, 'buyer@dawat.test');
@@ -77,7 +77,7 @@ class TestUsersSeeder extends Seeder
             ['cook (অনুমোদিত)', '01700000001', 'cook@dawat.test', self::PASSWORD],
             ['cook ২ (অনুমোদিত)', '01700000002', 'cook2@dawat.test', self::PASSWORD],
             ['cook (অপেক্ষমাণ)', '01700000006', 'pending-cook@dawat.test', self::PASSWORD],
-            ['area manager', '01600000001', 'shahidar@dawat.test', self::PASSWORD],
+            ['area manager', '01400000001', 'shahidar@dawat.test', self::PASSWORD],
             ['buyer', '01800000018', 'buyer@dawat.test', self::PASSWORD],
         ]);
     }

@@ -7,6 +7,8 @@ use App\Enums\OrderStatus;
 use App\Models\OfficeDrop;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\Orders\BookingPlanner;
+use App\Services\Push\Push;
 use App\Support\Roles;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -84,11 +86,14 @@ class Dispatch
         }
         $mine = $by->canUseFeature('dispatch') && ! $by->isAdmin(); // admins set trips without earning
 
-        return DB::transaction(function () use ($kind, $id, $rider, $by, $mine) {
+        $n = DB::transaction(function () use ($kind, $id, $rider, $by, $mine, &$notice) {
             if ($kind === 'office') {
                 $drop = OfficeDrop::with('company')->findOrFail((int) $id);
+                $before = Order::where('office_drop_id', $drop->id)->whereIn('status', [OrderStatus::Asking, OrderStatus::Booked])->pluck('shahidar_id');
                 $this->receivers->rider($drop, $rider); // checks the area and that it hasn't left
                 $ids = Order::where('office_drop_id', $drop->id)->whereIn('status', [OrderStatus::Asking, OrderStatus::Booked])->pluck('id');
+                $notice = ['what' => $drop->company?->name.' · ট্রিপ '.Order::banglaDigits((string) $drop->trip), 'slot' => $drop->meal_slot,
+                    'date' => $drop->service_date->toDateString(), 'tag' => 'trip-'.$drop->id, 'before' => $before];
             } elseif ($kind === 'order') {
                 $order = Order::with('kitchen')->findOrFail((int) $id);
                 if (! in_array($order->status, [OrderStatus::Asking, OrderStatus::Booked], true) || $order->office_drop_id) {
@@ -97,14 +102,39 @@ class Dispatch
                 if (! $rider->isShahidar() || ! $rider->shahidarAreas()->whereKey($order->kitchen?->area_id)->exists()) {
                     throw ValidationException::withMessages(['rider' => 'উনি এই এলাকার ডেলিভারি ম্যান নন।']);
                 }
+                $notice = ['what' => ($order->recipient()?->name ?: 'বাসার বক্স').' · বাসা', 'slot' => $order->meal_slot,
+                    'date' => $order->service_date->toDateString(), 'tag' => 'trip-order-'.$order->id, 'before' => collect([$order->shahidar_id])];
                 $order->forceFill(['shahidar_id' => $rider->id])->save();
                 $ids = collect([$order->id]);
             } else {
                 throw ValidationException::withMessages(['rider' => 'ট্রিপটা পাওয়া যায়নি।']);
             }
             Order::whereIn('id', $ids)->update(['ops_head_id' => $mine ? $by->id : null, 'dispatched_at' => now()]);
+            $notice['plates'] = (int) Order::whereIn('id', $ids)->sum('plates');
+            $notice['kitchens'] = Order::whereIn('id', $ids)->distinct()->count('kitchen_id');
 
             return $ids->count();
         });
+        $this->tell($rider, $by, $notice ?? []);
+
+        return $n;
+    }
+
+    /**
+     * F185 (owner, 11 Dec): the delivery man hears at once that a trip is his — a phone
+     * notification and the bell in his app; one who had it before hears it moved.
+     */
+    private function tell(User $rider, User $by, array $n): void
+    {
+        if (! $n) {
+            return;
+        }
+        $bn = fn (int $x) => Order::banglaDigits((string) $x);
+        $day = $n['date'] === BookingPlanner::today() ? 'আজ' : 'কাল';
+        Push::toUser($rider, '🛵 আপনার ট্রিপ: '.$n['what'],
+            $day.' '.$n['slot']->label().' · '.$bn($n['plates']).' প্লেট · '.$bn($n['kitchens']).'টা গৃহিণীর বাসা থেকে তুলবেন। দিয়েছেন '.$by->name.'।',
+            '/shahidar', $n['tag']);
+        $n['before']->filter()->unique()->reject(fn ($id) => (int) $id === $rider->id)
+            ->each(fn ($id) => Push::toUser((int) $id, 'ট্রিপ বদলেছে: '.$n['what'], 'এই ট্রিপ এখন '.$rider->name.' নেবেন — আপনাকে আর যেতে হবে না।', '/shahidar', $n['tag']));
     }
 }

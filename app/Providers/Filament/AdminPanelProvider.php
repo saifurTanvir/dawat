@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Support\EnglishSearch;
 use App\Filament\Support\LetterAvatars;
@@ -60,7 +61,7 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(PanelsRenderHook::BODY_START, fn () => view('filament.staff-view-bar'))
             // F62: map + address search for the home-location box.
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('filament.location-assets'))
-            ->login()
+            ->login(Login::class)
             ->brandName('দাওয়াত অ্যাডমিন')
             ->brandLogo(asset('brand/wordmark.png'))
             ->brandLogoHeight('2.25rem')

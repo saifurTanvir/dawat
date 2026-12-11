@@ -8,6 +8,7 @@ use App\Enums\MealSlot;
 use App\Enums\OrderStatus;
 use App\Filament\Pages\DispatchPage;
 use App\Filament\Pages\OpsHeadIncomePage;
+use App\Models\AppNotification;
 use App\Models\AppSetting;
 use App\Models\Area;
 use App\Models\Company;
@@ -118,6 +119,19 @@ class OperationHeadTest extends TestCase
         $this->assertSame($this->riderB->id, $box->shahidar_id);
         $this->assertSame($this->head->id, $box->ops_head_id);
         $this->assertTrue(app(Dispatch::class)->trips('2026-11-24')[0]['confirmed']);
+    }
+
+    /** F185 (owner, 11 Dec): the delivery man hears it at once; the one who had it hears it moved. */
+    public function test_the_rider_is_notified_and_the_old_one_told(): void
+    {
+        $box = $this->officeBox(3);
+        app(Dispatch::class)->assign($this->head, 'office:'.$box->office_drop_id, $this->riderB->id);
+
+        $new = AppNotification::where('user_id', $this->riderB->id)->sole();
+        $this->assertStringContainsString('GP House', $new->title);
+        $this->assertStringContainsString('৩ প্লেট', $new->body);
+        $this->assertSame('/shahidar', $new->url);
+        $this->assertStringContainsString('রহিম', AppNotification::where('user_id', $this->riderA->id)->sole()->body);
     }
 
     public function test_a_rider_from_another_area_is_refused(): void
