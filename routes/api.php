@@ -238,6 +238,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::post('/drops/{drop}/return/stops/{stop}/later', [ShahidarDropController::class, 'later'])->name('drops.return.later');
             Route::post('/drops/{drop}/return/stops/{stop}/done', [ShahidarDropController::class, 'returned'])->name('drops.return.done');
             Route::post('/drops/{drop}/deliver', [ShahidarDropController::class, 'deliver'])->middleware('throttle:otp')->name('drops.deliver');
+            Route::post('/drops/{drop}/receiver', [ShahidarDropController::class, 'receiver'])->middleware('throttle:comments')->name('drops.receiver'); // F182
+            Route::post('/drops/{drop}/rider', [ShahidarDropController::class, 'rider'])->middleware('throttle:comments')->name('drops.rider');
             Route::post('/orders/{order}/deliver', [ShahidarController::class, 'deliver'])->middleware('throttle:otp')->name('orders.deliver');
             Route::post('/orders/{order}/fail', [ShahidarController::class, 'fail'])->name('orders.fail');
             Route::post('/orders/{order}/paid', [ShahidarController::class, 'paid'])->name('orders.paid');

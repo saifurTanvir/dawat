@@ -80,7 +80,7 @@ class Settlements
     public function shahidarCash(): Collection
     {
         $rows = Order::whereNotNull('paid_at')->where('payment_method', 'cash')->whereNull('shahidar_settlement_id')
-            ->selectRaw('collected_by, COUNT(*) AS n, SUM(food_paisa + delivery_fee_paisa) AS cash')
+            ->selectRaw('collected_by, COUNT(*) AS n, SUM(food_paisa + delivery_fee_paisa + receiver_paisa) AS cash')
             ->groupBy('collected_by')->get()->keyBy('collected_by');
         $paid = $this->cookPayoutsQuery()->selectRaw('cash_from_shahidar_id, SUM(amount_paisa) AS paid')
             ->groupBy('cash_from_shahidar_id')->pluck('paid', 'cash_from_shahidar_id');
@@ -136,7 +136,7 @@ class Settlements
     public function cashHeldBy(User $shahidar): int
     {
         $collected = (int) Order::whereNotNull('paid_at')->where('collected_by', $shahidar->id)
-            ->whereNull('shahidar_settlement_id')->sum(DB::raw('food_paisa + delivery_fee_paisa'));
+            ->whereNull('shahidar_settlement_id')->sum(DB::raw(Order::TOTAL_SQL));
 
         return $collected - (int) $this->cookPayoutsQuery()->where('cash_from_shahidar_id', $shahidar->id)->sum('amount_paisa');
     }

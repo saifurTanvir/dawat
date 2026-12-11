@@ -134,6 +134,9 @@ class CustomerResource extends Resource
             Textarea::make('note')->label('খাবার নিয়ে কিছু (ঝাল কম, ডায়াবেটিস…)')->maxLength(300)->rows(2),
             Select::make('billing')->label('টাকা কীভাবে দেবেন')->options(Customer::BILLING_LABELS)->default('each')->required()->native(false)
                 ->helperText('সাপ্তাহিক বিল: প্রতি শনিবার সকালে আগের সপ্তাহের বিল। মাসিক: মাসের ১ তারিখে। বিলের গ্রাহকের কাছে এলাকা ম্যানেজার টাকা নেবেন না।'),
+            // F182
+            Toggle::make('is_receiver')->label('অফিসের ট্রিপ বুঝে নেন (রিসিভার)')
+                ->helperText('অফিস "দলের একজন নেবেন" হলে প্রতি ট্রিপে এমন কেউ থাকলে তিনিই রিসিভার হন।'),
         ];
     }
 
@@ -184,6 +187,7 @@ class CustomerResource extends Resource
             'max_price_paisa' => filled($data['max_price_taka'] ?? null) ? (int) $data['max_price_taka'] * 100 : null,
             'weekdays' => array_map('intval', array_values($data['weekdays'] ?? [])),
             'billing' => array_key_exists($data['billing'] ?? '', Customer::BILLING_LABELS) ? $data['billing'] : 'each',
+            'is_receiver' => (bool) ($data['is_receiver'] ?? false),
         ];
     }
 

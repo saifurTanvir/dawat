@@ -34,7 +34,7 @@ class CookedLatelyController extends Controller
                 ->whereHas('post.images')
                 ->latest('delivered_at')
                 ->limit(300)
-                ->get(['id', 'post_id', 'food_paisa', 'delivery_fee_paisa', 'plates', 'service_date', 'delivered_at']);
+                ->get(['id', 'post_id', 'food_paisa', 'delivery_fee_paisa', 'receiver_paisa', 'plates', 'service_date', 'delivered_at']);
 
             $posts = Post::whereIn('id', $orders->pluck('post_id')->unique())
                 ->with(['images' => fn ($q) => $q->orderBy('sort_order'), 'kitchen.area'])->get()->keyBy('id');

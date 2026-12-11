@@ -157,8 +157,8 @@ class OfficeTripsTest extends TestCase
     {
         $this->actingAs($this->admin);
         Livewire::test(DeliveryFeesPage::class)->assertOk()
-            ->callAction('tripFare', ['base' => 50, 'per_km' => 25, 'per_stop' => 5, 'first_leg_max_m' => 800, 'min' => 90, 'max' => 250, 'trip_plates' => 8])
+            ->callAction('tripFare', ['base' => 50, 'per_km' => 25, 'per_stop' => 5, 'first_leg_max_m' => 800, 'min' => 90, 'max' => 250, 'trip_plates' => 8, 'receiver_pct' => 15])
             ->assertHasNoActionErrors();
-        $this->assertSame(['base' => 5000, 'per_km' => 2500, 'per_stop' => 500, 'first_leg_max_m' => 800, 'min' => 9000, 'max' => 25000, 'trip_plates' => 8], TripFare::settings());
+        $this->assertSame(['base' => 5000, 'per_km' => 2500, 'per_stop' => 500, 'first_leg_max_m' => 800, 'min' => 9000, 'max' => 25000, 'trip_plates' => 8, 'receiver_pct' => 15], TripFare::settings());
     }
 }

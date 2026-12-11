@@ -3,15 +3,21 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\Company;
 use App\Models\Kitchen;
 use App\Models\OfficeDrop;
+use App\Models\Order;
 use App\Models\RoundStop;
+use App\Models\User;
+use App\Services\Delivery\OfficeReceivers;
+use App\Services\Push\Push;
 use App\Services\Regular\OfficeDrops;
 use App\Services\Regular\OfficeRounds;
 use App\Support\BnDate;
 use App\Support\Geo\GeoPoint;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /** F68: a shahidar's office drops — pick up a cook's boxes together, hand the drop over once. */
 class ShahidarDropController extends Controller
@@ -78,6 +84,35 @@ class ShahidarDropController extends Controller
             'data' => $rounds->forShahidar($drop, $request->user(), OfficeRounds::RETURN),
             'message' => $stop->kitchen->display_name.': বক্স'.$paid.' দেওয়া লেখা হলো — উনি অ্যাপে নিশ্চিত করবেন।',
         ]);
+    }
+
+    /** F182: POST /api/v1/shahidar/drops/{drop}/receiver {mode, customer_id?, name?, phone?} — who takes this trip. */
+    public function receiver(Request $request, OfficeDrop $drop, OfficeReceivers $receivers): JsonResponse
+    {
+        abort_unless(OfficeReceivers::may($request->user(), $drop), 404);
+        $data = $request->validate([
+            'mode' => ['required', Rule::in(array_keys(Company::RECEIVE_MODES))],
+            'customer_id' => ['nullable', 'integer'],
+            'name' => ['nullable', 'string', 'max:60'],
+            'phone' => ['nullable', 'string', 'max:20'],
+        ]);
+        $receivers->set($drop->load('company'), $data);
+
+        return $this->done($request, $drop, 'রিসিভার ঠিক হলো — কোড ওনার কাছে গেছে।');
+    }
+
+    /** F182: POST /api/v1/shahidar/drops/{drop}/rider {shahidar_id} — another delivery man carries this trip. */
+    public function rider(Request $request, OfficeDrop $drop, OfficeReceivers $receivers): JsonResponse
+    {
+        abort_unless(OfficeReceivers::may($request->user(), $drop), 404);
+        $data = $request->validate(['shahidar_id' => ['required', 'integer']]);
+        $rider = User::findOrFail($data['shahidar_id']);
+        $n = $receivers->rider($drop->load('company'), $rider);
+        Push::toUser($rider, 'নতুন অফিস ট্রিপ', $drop->company->name.' — '.Order::banglaDigits((string) $n).'টা বক্স আপনাকে দেওয়া হলো।', '/shahidar', 'trip-'.$drop->id);
+
+        $row = $this->drops->forShahidar($request->user())->firstWhere('id', $drop->id);
+
+        return response()->json(['data' => $row, 'message' => 'ট্রিপটা '.$rider->name.'-কে দেওয়া হলো।']);
     }
 
     /** /drops/{drop}/round… is the pickup round, /drops/{drop}/return… the evening return round (F110). */

@@ -170,9 +170,12 @@ class Order extends Model
         return $query->whereIn('status', [OrderStatus::Asking, OrderStatus::Booked, OrderStatus::PickedUp]);
     }
 
+    /** F182: what a box costs in SQL — food, delivery and the receiver's share (signed). */
+    public const TOTAL_SQL = 'food_paisa + delivery_fee_paisa + receiver_paisa';
+
     public function totalPaisa(): int
     {
-        return $this->food_paisa + $this->delivery_fee_paisa;
+        return $this->food_paisa + $this->delivery_fee_paisa + (int) $this->receiver_paisa;
     }
 
     /** The box code people say on the phone and write on a box: ০৮-৩৭. */

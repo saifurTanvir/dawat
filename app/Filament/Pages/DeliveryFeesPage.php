@@ -6,11 +6,14 @@ use App\Filament\Resources\Areas\AreaResource;
 use App\Filament\Support\FeatureGate;
 use App\Models\AppSetting;
 use App\Models\Area;
+use App\Models\OfficeDrop;
+use App\Models\Order;
 use App\Models\TripFare as TripFareRow;
 use App\Services\Delivery\TripFare;
 use App\Services\Geo\LaunchZones;
 use App\Services\Money\DeliveryFees;
 use App\Services\Money\ShahidarPay;
+use App\Support\Roles;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
@@ -85,6 +88,16 @@ class DeliveryFeesPage extends Page
             });
     }
 
+    /** F182: Dawat paid an office's receiver what the trips owed them. */
+    public function receiverPaid(int $companyId): void
+    {
+        abort_unless(auth()->user()?->hasRole(Roles::ADMIN), 403);
+        $n = TripFareRow::where('receiver_pay_paisa', '>', 0)->whereNull('receiver_paid_at')
+            ->whereIn('office_drop_id', OfficeDrop::where('company_id', $companyId)->select('id'))
+            ->update(['receiver_paid_at' => now()]);
+        Notification::make()->title('রিসিভারকে দেওয়া লেখা হলো ('.Order::banglaDigits((string) $n).' ট্রিপ)')->success()->send();
+    }
+
     /** F179 (owner, 10 Dec): an office trip's fare. */
     public function tripFareAction(): Action
     {
@@ -95,7 +108,7 @@ class DeliveryFeesPage extends Page
             ->fillForm(fn () => collect(TripFare::settings())->map(fn (int $v, string $k) => in_array($k, TripFare::TAKA_KEYS, true) ? $v / 100 : $v)->all())
             ->schema(collect(TripFare::LABELS)->map(fn (string $label, string $key) => TextInput::make($key)->label($label)->numeric()->required()->minValue($key === 'trip_plates' ? 1 : 0)
                 ->maxValue(match ($key) {
-                    'first_leg_max_m' => 20000, 'trip_plates' => 100, default => 5000
+                    'first_leg_max_m' => 20000, 'trip_plates' => 100, 'receiver_pct' => 100, default => 5000
                 }))->values()->all())
             ->action(function (array $data) {
                 if ((float) $data['max'] < (float) $data['min']) {
@@ -150,6 +163,13 @@ class DeliveryFeesPage extends Page
             'amPay' => ShahidarPay::text(),
             'tripFare' => TripFare::text(),
             'trips' => TripFareRow::with(['drop.company', 'shahidar'])->latest('id')->limit(20)->get(),
+            // F182: what Dawat owes offices' paid receivers.
+            'receiverDues' => TripFareRow::query()->where('receiver_pay_paisa', '>', 0)->whereNull('receiver_paid_at')
+                ->join('office_drops', 'office_drops.id', '=', 'trip_fares.office_drop_id')
+                ->join('companies', 'companies.id', '=', 'office_drops.company_id')
+                ->groupBy('companies.id', 'companies.name', 'companies.receiver_name', 'companies.receiver_phone')
+                ->selectRaw('companies.id AS company_id, companies.name, companies.receiver_name, companies.receiver_phone, COUNT(*) AS trips, SUM(trip_fares.receiver_pay_paisa) AS amount')
+                ->get(),
         ];
     }
 }

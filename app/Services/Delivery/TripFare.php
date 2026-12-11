@@ -29,6 +29,7 @@ final class TripFare
         'min' => 10000,
         'max' => 22000,
         'trip_plates' => 10,
+        'receiver_pct' => 20,
     ];
 
     public const LABELS = [
@@ -39,6 +40,7 @@ final class TripFare
         'min' => 'এক ট্রিপে কমপক্ষে (৳)',
         'max' => 'এক ট্রিপে সর্বোচ্চ (৳)',
         'trip_plates' => 'এক ট্রিপে সর্বোচ্চ প্লেট',
+        'receiver_pct' => 'রিসিভারের ছাড় / পাওনা (%)',
     ];
 
     /** Keys typed in taka on the admin form. */
@@ -69,6 +71,7 @@ final class TripFare
             $clean[$k] = max(0, (int) ($values[$k] ?? $v));
         }
         $clean['trip_plates'] = max(1, $clean['trip_plates']);
+        $clean['receiver_pct'] = min(100, $clean['receiver_pct']);
         $clean['max'] = max($clean['max'], $clean['min']);
         AppSetting::put(self::KEY, $clean, $by);
     }

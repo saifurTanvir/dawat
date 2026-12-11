@@ -28,7 +28,7 @@ class DoorPayouts
     public function forShahidar(User $shahidar): array
     {
         $collected = (int) Order::whereNotNull('paid_at')->where('collected_by', $shahidar->id)->whereNull('shahidar_settlement_id')
-            ->sum(DB::raw('food_paisa + delivery_fee_paisa'));
+            ->sum(DB::raw(Order::TOTAL_SQL));
         $paid = (int) Settlement::where('kind', 'cook')->where('cash_from_shahidar_id', $shahidar->id)->whereNull('offset_settlement_id')->sum('amount_paisa');
 
         return [
