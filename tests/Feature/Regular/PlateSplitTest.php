@@ -14,6 +14,7 @@ use App\Models\Order;
 use App\Models\Pairing;
 use App\Models\Post;
 use App\Models\User;
+use App\Services\Delivery\TripFare;
 use App\Services\Posts\PlateSplit;
 use App\Support\Roles;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -39,6 +40,8 @@ class PlateSplitTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // F180: these tests are about price limits; a home box's trip is kept at a flat ৳0 here.
+        TripFare::save(['base' => 0, 'per_km' => 0, 'per_stop' => 0, 'min' => 0, 'max' => 0], null);
         $this->travelTo(Carbon::parse('2026-11-11 10:00', 'Asia/Dhaka'));
         config(['services.webpush.public_key' => 'x', 'services.webpush.private_key' => 'y']);
         $this->kitchen = Kitchen::factory()->approved()->create();

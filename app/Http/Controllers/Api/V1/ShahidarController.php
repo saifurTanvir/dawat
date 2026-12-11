@@ -18,7 +18,6 @@ use App\Models\User;
 use App\Services\Images\UnreadablePhotoException;
 use App\Services\Kitchens\CookDay;
 use App\Services\Money\CookFees;
-use App\Services\Money\CustomerPrice;
 use App\Services\Money\DoorPayouts;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Orders\BoxLabels;
@@ -360,7 +359,7 @@ class ShahidarController extends Controller
             'cancel_reason' => $o->cancel_reason,
             'ask_until' => $o->ask_until?->toIso8601String(),
             // F121: in the customer's price (delivery inside), like their limit.
-            'price_paisa' => CustomerPrice::plate(intdiv($o->food_paisa, max(1, $o->plates)), $o->customer?->area),
+            'price_paisa' => intdiv($o->totalPaisa(), max(1, (int) $o->plates)), // F180: the box's own delivery
             'max_price_paisa' => $o->customer?->max_price_paisa,
             // F29: one-off feed orders are marked "একবারের".
             'kind' => $o->kind,

@@ -73,8 +73,8 @@ class OneOffOrderTest extends TestCase
 
         $this->order()->assertCreated()
             ->assertJsonPath('data.status', 'booked')
-            // F121: 2 plates × (৳150 + ৳20 delivery inside).
-            ->assertJsonPath('data.total_paisa', 34000)
+            // F180: 2 plates × ৳150 + the box's own trip, ৳100 at least.
+            ->assertJsonPath('data.total_paisa', 40000)
             ->assertJsonPath('data.shahidar.phone', $this->shahidar->phone);
 
         $order = Order::firstOrFail();
@@ -254,7 +254,9 @@ class OneOffOrderTest extends TestCase
             ->assertJsonPath('data.0.order.enabled', true)
             ->assertJsonPath('data.0.order.delivery', true)
             // F121: one price with delivery inside; picking up herself is the cook's price; no fee line.
-            ->assertJsonPath('data.0.price_paisa', 17000)
+            // F180: one plate carries the whole trip (৳100 at least); the sheet shares it over more plates.
+            ->assertJsonPath('data.0.price_paisa', 25000)
+            ->assertJsonPath('data.0.order.trip_fare_paisa', 10000)
             ->assertJsonPath('data.0.order.pickup_price_paisa', 15000)
             ->assertJsonMissingPath('data.0.order.delivery_fee_paisa')
             ->assertJsonPath('data.0.order.max_plates', 5);

@@ -53,7 +53,8 @@ class SendOrderSms implements ShouldQueue
                 'box' => $order->code(),
                 'kitchen' => $order->kitchen->display_name,
                 // F121: the customer's price per plate, delivery inside (a held box has no delivery yet).
-                'price' => Order::banglaDigits(intdiv(CustomerPrice::plate(intdiv($order->food_paisa, max(1, $order->plates)), $order->customer?->area), 100)),
+                // F180: the plate with this customer's delivery (a box still being asked carries none yet).
+                'price' => Order::banglaDigits(intdiv(intdiv($order->food_paisa, max(1, $order->plates)) + ($order->customer ? CustomerPrice::deliveryFor($order->customer, $order->kitchen) : intdiv($order->delivery_fee_paisa, max(1, $order->plates))), 100)),
                 'limit' => Order::banglaDigits(intdiv((int) $order->customer?->max_price_paisa, 100)),
                 'receive' => $order->isSelfPickup() ? 'ক্রেতা নিজে নেবেন, তাঁকে ফোন করে জায়গা বলুন।' : 'এলাকা ম্যানেজার নিতে আসবেন।',
                 'minutes' => Order::banglaDigits(Cutoffs::number('price_ask_minutes', $order->customer)),

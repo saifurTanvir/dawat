@@ -19,7 +19,6 @@ use App\Models\Remark;
 use App\Models\User;
 use App\Services\Kitchens\ActForCook;
 use App\Services\Kitchens\CookDay;
-use App\Services\Money\CustomerPrice;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Push\Push;
 use App\Services\Regular\CustomerDay;
@@ -157,7 +156,7 @@ class DayOverride
             $changed = $this->act->run($kitchen, $by, 'override', $details, fn () => $this->changePost($post, $title, $pricePaisa), post: $post);
             foreach ($changed as $order) {
                 Push::toUser($order->customer?->user_id, 'আজ '.$slot->of().' খাবার বদলেছে',
-                    $title.' · '.self::taka(CustomerPrice::plate($pricePaisa, $order->customer?->area)).' প্রতি প্লেট।', '/regular', 'override-menu-'.$order->id);
+                    $title.' · '.self::taka(intdiv($order->totalPaisa(), max(1, (int) $order->plates))).' প্রতি প্লেট।', '/regular', 'override-menu-'.$order->id);
             }
 
             return $post->fresh();

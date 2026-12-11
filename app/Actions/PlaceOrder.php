@@ -9,9 +9,10 @@ use App\Models\Order;
 use App\Models\Pairing;
 use App\Models\Post;
 use App\Models\User;
-use App\Services\Money\CustomerPrice;
+use App\Services\Delivery\HomeTrips;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Otp\OtpPurpose;
+use App\Support\Geo\GeoPoint;
 use App\Support\Roles;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -30,7 +31,8 @@ class PlaceOrder
 
     public const MAX_OPEN = 2;
 
-    public function __invoke(Post $post, User $buyer, int $plates, string $receive, ?string $address, ?string $note): Order
+    /** @param  ?GeoPoint  $door  where the buyer is (F180: only to measure the trip; never stored) */
+    public function __invoke(Post $post, User $buyer, int $plates, string $receive, ?string $address, ?string $note, ?GeoPoint $door = null): Order
     {
         $buyer->refresh(); // the no-show pause may have been set moments ago
         if (! $buyer->canOrder()) {
@@ -41,7 +43,7 @@ class PlaceOrder
             throw ValidationException::withMessages(['order' => 'আপনার '.Order::banglaDigits(self::MAX_OPEN).'টা অর্ডার চলছে। সেগুলো পৌঁছালে আবার নিতে পারবেন।']);
         }
 
-        return DB::transaction(function () use ($post, $buyer, $plates, $receive, $address, $note) {
+        return DB::transaction(function () use ($post, $buyer, $plates, $receive, $address, $note, $door) {
             $post = Post::whereKey($post->id)->with('kitchen.area')->lockForUpdate()->firstOrFail();
             $kitchen = $post->kitchen;
 
@@ -88,7 +90,8 @@ class PlaceOrder
                         'title' => $post->title,
                         'plates' => $plates,
                         'food_paisa' => $post->price_paisa * $plates,
-                        'delivery_fee_paisa' => $receive === 'delivery' ? CustomerPrice::delivery($kitchen->area) * $plates : 0,
+                        // F180: its own trip, from the cook to where the buyer is.
+                        'delivery_fee_paisa' => $receive === 'delivery' ? app(HomeTrips::class)->fee($kitchen, $door, $plates) : 0,
                         'status' => OrderStatus::Booked,
                         'delivery_code_hash' => Hash::make($code),
                         'delivery_code' => $code,

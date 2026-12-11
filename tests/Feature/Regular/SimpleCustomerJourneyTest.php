@@ -172,27 +172,27 @@ class SimpleCustomerJourneyTest extends TestCase
         Order::whereKey([$lunch->id, $dinner->id])->update(['status' => OrderStatus::Delivered]);
 
         $due = $this->as($c)->getJson('/api/v1/my/meals/money')->assertOk()->json('data.due');
-        $this->assertSame(12000 + 2000 + 10000 + 2000, $due['total_paisa']);
+        $this->assertSame(12000 + 10000 + 10000 + 10000, $due['total_paisa']); // F180: each home box's own trip, ৳100 at least
         $this->assertFalse($due['rows'][0]['can_confirm']);
         $this->as($c)->postJson("/api/v1/my/meals/money/{$lunch->id}/paid")->assertUnprocessable();
 
         // The area manager took the cash for lunch.
         $lunch->forceFill(['paid_at' => now(), 'collected_by' => $this->shahidar->id, 'payment_method' => 'cash'])->save();
         $this->as($c)->postJson("/api/v1/my/meals/money/{$lunch->id}/paid")->assertOk()
-            ->assertJsonPath('data.due.total_paisa', 12000)
-            ->assertJsonPath('data.paid.total_paisa', 14000)
+            ->assertJsonPath('data.due.total_paisa', 20000)
+            ->assertJsonPath('data.paid.total_paisa', 22000)
             ->assertJsonPath('data.paid.months.0.label', 'নভেম্বর ২০২৬')
             ->assertJsonPath('data.paid.months.0.rows.0.can_undo', true);
 
         // Undo within 10 minutes.
-        $this->as($c)->postJson("/api/v1/my/meals/money/{$lunch->id}/undo")->assertOk()->assertJsonPath('data.due.total_paisa', 26000);
+        $this->as($c)->postJson("/api/v1/my/meals/money/{$lunch->id}/undo")->assertOk()->assertJsonPath('data.due.total_paisa', 42000);
 
         // Then dinner too, and both at once.
         $dinner->forceFill(['paid_at' => now(), 'collected_by' => $this->shahidar->id, 'payment_method' => 'cash'])->save();
         $this->as($c)->getJson('/api/v1/my/meals/money')->assertJsonPath('data.due.ready', 2);
         $this->as($c)->postJson('/api/v1/my/meals/money/paid-all')->assertOk()
             ->assertJsonPath('data.due.total_paisa', 0)
-            ->assertJsonPath('data.paid.total_paisa', 26000);
+            ->assertJsonPath('data.paid.total_paisa', 42000);
 
         $this->travel(11)->minutes();
         $this->as($c)->postJson("/api/v1/my/meals/money/{$lunch->id}/undo")->assertUnprocessable();

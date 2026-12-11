@@ -182,7 +182,7 @@ class TodayMenu
                 BanglaSearch::whereSoundsLike($w, 'kitchen.display_name', $q, $isFirst);
             }))
             ->when($tags, fn ($q2) => $q2->whereHas('tags', fn ($t) => $t->whereIn('slug', $tags), '>=', count($tags)))
-            ->when($filters['max_paisa'] ?? null, fn ($q2, $max) => $q2->where('price_paisa', '<=', (int) $max));
+            ->when(isset($filters['max_paisa']), fn ($q2) => $q2->where('price_paisa', '<=', (int) $filters['max_paisa'])); // ≤ 0: nothing fits
         if (($filters['sort'] ?? 'near') === 'cheap') {
             $query->reorder()->orderBy('price_paisa')->orderBy('distance_m');
         }
@@ -345,7 +345,7 @@ class TodayMenu
                 'picked' => $choice?->choice === 'pick' && $choice->post ? [
                     'title' => $choice->post->title,
                     'kitchen' => $choice->post->kitchen?->display_name,
-                    'price_paisa' => CustomerPrice::plate((int) $choice->post->price_paisa, $customer->area),
+                    'price_paisa' => (int) $choice->post->price_paisa + CustomerPrice::deliveryFor($customer, $choice->post->kitchen),
                 ] : null,
                 'handled' => $choice?->status === 'handled',
                 'handled_note' => $choice?->status === 'handled' ? $choice->handled_note : null,

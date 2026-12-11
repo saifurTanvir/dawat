@@ -99,24 +99,24 @@ class SimpleAreaManagerTest extends TestCase
     {
         $this->regular();
         $o = $this->deliveredBox();
-        $this->assertSame(2000, $o->shahidar_fee_paisa); // all of the delivery charge by default
+        $this->assertSame(10000, $o->shahidar_fee_paisa); // all of the delivery charge by default (F180: the box's trip, ৳100 at least)
 
         $this->asAm()->getJson('/api/v1/shahidar/income')->assertOk()
-            ->assertJsonPath('data.due_paisa', 2000)
+            ->assertJsonPath('data.due_paisa', 10000)
             ->assertJsonPath('data.paid_paisa', 0)
-            ->assertJsonPath('data.due_days.0.rows.0.amount_paisa', 2000)
-            ->assertJsonPath('data.due_days.0.rows.0.cash_paisa', 14000);
+            ->assertJsonPath('data.due_days.0.rows.0.amount_paisa', 10000)
+            ->assertJsonPath('data.due_days.0.rows.0.cash_paisa', 22000);
 
         app(ShahidarPay::class)->pay($this->am, $this->admin, 'বিকাশে');
         $this->asAm()->getJson('/api/v1/shahidar/income')
             ->assertJsonPath('data.due_paisa', 0)
-            ->assertJsonPath('data.paid_paisa', 2000)
+            ->assertJsonPath('data.paid_paisa', 10000)
             ->assertJsonPath('data.payouts.0.note', 'বিকাশে')
-            ->assertJsonPath('data.payouts.0.days.0.total_paisa', 2000);
+            ->assertJsonPath('data.payouts.0.days.0.total_paisa', 10000);
 
         // A new rule counts for new boxes only.
         AppSetting::put(ShahidarPay::KEY, ['type' => 'fixed', 'value' => 1500]);
-        $this->assertSame(2000, $o->fresh()->shahidar_fee_paisa);
+        $this->assertSame(10000, $o->fresh()->shahidar_fee_paisa);
     }
 
     public function test_cash_in_hand_and_what_goes_to_dawat(): void
@@ -124,14 +124,14 @@ class SimpleAreaManagerTest extends TestCase
         $this->regular();
         $this->deliveredBox();
         $this->asAm()->getJson('/api/v1/shahidar/cash')->assertOk()
-            ->assertJsonPath('data.held_paisa', 14000)
-            ->assertJsonPath('data.collected.0.amount_paisa', 14000)
+            ->assertJsonPath('data.held_paisa', 22000)
+            ->assertJsonPath('data.collected.0.amount_paisa', 22000)
             ->assertJsonPath('data.cooks_due.0.due_paisa', 10500)
             ->assertJsonPath('data.handovers', []);
 
         // He pays the cook at her door from it.
         $this->asAm()->postJson("/api/v1/shahidar/kitchens/{$this->kitchen->id}/pay")->assertOk();
-        $this->asAm()->getJson('/api/v1/shahidar/cash')->assertJsonPath('data.held_paisa', 3500)
+        $this->asAm()->getJson('/api/v1/shahidar/cash')->assertJsonPath('data.held_paisa', 11500)
             ->assertJsonPath('data.paid_cooks.0.amount_paisa', 10500);
     }
 

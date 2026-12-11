@@ -145,9 +145,9 @@ class SimpleCookJourneyTest extends TestCase
         $this->cook()->postJson('/api/v1/my/day/menu', ['meal_slot' => 'dinner', 'text' => 'রুটি, ডাল', 'price_taka' => 100])->assertOk();
         $this->assertSame(2, CookMenu::count());
 
-        // The customer sees tomorrow's dish and price (cook's price + delivery) right away.
+        // The customer sees tomorrow's dish and price (cook's price + delivery) right away. F180: a home box's trip, ৳100 at least, over 2 plates.
         $meals = $this->actingAs($c->user, 'sanctum')->getJson('/api/v1/my/meals')->assertOk()->json('data.tomorrow.meals');
-        $this->assertSame(['খিচুড়ি, ডিম', 130 + 25, true], [$meals[0]['menu'], $meals[0]['price_taka'], $meals[0]['over_limit']]);
+        $this->assertSame(['খিচুড়ি, ডিম', 130 + 50, true], [$meals[0]['menu'], $meals[0]['price_taka'], $meals[0]['over_limit']]);
 
         $this->at('2026-11-08 21:00');
         $this->cook()->postJson('/api/v1/my/day/menu', ['meal_slot' => 'dinner', 'text' => 'রুটি', 'price_taka' => 120])->assertUnprocessable();
@@ -417,7 +417,7 @@ class SimpleCookJourneyTest extends TestCase
         $this->getJson('/api/v1/cooked-lately')->assertOk()
             ->assertJsonCount(1, 'data') // the dinner had no photo
             ->assertJsonPath('data.0.title', 'ভাত, ইলিশ')
-            ->assertJsonPath('data.0.paid_paisa', 12000 + 2500)
+            ->assertJsonPath('data.0.paid_paisa', 12000 + 10000) // F180: one plate's home trip, ৳100 at least
             ->assertJsonPath('data.0.day', 'আজ')
             ->assertJsonMissingPath('data.0.location');
     }

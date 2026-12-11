@@ -66,7 +66,7 @@ class MyBookingController extends Controller
                 // F30: the lowest price limit among them; above it they are asked first.
                 // F121: in the cook's own price, so she compares it with what she writes.
                 'price_limit_paisa' => $waiting->filter(fn (Pairing $p) => $p->customer->max_price_paisa !== null)
-                    ->map(fn (Pairing $p) => CustomerPrice::cookCeiling($p->customer->max_price_paisa, $p->customer->area))->min(),
+                    ->map(fn (Pairing $p) => CustomerPrice::cookCeilingFor($p->customer->max_price_paisa, $p->customer, $p->kitchen))->min(),
                 'limited_customers' => $waiting->filter(fn (Pairing $p) => $p->customer->max_price_paisa !== null)->count(),
                 // F44: the cook sees how many people, never who.
                 'waiting_people' => $waiting->count(),

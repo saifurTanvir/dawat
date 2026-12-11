@@ -99,8 +99,8 @@ class DailyOrdersTest extends TestCase
         $first = $orders->firstWhere('customer_id', $a->id);
         $this->assertSame(OrderStatus::Booked, $first->status);
         $this->assertSame(30000, $first->food_paisa);
-        // F121: delivery is per plate (2 plates).
-        $this->assertSame(4000, $first->delivery_fee_paisa);
+        // F180: a home box is a trip of its own — ৳100 at least, shared by its 2 plates.
+        $this->assertSame(10000, $first->delivery_fee_paisa);
         $this->assertSame($this->shahidar->id, $first->shahidar_id);
         $this->assertSame('০৮-১', $orders->first()->code());
         $this->assertSame('০৮-২', $orders->last()->code());
@@ -115,7 +115,7 @@ class DailyOrdersTest extends TestCase
         $this->publish(5)->assertCreated();
 
         Log::shouldHaveReceived('info')->withArgs(fn ($msg) => str_contains($msg, 'বক্স ০৮-১')
-            && str_contains($msg, '৳৩৪০') && str_contains($msg, '২ প্লেট') && preg_match('/বলবেন: \d{4}/u', $msg));
+            && str_contains($msg, '৳৪০০') && str_contains($msg, '২ প্লেট') && preg_match('/বলবেন: \d{4}/u', $msg));
     }
 
     public function test_too_few_plates_is_refused_and_nothing_is_saved(): void
@@ -255,7 +255,7 @@ class DailyOrdersTest extends TestCase
 
         $this->actingAs($customer->user, 'sanctum')->getJson('/api/v1/regular')
             ->assertJsonPath('data.today.0.code', '০৮-১')
-            ->assertJsonPath('data.today.0.total_paisa', 17000)
+            ->assertJsonPath('data.today.0.total_paisa', 25000) // F180: ৳150 + the home trip's ৳100
             ->assertJsonPath('data.today.0.can_skip', true)
             ->assertJsonMissingPath('data.today.0.delivery_code_hash');
     }

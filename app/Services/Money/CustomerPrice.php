@@ -5,8 +5,11 @@ namespace App\Services\Money;
 use App\Enums\MealSlot;
 use App\Models\Area;
 use App\Models\Customer;
+use App\Models\Kitchen;
 use App\Models\Post;
+use App\Services\Delivery\HomeTrips;
 use App\Services\Delivery\OfficeTrips;
+use App\Support\Geo\GeoPoint;
 
 /**
  * F121 (owner, 30 Nov): a customer sees one price per plate — the cook's price
@@ -39,17 +42,46 @@ final class CustomerPrice
      */
     public static function forCustomer(int $cookPaisa, Customer $customer, string $date, MealSlot $slot): array
     {
-        $trip = app(OfficeTrips::class)->forecast($customer, $date, $slot);
+        $trip = $customer->company_id ? app(OfficeTrips::class)->forecast($customer, $date, $slot) : null;
 
-        return ['paisa' => $cookPaisa + ($trip ?? self::delivery($customer->area)), 'estimate' => $trip !== null];
+        return ['paisa' => $cookPaisa + ($trip ?? self::deliveryFor($customer)), 'estimate' => $trip !== null];
     }
 
-    /** A post's delivered price, with its area's fee. */
-    public static function post(Post $post): int
+    /**
+     * F180: a customer's delivery per plate. At home: their own trip from the cook (at
+     * least the fare's floor). At an office: the trip's share when the day and meal are
+     * known, else the area's charge until the trips form.
+     */
+    public static function deliveryFor(Customer $customer, ?Kitchen $kitchen = null, ?string $date = null, ?MealSlot $slot = null): int
     {
-        $area = $post->relationLoaded('area') && $post->area ? $post->area : $post->kitchen?->area;
+        if ($customer->company_id) {
+            return ($date && $slot ? app(OfficeTrips::class)->forecast($customer, $date, $slot) : null) ?? self::delivery($customer->area);
+        }
 
-        return self::plate((int) $post->price_paisa, $area);
+        return app(HomeTrips::class)->perPlate($customer, $kitchen);
+    }
+
+    /** F180: a home box's delivery for an order (an office box gets its trip's share when it joins the trip). */
+    public static function orderDelivery(Customer $customer, ?Kitchen $kitchen, int $plates): int
+    {
+        return $customer->company_id
+            ? self::delivery($customer->area) * max(1, $plates)
+            : app(HomeTrips::class)->fee($kitchen ?? $customer->pairing?->kitchen, $customer->location, $plates);
+    }
+
+    /** F180: the highest cook price within this customer's "most per plate". */
+    public static function cookCeilingFor(?int $maxPaisa, Customer $customer, ?Kitchen $kitchen = null): ?int
+    {
+        return $maxPaisa === null ? null : $maxPaisa - self::deliveryFor($customer, $kitchen);
+    }
+
+    /**
+     * A post's delivered price for one plate. F180: a one-off box is a trip of its own; with
+     * no buyer's place known this is the fare's floor (base + one house, at least the minimum).
+     */
+    public static function post(Post $post, ?GeoPoint $door = null, bool $exact = false): int
+    {
+        return (int) $post->price_paisa + app(HomeTrips::class)->fee($post->kitchen, $door, 1, $exact);
     }
 
     /**

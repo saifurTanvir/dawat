@@ -40,7 +40,7 @@
                             <input v-model="receive" type="radio" value="delivery" class="mt-1 size-5 accent-leaf" />
                             <span>
                                 <span class="block font-semibold">এলাকা ম্যানেজার পৌঁছে দেবেন</span>
-                                <span class="text-sm text-muted">প্লেট {{ taka(post.price_paisa) }}, বাসা বা অফিসে</span>
+                                <span class="text-sm text-muted">প্লেট {{ taka(deliveredUnit) }}, বাসা বা অফিসে<template v-if="plates > 1"> ({{ bn(plates) }} প্লেট একসাথে নিলে)</template></span>
                             </span>
                         </label>
                         <label class="flex cursor-pointer items-start gap-3 rounded-xl border p-3" :class="receive === 'self' ? 'border-leaf bg-leaf-soft' : 'border-rule'">
@@ -90,6 +90,7 @@ import { api, errorMessage } from '@/lib/api';
 import { bn } from '@/lib/bn';
 import { taka } from '@/lib/format';
 import { useAuthStore } from '@/stores/auth';
+import { useFeedStore } from '@/stores/feed';
 
 const props = defineProps({ post: { type: Object, required: true } });
 const emit = defineEmits(['close', 'ordered']);
@@ -99,6 +100,7 @@ const receive = ref(props.post.order.delivery ? 'delivery' : 'self');
 const address = ref('');
 const note = ref('');
 const auth = useAuthStore();
+const feed = useFeedStore();
 const needName = !auth.user?.name;
 const name = ref('');
 const busy = ref(false);
@@ -107,7 +109,13 @@ const errors = ref({});
 const done = ref(null);
 
 // F121: one price per plate, delivery inside; picking up herself pays the cook's own price.
-const unit = computed(() => (receive.value === 'delivery' ? props.post.price_paisa : props.post.order.pickup_price_paisa));
+// F180: delivery is one trip for the box, shared by its plates (each share rounded up to a taka).
+const deliveredUnit = computed(() => {
+    const fare = props.post.order.trip_fare_paisa;
+    if (fare == null) return props.post.price_paisa;
+    return props.post.order.pickup_price_paisa + Math.ceil(fare / Math.max(1, plates.value) / 100) * 100;
+});
+const unit = computed(() => (receive.value === 'delivery' ? deliveredUnit.value : props.post.order.pickup_price_paisa));
 const total = computed(() => unit.value * plates.value);
 
 function err(key) {
@@ -135,6 +143,8 @@ async function submit() {
             receive: receive.value,
             address: receive.value === 'delivery' ? address.value : null,
             note: note.value || null,
+            // F180: where the buyer is, only to measure the delivery trip.
+            ...(receive.value === 'delivery' && feed.position ? { lat: feed.position.lat, lng: feed.position.lng } : {}),
             ...(needName ? { name: name.value } : {}),
         });
         done.value = data;
