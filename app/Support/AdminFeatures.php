@@ -9,9 +9,11 @@ use App\Filament\Pages\CutoffsPage;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\DeliveryFeesPage;
 use App\Filament\Pages\DeliveryQuality;
+use App\Filament\Pages\DispatchPage;
 use App\Filament\Pages\ImportPeople;
 use App\Filament\Pages\MealCalculatorPage;
 use App\Filament\Pages\Money;
+use App\Filament\Pages\OpsHeadIncomePage;
 use App\Filament\Pages\OpsStatus;
 use App\Filament\Pages\PairingsPage;
 use App\Filament\Pages\PhoneContactsPage;
@@ -84,6 +86,8 @@ final class AdminFeatures
         'reports' => ['রিপোর্ট ও ইউজার', 'রিপোর্ট, ইউজার, কোড না আসার সমস্যা'],
         'stats' => ['পরিসংখ্যান ও QR', 'ড্যাশবোর্ডের সংখ্যা ও তালিকা, জোনের হিসাব ও চার্ট, হিসাবের রিপোর্ট, বাড্ডা অ্যাডের রিপোর্ট, QR কোড'],
         // F178 (owner, 10 Dec): every menu is given from a staff role
+        // F184 (owner, 11 Dec): the Operation Head
+        'dispatch' => ['রাইডার বণ্টন', 'প্রতিটা ট্রিপে ডেলিভারি ম্যান ঠিক করা, আর নিজের আয় (প্রতি সফল ডেলিভারিতে চার্জের ভাগ)'],
         'cutoffs' => ['সময়সীমা', 'সবার সময়সীমা (কখন পর্যন্ত মেনু, হ্যাঁ/না, বাতিল)'],
     ];
 
@@ -151,6 +155,8 @@ final class AdminFeatures
         TopQrCodes::class => 'stats',
         QrCodeResource::class => 'stats',
         CutoffsPage::class => 'cutoffs',
+        DispatchPage::class => 'dispatch',
+        OpsHeadIncomePage::class => 'dispatch',
     ];
 
     public const PREFIX = 'feature:';

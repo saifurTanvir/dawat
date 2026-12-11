@@ -332,7 +332,7 @@ class DashboardData
     }
 
     /** Dawat's share of a box: its fee, the cook's delivery cut and the delivery fee, less the area manager's pay. */
-    public const INCOME_SQL = 'COALESCE(platform_fee_paisa,0) + COALESCE(cook_delivery_paisa,0) + COALESCE(delivery_fee_paisa,0) - COALESCE(shahidar_fee_paisa,0)';
+    public const INCOME_SQL = 'COALESCE(platform_fee_paisa,0) + COALESCE(cook_delivery_paisa,0) + COALESCE(delivery_fee_paisa,0) - COALESCE(shahidar_fee_paisa,0) - COALESCE(ops_head_fee_paisa,0)'; // F184
 
     /** @return array{collected: int, revenue: int, cash_held: int, cooks_due: int} paisa; cash and dues are for all zones */
     public function money(?int $zone, string $date): array
