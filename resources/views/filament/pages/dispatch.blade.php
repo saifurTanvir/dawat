@@ -1,7 +1,16 @@
 @php($n = fn ($v) => \App\Models\Order::banglaDigits((string) $v))
 <x-filament-panels::page>
-    <style>.dawat-dispatch td, .dawat-dispatch th { padding: 8px 10px 8px 0; text-align: left; vertical-align: top; } .dawat-dispatch .muted { color: rgb(107 114 128); }</style>
-    <div class="flex flex-wrap gap-3 items-center text-sm">
+    <style>
+        .dawat-dispatch .muted { color: rgb(107 114 128); } .dark .dawat-dispatch .muted { color: rgb(156 163 175); }
+        .dawat-trips { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+        .dawat-trip-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+        .dawat-trip-head > div { min-width: 0; overflow-wrap: anywhere; }
+        .dawat-trip-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; font-size: .875rem; }
+        .dawat-trip-rider { margin-top: 12px; font-size: .875rem; }
+        .dawat-trip-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+        .dawat-trip-pick select { flex: 1 1 160px; min-width: 0; border-radius: .5rem; font-size: .875rem; }
+    </style>
+    <div class="dawat-dispatch" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:.875rem">
         <select wire:model.live="day" class="rounded-lg border-gray-300 text-sm dark:bg-gray-900">
             <option value="today">আজ</option>
             <option value="tomorrow">কাল</option>
@@ -18,41 +27,43 @@
     @if (empty($trips))
         <x-filament::section><p class="muted">এই দিনে কোনো ট্রিপ নেই।</p></x-filament::section>
     @else
-        <x-filament::section>
-            <table class="dawat-dispatch w-full text-sm">
-                <thead><tr class="muted"><th>ট্রিপ</th><th>বেলা</th><th>প্লেট</th><th>ডেলিভারি চার্জ</th><th>ডেলিভারি ম্যান</th><th></th></tr></thead>
-                <tbody>
-                    @foreach ($trips as $t)
-                        <tr wire:key="trip-{{ $t['key'] }}" style="border-top: 1px solid rgb(229 231 235)">
-                            <td><span style="font-weight:600">{{ $t['label'] }}</span>@if ($t['area'])<br><span class="muted">{{ $t['area'] }}</span>@endif</td>
-                            <td>{{ $t['meal'] }}</td>
-                            <td>{{ $n($t['plates']) }}</td>
-                            <td>{{ \App\Support\BnDate::taka($t['delivery_paisa']) }}</td>
-                            <td>
-                                @if ($t['moving'])
-                                    {{ $t['rider'] ?? '—' }} <span class="muted">· রওনা হয়ে গেছে</span>
-                                @else
-                                    <select wire:model="pick.{{ $t['key'] }}" class="rounded-lg border-gray-300 text-sm dark:bg-gray-900">
-                                        <option value="">বাছুন</option>
-                                        @foreach ($t['riders'] as $id => $name)
-                                            <option value="{{ $id }}">{{ $name }}</option>
-                                        @endforeach
-                                    </select>
-                                    @if (empty($t['riders']))<br><span class="muted">এই এলাকায় ডেলিভারি ম্যান নেই</span>@endif
-                                @endif
-                            </td>
-                            <td>
-                                @if ($t['confirmed'])
-                                    <x-filament::badge color="success">ঠিক করা @if ($t['by']) · {{ $t['by'] }} @endif</x-filament::badge>
-                                @endif
-                                @unless ($t['moving'])
-                                    <x-filament::button size="sm" wire:click="assign('{{ $t['key'] }}')" :color="$t['confirmed'] ? 'gray' : 'primary'">ঠিক আছে</x-filament::button>
-                                @endunless
-                            </td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </x-filament::section>
+        {{-- One card per trip: fits a phone (the old table ran off the screen, so the rider list and "ঠিক আছে" could not be reached). --}}
+        <div class="dawat-dispatch dawat-trips">
+            @foreach ($trips as $t)
+                <x-filament::section wire:key="trip-{{ $t['key'] }}" compact>
+                    <div class="dawat-trip-head">
+                        <div>
+                            <p style="font-weight:600">{{ $t['label'] }}</p>
+                            @if ($t['area'])<p class="muted" style="font-size:.875rem">{{ $t['area'] }}</p>@endif
+                        </div>
+                        @if ($t['confirmed'])
+                            <x-filament::badge color="success" style="flex-shrink:0">ঠিক করা @if ($t['by']) · {{ $t['by'] }} @endif</x-filament::badge>
+                        @endif
+                    </div>
+                    <dl class="dawat-trip-facts">
+                        <div><dt class="muted">বেলা</dt><dd>{{ $t['meal'] }}</dd></div>
+                        <div><dt class="muted">প্লেট</dt><dd>{{ $n($t['plates']) }}</dd></div>
+                        <div><dt class="muted">ডেলিভারি চার্জ</dt><dd>{{ \App\Support\BnDate::taka($t['delivery_paisa']) }}</dd></div>
+                    </dl>
+                    <div class="dawat-trip-rider">
+                        <p class="muted">ডেলিভারি ম্যান</p>
+                        @if ($t['moving'])
+                            <p>{{ $t['rider'] ?? '—' }} <span class="muted">· রওনা হয়ে গেছে</span></p>
+                        @else
+                            <div class="dawat-trip-pick">
+                                <select wire:model="pick.{{ $t['key'] }}" class="rounded-lg border-gray-300 dark:bg-gray-900">
+                                    <option value="">বাছুন</option>
+                                    @foreach ($t['riders'] as $id => $name)
+                                        <option value="{{ $id }}">{{ $name }}</option>
+                                    @endforeach
+                                </select>
+                                <x-filament::button size="sm" wire:click="assign('{{ $t['key'] }}')" :color="$t['confirmed'] ? 'gray' : 'primary'">ঠিক আছে</x-filament::button>
+                            </div>
+                            @if (empty($t['riders']))<p class="muted" style="margin-top:4px">এই এলাকায় ডেলিভারি ম্যান নেই</p>@endif
+                        @endif
+                    </div>
+                </x-filament::section>
+            @endforeach
+        </div>
     @endif
 </x-filament-panels::page>
