@@ -22,6 +22,7 @@ use App\Filament\Pages\ZoneMap;
 use App\Filament\PageWidgets\DeliveryQualityTable;
 use App\Filament\Resources\Areas\AreaResource;
 use App\Filament\Resources\Bills\BillResource;
+use App\Filament\Resources\BotFactChanges\BotFactChangeResource;
 use App\Filament\Resources\BotFacts\BotFactResource;
 use App\Filament\Resources\CallRequests\CallRequestResource;
 use App\Filament\Resources\Companies\CompanyResource;
@@ -73,7 +74,7 @@ final class AdminFeatures
 {
     /** key => [label, what it opens] */
     public const FEATURES = [
-        'contacts' => ['যোগাযোগ ও ফলো-আপ', 'যোগাযোগ করতে হবে, আজকের ফলো-আপ, রিমার্কস, Messenger চ্যাট, বটের জ্ঞান, উত্তরের অবস্থা, ফোনে কন্টাক্ট'],
+        'contacts' => ['যোগাযোগ ও ফলো-আপ', 'যোগাযোগ করতে হবে, আজকের ফলো-আপ, রিমার্কস, Messenger চ্যাট, বটের জ্ঞান (স্টাফের বদল অ্যাডমিনের অনুমোদনে), উত্তরের অবস্থা, ফোনে কন্টাক্ট'],
         'kitchens' => ['গৃহিণী ও পোস্ট', 'গৃহিণী (রান্নাঘর), পোস্ট, ট্যাগ, জোন, পিন যাচাই'],
         'customers' => ['নিয়মিত গ্রাহক ও অফিস', 'নিয়মিত গ্রাহক, অফিস, গ্রাহক–গৃহিণী জুটি, অন্য খাবার ও অতিথির খাবারের অনুরোধ'],
         'orders' => ['অর্ডার ও ডেলিভারি', 'অর্ডার (বক্স), বক্স স্টিকার, ডেলিভারির হিসাব, রাউন্ডের পথের হিসাব, আজকের প্লেট, ড্যাশবোর্ডের "আজ" ও "এখনই দেখুন"'],
@@ -97,6 +98,7 @@ final class AdminFeatures
         CallRequestResource::class => 'contacts',
         MessengerThreadResource::class => 'contacts',
         BotFactResource::class => 'contacts',
+        BotFactChangeResource::class => 'contacts', // F183
         OpsStatus::class => 'contacts',
         PhoneContactsPage::class => 'contacts',
         CallList::class => 'contacts',
