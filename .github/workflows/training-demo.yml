@@ -49,8 +49,17 @@ jobs:
         run: |
           set -o pipefail
           case "$SCENARIO" in ops|cx|delivery) ;; *) echo "unknown scenario"; exit 1 ;; esac
-          ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" \
-            "cd /var/www/dawat-staging/current && grep -q '^APP_ENV=staging' .env && php -d memory_limit=512M artisan demo:training $SCENARIO" | tee out.txt
+          # The server sometimes doesn't answer the first SSH knock from a runner: try again (the set wipes first, so a rerun is safe).
+          for try in 1 2 3 4 5; do
+            set +e
+            ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" -o BatchMode=yes -o ConnectTimeout=25 "$DEPLOY_USER@$DEPLOY_HOST" \
+              "cd /var/www/dawat-staging/current && grep -q '^APP_ENV=staging' .env && php -d memory_limit=512M artisan demo:training $SCENARIO" | tee out.txt
+            code=${PIPESTATUS[0]}
+            set -e
+            [ "$code" = "255" ] || break
+            echo "SSH did not connect (try $try), waiting…"; sleep 20
+          done
+          [ "$code" = "0" ] || exit "$code"
           {
             echo "### ট্রেনিং ডেমো: $SCENARIO (staging.dawat.cloud)"
             echo '```'
