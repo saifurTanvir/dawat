@@ -85,6 +85,27 @@ class StaffRolesTest extends TestCase
         $this->get('/admin')->assertDontSee('গ্রাহক যোগ করুন'); // quick-add is "নতুন মানুষ যোগ"
     }
 
+    /** F181: the "Customer Experience" role comes ready — everything but money and the cutoffs. */
+    public function test_customer_experience_role_is_ready_for_the_owners_clone(): void
+    {
+        $role = Role::where('name', 'Customer Experience')->where('guard_name', 'web')->firstOrFail();
+        $this->assertEqualsCanonicalizing(
+            ['contacts', 'kitchens', 'customers', 'orders', 'shahidars', 'import', 'reports', 'stats'],
+            StaffRoleResource::featuresOf($role),
+        );
+        $this->assertArrayHasKey($role->id, StaffResource::roleOptions());
+
+        $staff = User::factory()->create(['email' => 'cx@dawat.test']);
+        $staff->assignRole($role);
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($staff->fresh(), 'web');
+
+        $this->get(CallRequestResource::getUrl())->assertOk();
+        $this->get(KitchenResource::getUrl())->assertOk();
+        $this->get('/admin/money')->assertForbidden();
+        $this->get(StaffResource::getUrl())->assertForbidden();
+    }
+
     public function test_admin_only_tools_stay_with_admins(): void
     {
         $staff = $this->makeCallTeam();
