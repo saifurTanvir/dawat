@@ -19,6 +19,11 @@
             <!-- Facebook / WhatsApp's own browser cannot install -->
             <div v-else-if="install.inAppBrowser" class="mt-6 rounded-[var(--radius-plate)] bg-turmeric-soft p-5">
                 <p class="font-semibold">এই পাতাটা ফেসবুক বা হোয়াটসঅ্যাপের ভেতরে খোলা আছে</p>
+                <!-- One tap on Android: open this page straight in Chrome, where it installs. -->
+                <a v-if="install.platform === 'android'" :href="chromeIntent" class="btn-primary mt-3 gap-2 text-lg">
+                    <span aria-hidden="true">🌐</span> Chrome-এ খুলে ইনস্টল করুন
+                </a>
+                <p v-if="install.platform === 'android'" class="mt-3 text-sm text-muted">না খুললে:</p>
                 <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm">
                     <li>ওপরে ডানদিকের <strong>⋮</strong> বা <strong>…</strong> চাপুন।</li>
                     <li><strong>"Chrome-এ খুলুন"</strong> (Open in Chrome / Open in browser) চাপুন।</li>
@@ -60,6 +65,9 @@
 <script setup>
 import { ref } from 'vue';
 import { install, promptInstall } from '@/lib/pwa';
+
+// Android opens this in Chrome (not Facebook's or WhatsApp's own browser, which cannot install).
+const chromeIntent = `intent://${window.location.host}/app#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(window.location.origin + '/app')};end`;
 
 const appUrl = `${window.location.origin}/app`;
 const whatsappShare = 'https://wa.me/?text=' + encodeURIComponent(`দাওয়াত অ্যাপ ফোনে রাখুন — পাড়ার ঘরের খাবার: ${appUrl}`);
