@@ -4,12 +4,14 @@ namespace App\Models;
 
 use App\Enums\MealSlot;
 use App\Enums\OrderStatus;
+use App\Services\Delivery\OfficeTrips;
 use App\Services\Money\CookFees;
 use App\Services\Money\ShahidarPay;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\DB;
 
 /** One box for one regular customer on one day and meal (F26). */
 class Order extends Model
@@ -28,6 +30,21 @@ class Order extends Model
             // Owner, 3 Dec: the area manager's earning is fixed on the box as it is delivered.
             if ($order->isDirty('status') && $order->status === OrderStatus::Delivered) {
                 ShahidarPay::stamp($order);
+            }
+        });
+
+        // F179: a box leaving an office trip (cancelled, failed, fewer plates) re-forms the office's trips and estimates.
+        static::saved(function (Order $order) {
+            $left = $order->wasChanged('status') && in_array($order->getOriginal('status'), [OrderStatus::Booked, OrderStatus::Asking], true)
+                && in_array($order->status, [OrderStatus::Cancelled, OrderStatus::Failed], true);
+            if ($order->office_drop_id && ($left || ($order->wasChanged('plates') && in_array($order->status, [OrderStatus::Booked, OrderStatus::Asking], true)))) {
+                $dropId = $order->office_drop_id;
+                DB::afterCommit(function () use ($dropId) {
+                    $drop = OfficeDrop::with('company')->find($dropId);
+                    if ($drop?->company) {
+                        app(OfficeTrips::class)->refresh($drop->company, $drop->service_date->toDateString(), $drop->meal_slot);
+                    }
+                });
             }
         });
 

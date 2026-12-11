@@ -1,5 +1,25 @@
 @php($tk = fn (int $p) => '৳'.\App\Models\Order::banglaDigits((string) intdiv($p, 100)))
 <x-filament-panels::page>
+    {{-- F179 --}}
+    <x-filament::section heading="অফিসের ট্রিপের ভাড়া" description="অফিসের গ্রাহকদের ডেলিভারি চার্জ এই নিয়মে: এক ট্রিপের ভাড়া ÷ ট্রিপের প্লেট। দূরত্ব আমাদের নিজের রাস্তার ম্যাপে পিন থেকে পিন সবচেয়ে ছোট রাস্তা — রাইডার ঘুরে গেলেও বেশি ধরা হয় না; রাইডারের ক্রম আর সবচেয়ে ভালো ক্রমের যেটা ছোট সেটা। গ্রাহক আগে আনুমানিক দাম দেখেন (প্রথম অংশ পুরোটা ধরে), অফিসে বক্স দেওয়ার সময় আসল দাম বসে। ওপরের “ট্রিপের ভাড়া” বোতামে বদলান।">
+        <p class="text-base font-semibold">{{ $tripFare }}</p>
+        @if ($trips->isNotEmpty())
+            <table class="mt-3 w-full text-sm">
+                <thead><tr class="text-left text-gray-500"><th class="py-2">কবে</th><th>অফিস</th><th>রাইডার</th><th>হিসাব</th></tr></thead>
+                <tbody>
+                    @foreach ($trips as $t)
+                        <tr class="border-t border-gray-200 dark:border-white/10">
+                            <td class="py-2">{{ \App\Support\BnDate::dayTime($t->created_at) }}</td>
+                            <td>{{ $t->drop?->company?->name }}{{ $t->drop && $t->drop->trip > 1 ? ' · ট্রিপ '.\App\Models\Order::banglaDigits((string) $t->drop->trip) : '' }}</td>
+                            <td>{{ $t->shahidar?->name }}</td>
+                            <td class="text-gray-600 dark:text-gray-300">{{ \App\Services\Delivery\OfficeTrips::describe($t) }}{{ ($t->detail['unpinned'] ?? 0) ? ' · পিন নেই '.\App\Models\Order::banglaDigits((string) $t->detail['unpinned']).' জনের' : '' }}{{ ($t->detail['office_pin'] ?? true) ? '' : ' · অফিসের পিন নেই' }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @endif
+    </x-filament::section>
+
     <x-filament::section heading="সবার জন্য" description="গ্রাহক এক প্লেটের জন্য দেখেন: গৃহিণীর দাম + ডেলিভারি চার্জ, একটাই দাম। যেখানে জোন বা এলাকার আলাদা চার্জ নেই, সেখানে এটা।">
         <p class="text-2xl font-semibold">{{ $tk($global) }} <span class="text-sm font-normal text-gray-500">প্রতি প্লেট</span></p>
     </x-filament::section>

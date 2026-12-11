@@ -6,6 +6,8 @@ use App\Filament\Resources\Areas\AreaResource;
 use App\Filament\Support\FeatureGate;
 use App\Models\AppSetting;
 use App\Models\Area;
+use App\Models\TripFare as TripFareRow;
+use App\Services\Delivery\TripFare;
 use App\Services\Geo\LaunchZones;
 use App\Services\Money\DeliveryFees;
 use App\Services\Money\ShahidarPay;
@@ -43,7 +45,7 @@ class DeliveryFeesPage extends Page
 
     protected function getHeaderActions(): array
     {
-        return [$this->editAction(), $this->amPayAction()];
+        return [$this->tripFareAction(), $this->editAction(), $this->amPayAction()];
     }
 
     public function editAction(): Action
@@ -80,6 +82,29 @@ class DeliveryFeesPage extends Page
                 }
                 AppSetting::put(DeliveryFees::KEY, $out, auth()->user());
                 Notification::make()->title('ডেলিভারি চার্জ রাখা হয়েছে')->success()->send();
+            });
+    }
+
+    /** F179 (owner, 10 Dec): an office trip's fare. */
+    public function tripFareAction(): Action
+    {
+        return Action::make('tripFare')
+            ->label('ট্রিপের ভাড়া')
+            ->icon(Heroicon::OutlinedMap)
+            ->modalDescription('অফিসের এক ট্রিপ: বেস + (রাইডার থেকে প্রথম গৃহিণী, সর্বোচ্চ সীমা পর্যন্ত + গৃহিণী থেকে গৃহিণী + অফিস) প্রতি কিমি + প্রতি বাড়ি; কমপক্ষে আর সর্বোচ্চের মধ্যে। রাইডার লোকেশন না দিলে প্রথম অংশ ০। নতুন ট্রিপ থেকে লাগবে।')
+            ->fillForm(fn () => collect(TripFare::settings())->map(fn (int $v, string $k) => in_array($k, TripFare::TAKA_KEYS, true) ? $v / 100 : $v)->all())
+            ->schema(collect(TripFare::LABELS)->map(fn (string $label, string $key) => TextInput::make($key)->label($label)->numeric()->required()->minValue($key === 'trip_plates' ? 1 : 0)
+                ->maxValue(match ($key) {
+                    'first_leg_max_m' => 20000, 'trip_plates' => 100, default => 5000
+                }))->values()->all())
+            ->action(function (array $data) {
+                if ((float) $data['max'] < (float) $data['min']) {
+                    Notification::make()->title('সর্বোচ্চ, কমপক্ষের চেয়ে কম হতে পারে না')->danger()->send();
+
+                    return;
+                }
+                TripFare::save(collect($data)->map(fn ($v, string $k) => in_array($k, TripFare::TAKA_KEYS, true) ? (int) round((float) $v * 100) : (int) $v)->all(), auth()->user());
+                Notification::make()->title('ট্রিপের ভাড়া রাখা হয়েছে')->success()->send();
             });
     }
 
@@ -123,6 +148,8 @@ class DeliveryFeesPage extends Page
             'areas' => Area::whereNotNull('delivery_fee_paisa')->orderBy('sort_order')->get(['id', 'name', 'delivery_fee_paisa']),
             'areasUrl' => AreaResource::getUrl('index'),
             'amPay' => ShahidarPay::text(),
+            'tripFare' => TripFare::text(),
+            'trips' => TripFareRow::with(['drop.company', 'shahidar'])->latest('id')->limit(20)->get(),
         ];
     }
 }

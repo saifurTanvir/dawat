@@ -473,11 +473,12 @@ class CookDay
         $menu->loadMissing('kitchen');
         foreach ($this->planner->expected($menu->kitchen, $menu->meal_slot, $date) as $p) {
             $c = $p->customer;
-            $price = CustomerPrice::plate($menu->price_paisa, $c->area);
+            $quote = CustomerPrice::forCustomer($menu->price_paisa, $c, $date, $menu->meal_slot);
+            $price = $quote['paisa'];
             $limit = $c->max_price_paisa;
             $over = $limit !== null && $price > $limit;
             Push::toUser($c->user_id,
-                'কাল '.$menu->meal_slot->of().': '.$menu->title.' · ৳'.Order::banglaDigits((string) intdiv($price, 100)),
+                'কাল '.$menu->meal_slot->of().': '.$menu->title.' · '.($quote['estimate'] ? 'আনুমানিক ' : '').'৳'.Order::banglaDigits((string) intdiv($price, 100)),
                 ($over ? 'দাম আপনার ঠিক করা সর্বোচ্চ ৳'.Order::banglaDigits((string) intdiv($limit, 100)).'-এর বেশি। ' : '')
                 .'খেতে না চাইলে আজ '.Cutoffs::clockOf('customer_tomorrow_until', $c).' মধ্যে অ্যাপে "খাব না" দিন — না বললে খাবার আসবে।',
                 '/regular', 'menu-'.$c->id.'-'.$date.'-'.$menu->meal_slot->value);
