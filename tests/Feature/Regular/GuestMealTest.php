@@ -10,6 +10,7 @@ use App\Filament\Widgets\GuestMealRequests;
 use App\Jobs\SendOrderSms;
 use App\Jobs\SendWebPush;
 use App\Models\Customer;
+use App\Models\CxIssue;
 use App\Models\GuestMeal;
 use App\Models\Kitchen;
 use App\Models\Order;
@@ -85,7 +86,10 @@ class GuestMealTest extends TestCase
     {
         $this->ask()->assertOk()->assertJsonPath('data.0.status', 'asked')->assertJsonPath('data.0.when', 'আজ দুপুর');
         $this->assertTrue($this->pushedTo($this->kitchen->user_id));
-        $this->assertTrue($this->pushedTo($this->shahidar->id));
+        // F188: Customer Experience (admins when there is none), not the area manager.
+        $this->assertFalse($this->pushedTo($this->shahidar->id));
+        $this->assertTrue($this->pushedTo($this->admin->id));
+        $this->assertSame('guest', CxIssue::sole()->kind);
 
         $this->actingAs($this->kitchen->user, 'sanctum')->getJson('/api/v1/my/guest-meals')
             ->assertOk()->assertJsonPath('data.0.plates', 2)->assertJsonPath('data.0.can_reply', true)
@@ -165,7 +169,7 @@ class GuestMealTest extends TestCase
         $this->travel(31)->minutes();
         app(GuestMeals::class)->followUps();
         app(GuestMeals::class)->followUps(); // once only
-        $this->assertSame(1, Queue::pushed(SendWebPush::class, fn ($j) => $j->userId === $this->shahidar->id && $j->title === 'অতিথির খাবার: এখনো বক্স হয়নি')->count());
+        $this->assertSame(1, Queue::pushed(SendWebPush::class, fn ($j) => $j->userId === $this->admin->id && $j->title === 'অতিথির খাবার: এখনো বক্স হয়নি')->count());
     }
 
     public function test_a_cook_who_cooked_more_can_raise_a_sold_out_post(): void
@@ -206,7 +210,7 @@ class GuestMealTest extends TestCase
 
         $this->travel(2)->minutes();
         $this->artisan('guests:follow-up')->assertSuccessful();
-        $this->assertTrue($this->pushedTo($this->shahidar->id));
+        $this->assertFalse($this->pushedTo($this->shahidar->id)); // F188
         $this->assertTrue($this->pushedTo($this->admin->id));
         $this->assertNotNull(GuestMeal::first()->followup_at);
 
@@ -224,7 +228,7 @@ class GuestMealTest extends TestCase
         $guest = GuestMeal::first();
         $this->actingAs($this->kitchen->user, 'sanctum')->postJson("/api/v1/my/guest-meals/{$guest->id}/reply", ['yes' => false])->assertOk();
         $this->assertSame('cook_no', $guest->fresh()->status);
-        $this->assertTrue($this->pushedTo($this->shahidar->id));
+        $this->assertTrue($this->pushedTo($this->admin->id)); // F188: Customer Experience (admins when none)
 
         $otherKitchen = Kitchen::factory()->approved()->create(['area_id' => $this->kitchen->area_id]);
         $other = $this->livePost(4, $otherKitchen);

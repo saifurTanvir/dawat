@@ -8,10 +8,12 @@ use App\Enums\OrderStatus;
 use App\Enums\PostStatus;
 use App\Jobs\SendOrderSms;
 use App\Models\Customer;
+use App\Models\CxIssue;
 use App\Models\GuestMeal;
 use App\Models\Order;
 use App\Models\Post;
 use App\Models\User;
+use App\Services\Cx\CxIssues;
 use App\Services\Delivery\HomeTrips;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Otp\OtpPurpose;
@@ -75,7 +77,10 @@ class GuestMeals
 
         $line = "{$guest->when()}: অতিথির জন্য ".Order::banglaDigits($plates).' প্লেট বাড়তি'.($guest->note ? " — {$guest->note}" : '');
         Push::toUser($pairing->kitchen->user_id, 'অতিথির খাবারের অনুরোধ', "{$line}। পারবেন? অ্যাপে জানান।", '/cook', 'guest-'.$guest->id);
-        Push::toUser($pairing->shahidar_id, 'অতিথির খাবারের অনুরোধ', ($customer->user->name ?: $customer->user->phone)." · {$line} · গৃহিণী {$pairing->kitchen->display_name}", '/shahidar', 'guest-'.$guest->id);
+        // F188: guest meals are Customer Experience's (no longer the area manager's).
+        CxIssues::raise('guest', 'অতিথির খাবারের অনুরোধ: '.($customer->user->name ?: $customer->user->phone), "{$line} · গৃহিণী {$pairing->kitchen->display_name}", [
+            'guest_meal_id' => $guest->id, 'customer_id' => $customer->id, 'kitchen_id' => $pairing->kitchen_id,
+        ]);
 
         return $guest;
     }
@@ -98,10 +103,10 @@ class GuestMeals
                 // She already posted and the plates are gone: she said she can cook the extra — book it at that price.
                 $this->arrangeFromPost($guest, $today, $by, extra: true);
             } else {
-                Push::toUser($guest->shahidar_id, 'গৃহিণী অতিথির খাবার দেবেন', "{$guest->customer->user->name}: {$guest->when()}, ".Order::banglaDigits($guest->plates).' প্লেট। পোস্টের সাথে বুক হবে।', '/shahidar', 'guest-'.$guest->id);
+                self::toCx($guest, 'গৃহিণী অতিথির খাবার দেবেন', "{$guest->customer->user->name}: {$guest->when()}, ".Order::banglaDigits($guest->plates).' প্লেট। পোস্টের সাথে বুক হবে।', '/shahidar', 'guest-'.$guest->id);
             }
         } else {
-            Push::toUser($guest->shahidar_id, 'গৃহিণী অতিথির খাবার দিতে পারবেন না', "{$guest->customer->user->name}: {$guest->when()}, ".Order::banglaDigits($guest->plates).' প্লেট। অন্য পোস্ট থেকে বা অন্যভাবে ব্যবস্থা করুন।', '/shahidar', 'guest-'.$guest->id);
+            self::toCx($guest, 'গৃহিণী অতিথির খাবার দিতে পারবেন না', "{$guest->customer->user->name}: {$guest->when()}, ".Order::banglaDigits($guest->plates).' প্লেট। অন্য পোস্ট থেকে বা অন্যভাবে ব্যবস্থা করুন।', '/shahidar', 'guest-'.$guest->id);
         }
 
         return $guest->fresh();
@@ -128,7 +133,7 @@ class GuestMeals
                 try {
                     $this->arrangeFromPost($guest, $post, null, extra: true);
                 } catch (ValidationException) {
-                    Push::toUser($guest->shahidar_id, 'অতিথির খাবারের বক্স হয়নি',
+                    self::toCx($guest, 'অতিথির খাবারের বক্স হয়নি',
                         "{$guest->customer->user->name}: গৃহিণী ও গ্রাহককে ফোন করে ব্যবস্থা করুন।", '/shahidar', 'guest-'.$guest->id);
                 }
 
@@ -209,7 +214,7 @@ class GuestMeals
 
             SendOrderSms::dispatch($order->id, OtpPurpose::OrderBooked, $code)->afterCommit();
             SendOrderSms::dispatch($order->id, OtpPurpose::CookNewOrder, '', 'cook')->afterCommit();
-            Push::toUser($guest->shahidar_id, 'অতিথির বক্স বুক হয়েছে', "{$customer->user->name}: বক্স {$order->code()} · {$post->kitchen->display_name} থেকে।", '/shahidar', 'guest-'.$guest->id);
+            self::toCx($guest, 'অতিথির বক্স বুক হয়েছে', "{$customer->user->name}: বক্স {$order->code()} · {$post->kitchen->display_name} থেকে।", '/shahidar', 'guest-'.$guest->id);
 
             return $order;
         });
@@ -241,7 +246,7 @@ class GuestMeals
         }
         $before = $guest->status;
         $guest->update(['status' => 'cancelled', 'handled_note' => 'গ্রাহক নিজে বাতিল করেছেন']);
-        Push::toUser($guest->shahidar_id, 'অতিথির খাবার লাগবে না', "{$guest->customer->user->name}: {$guest->when()}।", '/shahidar', 'guest-'.$guest->id);
+        self::toCx($guest, 'অতিথির খাবার লাগবে না', "{$guest->customer->user->name}: {$guest->when()}।", '/shahidar', 'guest-'.$guest->id);
         if ($before !== 'cook_no') {
             Push::toUser($guest->kitchen?->user_id, 'অতিথির খাবার লাগবে না', "{$guest->when()}-এর ".Order::banglaDigits($guest->plates).' প্লেট বাড়তি লাগবে না।', '/cook', 'guest-'.$guest->id);
         }
@@ -257,7 +262,7 @@ class GuestMeals
             $guest->update(['followup_at' => now()]);
             $body = "{$guest->customer->user->name}: {$guest->when()}, ".Order::banglaDigits($guest->plates).' প্লেট। গৃহিণী '
                 .($guest->kitchen?->display_name ?? '').' ('.($guest->kitchen?->user?->phone ?? '').') কে ফোন করুন।';
-            Push::toUser($guest->shahidar_id, 'গৃহিণী ৫ মিনিটে উত্তর দেননি', $body, '/shahidar', 'guest-'.$guest->id);
+            self::toCx($guest, 'গৃহিণী ৫ মিনিটে উত্তর দেননি', $body, '/shahidar', 'guest-'.$guest->id);
             User::role(Roles::ADMIN)->pluck('id')->each(fn ($id) => Push::toUser($id, 'অতিথির খাবার: গৃহিণী উত্তর দেননি', $body, '/admin', 'guest-'.$guest->id));
         }
 
@@ -266,7 +271,7 @@ class GuestMeals
             ->where('cook_replied_at', '<=', now()->subMinutes(30))->with(['customer.user', 'kitchen.user'])->get()
             ->filter(fn (GuestMeal $g) => Cache::add('guest-yes-followup-'.$g->id, true, now()->addDay()));
         foreach ($stuck as $guest) {
-            Push::toUser($guest->shahidar_id, 'অতিথির খাবার: এখনো বক্স হয়নি',
+            self::toCx($guest, 'অতিথির খাবার: এখনো বক্স হয়নি',
                 "{$guest->customer->user->name}: {$guest->when()}, ".Order::banglaDigits($guest->plates).' প্লেট। গৃহিণী "পারব" বলেছেন কিন্তু পোস্ট দেননি — '
                 .($guest->kitchen?->display_name ?? '').' ('.($guest->kitchen?->user?->phone ?? '').') কে ফোন করুন।', '/shahidar', 'guest-'.$guest->id);
         }
@@ -320,5 +325,21 @@ class GuestMeals
         $text = trim(preg_replace('/\s+/u', ' ', (string) $text));
 
         return $text === '' ? null : mb_substr($text, 0, 300);
+    }
+
+    /** F188: what happens to a guest meal is told to Customer Experience; a box booked or no longer wanted closes its request. */
+    private static function toCx(GuestMeal $guest, string $title, string $body, string $url = '', string $tag = ''): void
+    {
+        $done = in_array($title, ['অতিথির বক্স বুক হয়েছে', 'অতিথির খাবার লাগবে না'], true);
+        $issue = CxIssue::where('guest_meal_id', $guest->id)->latest('id')->first();
+        if ($issue && $done && $issue->status === 'open') {
+            $issue->forceFill(['status' => 'handled', 'handled_at' => now(), 'note' => $title])->save();
+        } elseif ($issue && ! $done && $issue->status !== 'open') {
+            $issue->forceFill(['status' => 'open', 'handled_at' => null, 'handled_by' => null, 'alerted_at' => null])->save();
+        }
+        if ($issue && ! $done) {
+            $issue->forceFill(['body' => trim(($issue->body ? $issue->body."\n" : '').$title.': '.$body)])->save();
+        }
+        CxIssues::tell($title, $body, 'guest-'.$guest->id);
     }
 }

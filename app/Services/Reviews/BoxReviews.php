@@ -8,6 +8,7 @@ use App\Models\BoxReview;
 use App\Models\Kitchen;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\Cx\CxIssues;
 use App\Services\Orders\Delivery;
 use App\Services\Push\Push;
 use App\Support\Roles;
@@ -65,9 +66,9 @@ class BoxReviews
         if ($stars <= 2) {
             $title = "কম রেটিং ({$review->stars()}): {$order->kitchen->display_name}";
             $text = 'বক্স '.$order->code().' · '.($order->title ?? '').($review->body ? " — “{$review->body}”" : '');
-            if ($order->shahidar_id) {
-                Push::toUser($order->shahidar_id, $title, $text, '/shahidar/kitchens/'.$order->kitchen_id, 'review-'.$review->id);
-            }
+            // F188: Customer Experience calls the customer and the cook (no longer the area manager).
+            CxIssues::raise('low_review', $title, $text, ['customer_id' => $order->customer_id, 'kitchen_id' => $order->kitchen_id, 'order_id' => $order->id,
+                'box_review_id' => $review->id, 'service_date' => $order->service_date, 'meal_slot' => $order->meal_slot]);
             User::role(Roles::ADMIN)->pluck('id')->each(fn ($id) => Push::toUser($id, $title, $text, '/admin/kitchens/'.$order->kitchen_id, 'review-'.$review->id));
         }
 

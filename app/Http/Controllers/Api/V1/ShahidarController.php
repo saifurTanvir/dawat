@@ -108,7 +108,8 @@ class ShahidarController extends Controller
             // F110: today's money — collected, paid to cooks, to Dawat — and the cooks to pay.
             'money' => app(DoorPayouts::class)->forShahidar($me),
             // F61: my customers who will not eat today's dish and want something else.
-            'meal_requests' => TodayMenu::requestsToday($me)->map(fn (MealChoice $c) => self::mealRequest($c))->values(),
+            // F188: customers' requests are Customer Experience's now.
+            'meal_requests' => [],
             // F64: guest plates my customers asked for.
             'guest_meals' => GuestMealController::shahidarRows($me->id),
             // F68: office drops — their boxes are shown here, not one by one.

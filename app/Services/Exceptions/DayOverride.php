@@ -88,7 +88,7 @@ class DayOverride
             KitchenServeDay::updateOrCreate(['kitchen_id' => $kitchen->id, 'date' => $tomorrow], ['serving' => $serving, 'set_by' => $by->id]);
         });
         if (! $serving) {
-            $this->tellManagers($kitchen, 'কাল '.$kitchen->display_name.' খাবার দিচ্ছেন না', 'ওনার কালকের গ্রাহকদের ব্যবস্থা করুন।', 'override-off-'.$kitchen->id.'-'.$tomorrow);
+            CookDay::tellCxTomorrowOff($kitchen, $tomorrow); // F188
         }
     }
 

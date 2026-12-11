@@ -13,6 +13,7 @@ use App\Models\MealChoice;
 use App\Models\Order;
 use App\Models\Pairing;
 use App\Models\User;
+use App\Services\Cx\CxIssues;
 use App\Services\Kitchens\CookDay;
 use App\Services\Money\CustomerPrice;
 use App\Services\Orders\BookingPlanner;
@@ -126,7 +127,7 @@ class CustomerDay
             return;
         }
         $pairing = $customer->pairing()->first();
-        MealChoice::updateOrCreate(
+        $skip = MealChoice::updateOrCreate(
             ['customer_id' => $customer->id, 'service_date' => $tomorrow, 'meal_slot' => $slot->value],
             [
                 'choice' => 'skip', 'wish' => null, 'menu_title' => null,
@@ -135,6 +136,8 @@ class CustomerDay
                 'status' => 'handled', 'handled_at' => now(), 'handled_note' => 'আগের দিন অ্যাপে জানিয়েছেন',
             ],
         );
+        // F188: Customer Experience hears of it (and may call to ask why).
+        CxIssues::forChoice($skip, 'skip', ($customer->user?->name ?: $customer->user?->phone).' কাল '.$slot->of().' খাবেন না', 'আগের দিন অ্যাপে জানিয়েছেন।');
     }
 
     /** The settings page. */

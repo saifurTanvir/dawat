@@ -2,6 +2,7 @@
 
 use App\Models\AppNotification;
 use App\Models\OtpCode;
+use App\Services\Cx\CxIssues;
 use App\Services\Settings\Cutoffs;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -55,3 +56,6 @@ foreach ([1, 2, 3] as $i) {
     Schedule::command("queue:work redis --queue=default --name=messenger-{$i} --sleep=1 --tries=4 --timeout=85 --max-time=55")
         ->everyMinute()->withoutOverlapping(3)->runInBackground();
 }
+
+// F188: admins hear of customer/cook problems nobody has taken up for 30 minutes.
+Schedule::call(fn () => CxIssues::escalate())->everyFiveMinutes()->name('cx-escalate')->withoutOverlapping();

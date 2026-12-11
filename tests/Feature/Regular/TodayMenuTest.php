@@ -11,6 +11,7 @@ use App\Filament\Resources\Kitchens\Pages\ViewKitchen;
 use App\Filament\Widgets\MealRequests;
 use App\Jobs\SendWebPush;
 use App\Models\Customer;
+use App\Models\CxIssue;
 use App\Models\Kitchen;
 use App\Models\KitchenMenu;
 use App\Models\MealChoice;
@@ -18,6 +19,7 @@ use App\Models\MenuNotice;
 use App\Models\Order;
 use App\Models\Post;
 use App\Models\User;
+use App\Services\Cx\CxIssues;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Regular\TodayMenu;
 use App\Support\Roles;
@@ -118,26 +120,19 @@ class TodayMenuTest extends TestCase
         $this->assertSame(OrderStatus::Cancelled, $order->fresh()->status);
         $choice = MealChoice::sole();
         $this->assertSame($order->title, $choice->menu_title);
-        Queue::assertPushed(SendWebPush::class, fn ($job) => $job->userId === $this->shahidar->id);
+        // F188: Customer Experience (admins when none) hears — not the area manager, and not her cook.
+        Queue::assertNotPushed(SendWebPush::class, fn ($job) => $job->userId === $this->shahidar->id);
         Queue::assertPushed(SendWebPush::class, fn ($job) => $job->userId === $this->admin->id);
         Queue::assertNotPushed(SendWebPush::class, fn ($job) => $job->userId === $this->kitchen->user_id && str_contains($job->title, 'খাবেন না'));
+        $this->actingAs($this->shahidar, 'sanctum')->getJson('/api/v1/shahidar/today')->assertOk()->assertJsonPath('data.meal_requests', []);
 
-        $this->actingAs($this->shahidar, 'sanctum')->getJson('/api/v1/shahidar/today')
-            ->assertOk()
-            ->assertJsonPath('data.meal_requests.0.wish', 'মাছ ছাড়া কিছু')
-            ->assertJsonPath('data.meal_requests.0.phone', $this->customer->user->phone)
-            ->assertJsonPath('data.meal_requests.0.handled', false);
-
-        $this->actingAs($this->shahidar, 'sanctum')->postJson("/api/v1/shahidar/meal-choices/{$choice->id}/handled", ['note' => 'সালমা আপার মাছ-ভাত'])->assertOk();
+        $issue = CxIssue::sole();
+        $this->assertSame(['change', 'open', $choice->id], [$issue->kind, $issue->status, $issue->meal_choice_id]);
+        CxIssues::handle($issue, $this->admin, 'সালমা আপার মাছ-ভাত');
         $this->assertSame('handled', $choice->fresh()->status);
         $this->actingAs($this->customer->user, 'sanctum')->getJson('/api/v1/regular')
             ->assertJsonPath('data.today_menu.0.handled', true)
             ->assertJsonPath('data.today_menu.0.handled_note', 'সালমা আপার মাছ-ভাত');
-
-        // Another shahidar cannot touch it.
-        $other = User::factory()->create();
-        $other->assignRole(Roles::SHAHIDAR);
-        $this->actingAs($other, 'sanctum')->postJson("/api/v1/shahidar/meal-choices/{$choice->id}/handled")->assertNotFound();
     }
 
     public function test_too_late_once_the_box_has_left(): void

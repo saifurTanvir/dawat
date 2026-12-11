@@ -90,7 +90,7 @@ class StaffRolesTest extends TestCase
     {
         $role = Role::where('name', 'Customer Experience')->where('guard_name', 'web')->firstOrFail();
         $this->assertEqualsCanonicalizing(
-            ['contacts', 'kitchens', 'customers', 'orders', 'shahidars', 'import', 'reports', 'stats'],
+            ['contacts', 'kitchens', 'customers', 'orders', 'shahidars', 'import', 'reports', 'stats', 'cx'], // F188: গ্রাহক সেবা
             StaffRoleResource::featuresOf($role),
         );
         $this->assertArrayHasKey($role->id, StaffResource::roleOptions());
