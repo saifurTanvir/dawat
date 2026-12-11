@@ -4,6 +4,32 @@ from lib import *
 
 SLOW = float(os.environ.get('SLOW', '1'))   # 0 = no pauses (testing)
 SHOTS = os.environ.get('SHOTS')              # folder for screenshots while testing
+VOICE = os.environ.get('VOICE')              # folder: narration wavs + timings for this clip
+
+_tts = None
+
+
+def speak(text):
+    """Synthesize the narration; returns (wav path, seconds) or (None, 0)."""
+    global _tts
+    if not VOICE:
+        return None, 0
+    import sherpa_onnx, soundfile as sf, hashlib
+    from bnspeak import speakable
+    t = speakable(text)
+    os.makedirs(VOICE, exist_ok=True)
+    cache = os.environ.get('TTS_CACHE', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tts-cache'))
+    os.makedirs(cache, exist_ok=True)
+    path = os.path.join(cache, hashlib.md5(t.encode()).hexdigest()[:12] + '.wav')
+    if not os.path.exists(path):
+        if _tts is None:
+            d = os.environ.get('TTS_MODEL', '/tmp/tts/vits-coqui-bn-custom_female')
+            _tts = sherpa_onnx.OfflineTts(sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.OfflineTtsModelConfig(
+                vits=sherpa_onnx.OfflineTtsVitsModelConfig(model=d + '/model.onnx', lexicon='', tokens=d + '/tokens.txt'), num_threads=2)))
+        a = _tts.generate(t, sid=0, speed=1.0)
+        sf.write(path, a.samples, a.sample_rate)
+    info = __import__('soundfile').info(path)
+    return path, info.frames / info.samplerate
 
 CAPTION_JS = """
 (() => {
@@ -28,6 +54,8 @@ CAPTION_JS = """
 class Show:
     def __init__(self, page):
         self.page = page
+        self.t0 = time.time()
+        self.cues = []
         try:
             self.step = int(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'step.txt')).read().strip())
         except Exception:
@@ -37,7 +65,15 @@ class Show:
         if SLOW:
             time.sleep(s * SLOW)
 
-    def say(self, who, text, secs=3.5):
+    def narrate(self, text, secs):
+        wav, dur = speak(text)
+        if wav:
+            self.cues.append([round(time.time() - self.t0, 2), wav])
+            json.dump(self.cues, open(os.path.join(VOICE, 'cues.json'), 'w'))
+            secs = max(secs, dur + 0.7)
+        self.wait(secs)
+
+    def say(self, who, text, secs=3.5, voice=None):
         self.step += 1
         cap = f'<div style="font-size:12px;opacity:.8">ধাপ {self.step} · {html.escape(who)}</div>{html.escape(text)}'
         try:
@@ -46,7 +82,7 @@ class Show:
             pass
         print(f'[{self.step}] {who}: {text}', flush=True)
         open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'step.txt'), 'w').write(str(self.step))
-        self.wait(secs)
+        self.narrate(voice or text, secs)
         self.shot()
 
     def shot(self, name=None):
@@ -64,7 +100,7 @@ class Show:
             <h1 style="font-size:30px;line-height:1.3;margin:10px 0 18px">{html.escape(title)}</h1>
             <ul style="font-size:17px;line-height:1.6;padding-left:20px;margin:0">{body}</ul></div></body></html>''')
         print(f'== {title}', flush=True)
-        self.wait(secs)
+        self.narrate(title + '। ' + '। '.join(lines), secs)
         self.shot('card')
 
     def scroll_to(self, text):
@@ -106,11 +142,11 @@ class Show:
             pass
         app_login(self.page, phone)
         self.page.evaluate("() => { try { sessionStorage.removeItem('cap'); } catch (e) {} }")
-        self.say(who, f'{who} অ্যাপে ঢুকলেন ({phone})', 2.5)
+        self.say(who, f'{who} অ্যাপে ঢুকলেন ({phone})', 2.5, voice=f'এখন {who}-এর ফোন।')
 
     def as_admin(self, phone, who):
         admin_login(self.page, phone)
-        self.say(who, f'{who} অ্যাডমিন প্যানেলে ঢুকলেন ({phone})', 2.5)
+        self.say(who, f'{who} অ্যাডমিন প্যানেলে ঢুকলেন ({phone})', 2.5, voice=f'এখন {who}, অ্যাডমিন প্যানেলে।')
 
 
 def cook_sends_menu(s, phone, who, dish, price, extra=None):

@@ -1,7 +1,6 @@
 #!/bin/bash
-# Records every chapter into its own clip, then joins them into one mp4.
 cd "$(dirname "$0")"
-rm -rf clips step.txt; mkdir -p clips
+rm -rf clips voice step.txt; mkdir -p clips voice
 python3 -u -c "
 import subprocess
 from lib import php
@@ -11,17 +10,13 @@ print(php('App\\\\Models\\\\AppSetting::put(\"cutoffs\", [\"cook_tomorrow_from\"
 i=0
 for ch in intro evening cx night morning dispatch noon rider home rider2 accounts cash nextday end; do
   i=$((i+1)); n=$(printf '%02d' $i)
-  rm -rf vid; 
-  SLOW=1 VIDEO=$PWD/vid timeout 1200 python3 -u -c "import video; video.main(['$ch'])" > log-$n-$ch.txt 2>&1
+  rm -rf vid
+  SLOW=1 VIDEO=$PWD/vid VOICE=$PWD/voice/$n timeout 1500 python3 -u -c "import video; video.main(['$ch'])" > log-$n-$ch.txt 2>&1
   code=$?
   f=$(ls vid/*.webm 2>/dev/null | head -1)
-  [ -n "$f" ] && mv "$f" clips/$n-$ch.webm
+  [ -n "$f" ] && mv "$f" clips/$n-$ch.webm && python3 mix.py clips/$n-$ch.webm voice/$n/cues.json clips/$n-$ch.mp4
   echo "$n $ch exit=$code"
 done
-
-# One phone-sized mp4 (2× for a sharp phone screen).
-cd clips
-for f in *.webm; do ffmpeg -loglevel error -y -i "$f" -vf "scale=780:1688:flags=lanczos,fps=25,format=yuv420p" -c:v libx264 -preset veryfast -crf 23 -an "${f%.webm}.mp4"; done
-ls *.mp4 | sed "s/^/file '/; s/$/'/" > list.txt
+cd clips && ls [0-9]*.mp4 | sort | sed "s/^/file '/; s/$/'/" > list.txt
 ffmpeg -loglevel error -y -f concat -safe 0 -i list.txt -c copy -movflags +faststart ../dawat-journey.mp4
-echo "→ qa/journey/dawat-journey.mp4"
+echo done
