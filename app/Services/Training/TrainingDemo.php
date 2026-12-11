@@ -475,7 +475,8 @@ class TrainingDemo
                 }
                 $drop->refresh();
                 $who = $drop->receiver_customer_id ? Customer::find($drop->receiver_customer_id)?->user?->phone : ($office->receiver_phone ?: 'রিসিভার ঠিক হয়নি');
-                $this->codes[] = $office->name.' · ট্রিপ '.$drop->trip.' — কোড '.($drop->code ?: '—').' · রিসিভার '.$who;
+                $rider = $drop->orders()->with('shahidar')->first()?->shahidar;
+                $this->codes[] = $office->name.' · ট্রিপ '.$drop->trip.' — কোড '.($drop->code ?: '—').' · রিসিভার '.$who.' · ডেলিভারি '.($rider ? $rider->name.' '.$rider->phone : '—');
             }
         }
     }
@@ -483,7 +484,7 @@ class TrainingDemo
     private function homeCodes(): void
     {
         Order::whereDate('service_date', BookingPlanner::today())->whereNull('office_drop_id')->with('customer.user')->get()
-            ->each(fn (Order $o) => $this->codes[] = 'বাসা · '.$o->customer?->user?->name.' ('.$o->customer?->user?->phone.') — কোড '.($o->delivery_code ?: '—'));
+            ->each(fn (Order $o) => $this->codes[] = 'বাসা · '.$o->customer?->user?->name.' ('.$o->customer?->user?->phone.') — কোড '.($o->delivery_code ?: '—').' · ডেলিভারি '.$o->shahidar?->name.' '.$o->shahidar?->phone);
     }
 
     /** @return Collection<int, Order> */
