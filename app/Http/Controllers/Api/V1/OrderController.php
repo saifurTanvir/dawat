@@ -10,6 +10,7 @@ use App\Models\Order;
 use App\Models\Post;
 use App\Services\Meta\MetaEvents;
 use App\Services\Orders\BookingPlanner;
+use App\Support\Geo\GeoPoint;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -25,6 +26,9 @@ class OrderController extends Controller
             'receive' => ['required', Rule::in(['delivery', 'self'])],
             'address' => ['required_if:receive,delivery', 'nullable', 'string', 'min:5', 'max:255'],
             'note' => ['nullable', 'string', 'max:200'],
+            // F180: where the buyer is, to measure the delivery trip; not stored.
+            'lat' => ['nullable', 'numeric', 'between:20,27'],
+            'lng' => ['nullable', 'numeric', 'between:88,93'],
             // The cook needs to know who is coming: asked once, when the account has no name.
             'name' => [Rule::requiredIf(fn () => blank($request->user()->name)), 'nullable', 'string', 'max:60'],
         ], [
@@ -37,7 +41,8 @@ class OrderController extends Controller
         if (filled($data['name'] ?? null) && blank($request->user()->name)) {
             $request->user()->forceFill(['name' => trim($data['name'])])->save();
         }
-        $order = $place($post, $request->user(), $data['plates'], $data['receive'], $data['address'] ?? null, $data['note'] ?? null);
+        $door = isset($data['lat'], $data['lng']) ? GeoPoint::make((float) $data['lat'], (float) $data['lng']) : null;
+        $order = $place($post, $request->user(), $data['plates'], $data['receive'], $data['address'] ?? null, $data['note'] ?? null, $door);
 
         return response()->json([
             'data' => $this->row($order->load(['kitchen', 'shahidar'])),

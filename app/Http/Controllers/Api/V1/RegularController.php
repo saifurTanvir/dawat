@@ -119,7 +119,7 @@ class RegularController extends Controller
             'q' => $data['q'] ?? null,
             'tags' => $data['tags'] ?? [],
             // F121: the customer's "up to ৳…" is in the price they see, delivery inside.
-            'max_paisa' => isset($data['max_taka']) ? CustomerPrice::cookCeiling($data['max_taka'] * 100, $customer->area) : null,
+            'max_paisa' => isset($data['max_taka']) ? CustomerPrice::cookCeilingFor($data['max_taka'] * 100, $customer) : null,
             'sort' => $data['sort'] ?? 'near',
         ]);
 

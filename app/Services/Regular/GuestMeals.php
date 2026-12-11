@@ -12,7 +12,7 @@ use App\Models\GuestMeal;
 use App\Models\Order;
 use App\Models\Post;
 use App\Models\User;
-use App\Services\Money\CustomerPrice;
+use App\Services\Delivery\HomeTrips;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Otp\OtpPurpose;
 use App\Services\Push\Push;
@@ -189,7 +189,9 @@ class GuestMeals
                         'plates' => $guest->plates,
                         'food_paisa' => $post->price_paisa * $guest->plates,
                         // F121: delivery is inside every plate's price, guest plates too.
-                        'delivery_fee_paisa' => CustomerPrice::delivery($customer->area) * (int) $guest->plates,
+                        // F180: from their own cook it rides with their box (no trip of its own);
+                        // from another cook it is a trip of its own to their door (the office, or home).
+                        'delivery_fee_paisa' => $ownCook ? 0 : app(HomeTrips::class)->fee($post->kitchen, $customer->company?->location ?? $customer->location, (int) $guest->plates),
                         'status' => OrderStatus::Booked,
                         'delivery_code_hash' => Hash::make($code),
                         'delivery_code' => $code,

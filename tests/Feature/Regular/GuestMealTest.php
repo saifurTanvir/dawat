@@ -235,8 +235,8 @@ class GuestMealTest extends TestCase
 
         $order = $guest->fresh()->order;
         $this->assertSame($otherKitchen->id, $order->kitchen_id);
-        // F121: the area's delivery per plate, two plates.
-        $this->assertSame(6000, $order->delivery_fee_paisa);
+        // F180: a trip of its own from the other cook — ৳100 at least, over two plates.
+        $this->assertSame(10000, $order->delivery_fee_paisa);
         $this->assertSame(2, $other->fresh()->plates_left);
 
         // Another shahidar cannot touch it.

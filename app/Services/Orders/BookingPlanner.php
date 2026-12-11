@@ -112,7 +112,7 @@ class BookingPlanner
     private function bookOne(Pairing $p, Post $post): Order
     {
         // F121: the limit is in the price the customer sees, delivery inside.
-        $limit = CustomerPrice::cookCeiling($p->customer->max_price_paisa, $p->customer->area);
+        $limit = CustomerPrice::cookCeilingFor($p->customer->max_price_paisa, $p->customer, $post->kitchen);
         $ask = ! self::$priceSeenNightBefore && $limit !== null && $post->price_paisa > $limit;
 
         return $this->createOrder($p, $post->meal_slot, $ask ? OrderStatus::Asking : OrderStatus::Booked, [
@@ -152,7 +152,7 @@ class BookingPlanner
                 $old->forceFill($fields + [
                     'status' => OrderStatus::Booked, 'cancelled_by' => null, 'cancel_reason' => null, 'ask_until' => null,
                     'plates' => $plates, 'shahidar_id' => $pairing->shahidar_id,
-                    'delivery_fee_paisa' => CustomerPrice::delivery($pairing->customer->area) * $plates,
+                    'delivery_fee_paisa' => CustomerPrice::orderDelivery($pairing->customer, $post->kitchen, $plates),
                     'delivery_code_hash' => Hash::make($code),
                     'delivery_code' => $code,
                 ])->save();
@@ -303,7 +303,8 @@ class BookingPlanner
                 'ask_until' => null,
                 'delivery_code_hash' => Hash::make($code),
                 'delivery_code' => $code,
-                'delivery_fee_paisa' => CustomerPrice::delivery($order->customer->area) * max(1, (int) $order->plates),
+                // F180: an office box keeps its trip's share; a home box its own trip.
+                'delivery_fee_paisa' => $order->office_drop_id ? $order->delivery_fee_paisa : CustomerPrice::orderDelivery($order->customer, $order->kitchen, (int) $order->plates),
             ])->save();
 
             // F37: always queued: a free push goes out; the SMS only when ORDER_SMS_ENABLED.
@@ -389,7 +390,7 @@ class BookingPlanner
                     'shahidar_id' => $pairing->shahidar_id,
                     'pairing_id' => $pairing->id,
                     'plates' => $pairing->customer->plates,
-                    'delivery_fee_paisa' => $status === OrderStatus::Booked ? CustomerPrice::delivery($pairing->customer->area) * max(1, (int) $pairing->customer->plates) : 0,
+                    'delivery_fee_paisa' => $status === OrderStatus::Booked ? CustomerPrice::orderDelivery($pairing->customer, $pairing->kitchen, (int) $pairing->customer->plates) : 0,
                     'status' => $status,
                     'delivery_code_hash' => $code !== '' ? Hash::make($code) : null,
                     'delivery_code' => $code !== '' ? $code : null,

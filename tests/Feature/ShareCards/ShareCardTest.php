@@ -61,7 +61,7 @@ class ShareCardTest extends TestCase
         $html = $this->rendered[0]['html'];
         $this->assertSame([1080, 1350], [$this->rendered[0]['width'], $this->rendered[0]['height']]);
         $this->assertStringContainsString('রুই মাছের কালিয়া', $html);
-        $this->assertStringContainsString('৳১৮০', $html);
+        $this->assertStringContainsString('৳২৮০', $html); // F180: one plate with its own trip, ৳100 at least
         $this->assertStringContainsString('একটু ঝাল', $html);
         $this->assertStringContainsString('<svg', $html, 'QR code to the post');
         $this->assertStringContainsString('data:font/woff2;base64,', $html, 'fonts are inlined');
@@ -116,7 +116,7 @@ class ShareCardTest extends TestCase
 
         $this->get("/p/{$post->id}")
             ->assertOk()
-            ->assertSee('property="og:title" content="খিচুড়ি · ৳১২০', false)
+            ->assertSee('property="og:title" content="খিচুড়ি · ৳২২০', false)
             ->assertSee($post->fresh()->share_image_path, false)
             ->assertSee('id="app"', false);
     }

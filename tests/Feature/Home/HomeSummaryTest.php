@@ -32,7 +32,7 @@ class HomeSummaryTest extends TestCase
         $this->getJson('/api/v1/home')
             ->assertOk()
             ->assertJsonPath('data.today.count', 2)
-            ->assertJsonPath('data.today.min_price_paisa', 12000)
+            ->assertJsonPath('data.today.min_price_paisa', 22000) // F180: ৳120 + a one-plate home trip's floor ৳100
             ->assertJsonPath('data.kitchens', 2)
             ->assertJsonPath('data.rating.avg', 4.5)
             ->assertJsonPath('data.rating.count', 4)

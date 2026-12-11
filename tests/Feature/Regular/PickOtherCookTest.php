@@ -80,7 +80,8 @@ class PickOtherCookTest extends TestCase
         $this->assertArrayNotHasKey('location', $all[0]);
         $this->assertIsInt($all[0]['distance_m']);
 
-        $this->assertSame(['খিচুড়ি, ডিম'], array_column($this->getJson('/api/v1/regular/nearby?meal_slot=lunch&sort=cheap&max_taka=100')->json('data'), 'title'));
+        // F180: the limit is with delivery inside — a home box's trip, ৳100 at least: ৳80 + ৳100 fits ৳190, ৳120 + ৳100 does not.
+        $this->assertSame(['খিচুড়ি, ডিম'], array_column($this->getJson('/api/v1/regular/nearby?meal_slot=lunch&sort=cheap&max_taka=190')->json('data'), 'title'));
         $this->assertSame(['মুরগির ঝোল, ভাত'], array_column($this->getJson('/api/v1/regular/nearby?meal_slot=lunch&tags[]=chicken')->json('data'), 'title'));
         $this->assertSame(['মুরগির ঝোল, ভাত'], array_column($this->getJson('/api/v1/regular/nearby?meal_slot=lunch&q=রুমা')->json('data'), 'title'));
         // F152: English letters find the Bangla dish and cook names too.

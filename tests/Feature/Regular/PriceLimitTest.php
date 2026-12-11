@@ -11,6 +11,7 @@ use App\Models\Kitchen;
 use App\Models\Order;
 use App\Models\Post;
 use App\Models\User;
+use App\Services\Delivery\TripFare;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Otp\OtpPurpose;
 use App\Support\Roles;
@@ -35,6 +36,8 @@ class PriceLimitTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // F180: these tests are about price limits; a home box's trip is kept at a flat ৳20 here.
+        TripFare::save(['base' => 2000, 'per_km' => 0, 'per_stop' => 0, 'min' => 0, 'max' => 2000], null);
         $this->travelTo(Carbon::parse('2026-11-08 11:30', 'Asia/Dhaka'));
         $this->area = Area::factory()->create(['delivery_fee_paisa' => 2000]);
         $this->kitchen = Kitchen::factory()->approved()->create(['area_id' => $this->area->id]);

@@ -324,7 +324,8 @@ class MessengerBotTest extends TestCase
         Http::swap(new HttpFactory);
         Http::fake(['graph.test/*' => Http::response(['message_id' => 'm'])]);
 
-        $this->assertStringContainsString('ভাত, ডাল, মুরগি — 155 taka', Brain::customerMenu() ?: 'none');
+        // F180: one plate carries its own trip, ৳100 at least.
+        $this->assertStringContainsString('ভাত, ডাল, মুরগি — 230 taka', Brain::customerMenu() ?: 'none');
         $this->assertSame(1, app(Agent::class)->customerFollowUps());
         $sent = implode(' ', $this->sent());
         $this->assertStringContainsString('mobile number', $sent);

@@ -50,7 +50,7 @@ class DoorPayoutTest extends TestCase
         }
 
         $money = $this->actingAs($karim)->getJson('/api/v1/shahidar/today')->assertOk()->json('data.money');
-        $this->assertSame(30000, $money['collected_paisa']);
+        $this->assertSame(50000, $money['collected_paisa']); // F180: 2 × (৳150 + a one-plate home trip ৳100)
         $rows = collect($money['cooks'])->keyBy('kitchen_id');
         $this->assertTrue($rows[$cook->id]['pay_today']);
         $this->assertFalse($rows[$weekly->id]['pay_today']);
@@ -59,8 +59,8 @@ class DoorPayoutTest extends TestCase
         $this->postJson("/api/v1/shahidar/kitchens/{$weekly->id}/pay")->assertUnprocessable(); // not her day
         $after = $this->postJson("/api/v1/shahidar/kitchens/{$cook->id}/pay")->assertOk()->json('data');
         $this->assertSame($due, $after['paid_cooks_paisa']);
-        $this->assertSame(30000 - $due, $after['to_dawat_paisa']);
-        $this->assertSame(30000 - $due, app(Settlements::class)->cashHeldBy($karim));
+        $this->assertSame(50000 - $due, $after['to_dawat_paisa']);
+        $this->assertSame(50000 - $due, app(Settlements::class)->cashHeldBy($karim));
         $this->assertStringContainsString('পেয়েছেন?', AppNotification::where('user_id', $cook->user_id)->latest('id')->first()->title);
 
         // The cook confirms in her app; until then admins see it.

@@ -5,7 +5,8 @@ namespace App\Http\Resources;
 use App\Actions\PlaceOrder;
 use App\Models\Post;
 use App\Models\User;
-use App\Services\Money\CustomerPrice;
+use App\Services\Delivery\HomeTrips;
+use App\Services\Delivery\TripFare;
 use App\Support\Geo\PublicDistance;
 use App\Support\Roles;
 use Illuminate\Http\Request;
@@ -38,12 +39,17 @@ class FeedPostResource extends JsonResource
     {
         $kitchen = $this->kitchen;
         $delivery = self::areaHasShahidar($kitchen->area_id);
+        // F180: a one-off box is a trip of its own — from the cook to the buyer (straight line × road factor here; by road at ordering).
+        $fare = $delivery ? app(HomeTrips::class)->fare(null, null)['fare'] : 0;
+        if ($delivery && isset($this->distance_m)) {
+            $fare = TripFare::fare(null, (int) round((float) $this->distance_m * (float) config('dawat.rounds.road_factor', 1.4)), 1)['fare'];
+        }
 
         return [
             'id' => $this->id,
             'title' => $this->title,
             // F121: the price a customer pays for a delivered plate, delivery inside; no breakdown.
-            'price_paisa' => $delivery ? CustomerPrice::post($this->resource) : $this->price_paisa,
+            'price_paisa' => $delivery ? $this->price_paisa + TripFare::perPlate($fare, 1) : $this->price_paisa,
             'plates_total' => $this->plates_total,
             'plates_left' => $this->plates_left,
             'meal_slot' => $this->meal_slot->value,
@@ -74,6 +80,8 @@ class FeedPostResource extends JsonResource
                 'delivery' => $delivery,
                 // Picking up from the cook herself: her own price.
                 'pickup_price_paisa' => $this->price_paisa,
+                // F180: the box's delivery, shared by its plates (each share rounded up to a taka).
+                'trip_fare_paisa' => $fare,
                 'max_plates' => min(PlaceOrder::MAX_PLATES, $this->plates_left),
             ],
             'share_image_url' => $this->shareImageUrl(),
