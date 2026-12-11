@@ -1,0 +1,82 @@
+name: SSH check
+
+# Read-only (owner, 11 Dec — RCA for "ssh: connect … Connection timed out" on deploys).
+# From several runners: how often SSH (22) and HTTPS (443) to the server answer, and, on the
+# server, what could drop SSH: firewall rules, ban tools, sshd limits, and how many failed
+# logins it gets. Only settings and counts are printed — no IP lists, no log lines.
+on:
+  workflow_dispatch:
+
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [1, 2, 3]
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+    steps:
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          key="$(printf '%s' "$DEPLOY_SSH_KEY" | tr -d '\r')"
+          case "$key" in
+            *"-----BEGIN"*) printf '%s\n' "$key" > ~/.ssh/deploy_key ;;
+            *) printf '%s' "$key" | tr -d ' \n' | base64 -d > ~/.ssh/deploy_key 2>/dev/null || true ;;
+          esac
+          chmod 600 ~/.ssh/deploy_key
+          if [ -n "$DEPLOY_KNOWN_HOSTS" ]; then printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts; else ssh-keyscan -T 20 -p "$DEPLOY_PORT" -H "$DEPLOY_HOST" > ~/.ssh/known_hosts 2>/dev/null || true; fi
+          chmod 600 ~/.ssh/known_hosts
+      - name: From this runner — 10 tries each
+        run: |
+          echo "runner $(curl -s --max-time 5 https://api.ipify.org | sed -E 's/\.[0-9]+$/.x/') at $(date -u +%H:%M:%S)Z"
+          ok22=0; ok443=0
+          for i in $(seq 1 10); do
+            if timeout 20 bash -c "</dev/tcp/$DEPLOY_HOST/$DEPLOY_PORT" 2>/dev/null; then ok22=$((ok22+1)); fi
+            if timeout 20 bash -c "</dev/tcp/$DEPLOY_HOST/443" 2>/dev/null; then ok443=$((ok443+1)); fi
+            sleep 2
+          done
+          echo "TCP ssh port answered $ok22/10, https answered $ok443/10"
+          okssh=0
+          for i in $(seq 1 5); do
+            if ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" -o BatchMode=yes -o ConnectTimeout=20 "$DEPLOY_USER@$DEPLOY_HOST" true 2>/dev/null; then okssh=$((okssh+1)); fi
+          done
+          echo "full SSH logins $okssh/5"
+      - name: On the server — what could drop SSH
+        if: matrix.runner == 1
+        run: |
+          for t in 1 2 3; do
+            ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" -o BatchMode=yes -o ConnectTimeout=20 "$DEPLOY_USER@$DEPLOY_HOST" 'bash -s' <<'SH' && break || sleep 20
+          echo "== system"; . /etc/os-release; echo "$PRETTY_NAME, up $(uptime -p), load $(cut -d' ' -f1-3 /proc/loadavg)"
+          ssh -V 2>&1
+          echo "== sshd limits"
+          (sudo -n sshd -T 2>/dev/null || sshd -T 2>/dev/null) | grep -iE '^(maxstartups|persourcepenalties|persourcemaxstartups|persourcenetblocksize|maxauthtries|logingracetime|usedns|port) ' || echo "(sshd -T needs root)"
+          grep -hiE '^\s*(MaxStartups|PerSource|UseDNS|LoginGraceTime)' /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf 2>/dev/null || true
+          echo "== ban tools"
+          for s in fail2ban sshguard crowdsec denyhosts; do printf '%s: %s\n' "$s" "$(systemctl is-active $s 2>/dev/null || echo none)"; done
+          if command -v fail2ban-client >/dev/null; then
+            sudo -n fail2ban-client status sshd 2>/dev/null | grep -E 'Currently|Total' || echo "(fail2ban status needs root)"
+            grep -hE '^\s*(bantime|findtime|maxretry|banaction)\s*=' /etc/fail2ban/jail.local /etc/fail2ban/jail.d/*.conf 2>/dev/null | head
+          fi
+          echo "== firewall"
+          sudo -n ufw status verbose 2>/dev/null | grep -vE '^\s*$' | sed -E 's/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/x.x.x.x/g' | head -20 || echo "(ufw needs root)"
+          sudo -n iptables -S 2>/dev/null | grep -ciE 'recent|limit|hashlimit' | sed 's/^/iptables rate-limit rules: /' || true
+          sudo -n nft list ruleset 2>/dev/null | grep -ciE 'limit|meter' | sed 's/^/nft rate-limit rules: /' || true
+          echo "== failed SSH logins today (brute force from the internet)"
+          (sudo -n journalctl -u ssh -u sshd --since today 2>/dev/null || journalctl -u ssh -u sshd --since today 2>/dev/null) > /tmp/sshj || true
+          echo "log lines: $(wc -l < /tmp/sshj)"
+          echo "invalid user / failed: $(grep -ciE 'invalid user|failed password|authentication failure' /tmp/sshj)"
+          echo "penalty / startups drops: $(grep -ciE 'penalt|MaxStartups|beginning MaxStartups|exceeded' /tmp/sshj)"
+          echo "drops by hour (UTC+6):"; grep -iE 'penalt|MaxStartups|exceeded' /tmp/sshj | awk '{print $3}' | cut -c1-2 | sort | uniq -c | head -24
+          rm -f /tmp/sshj
+          echo "== connections now: $(ss -tn state established '( sport = :22 )' 2>/dev/null | tail -n +2 | wc -l) ssh, $(ss -tn state syn-recv 2>/dev/null | tail -n +2 | wc -l) half-open"
+          SH
+          done
