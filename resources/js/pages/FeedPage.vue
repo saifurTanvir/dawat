@@ -172,6 +172,7 @@
             <p class="mt-5">
                 যোগ দিতে বা জানতে: <a :href="`tel:${CONTACT.phoneIntl}`" class="font-semibold text-ink">{{ bn(CONTACT.phone) }}</a>
                 · <a :href="CONTACT.whatsapp" target="_blank" rel="noopener" class="text-leaf underline-offset-2 hover:underline">হোয়াটসঅ্যাপ</a>
+                · <a :href="`mailto:${CONTACT.email}`" class="text-leaf underline-offset-2 hover:underline">{{ CONTACT.email }}</a>
             </p>
         </footer>
     </section>
