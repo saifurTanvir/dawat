@@ -39,7 +39,7 @@ class SeoTest extends TestCase
             ->assertSee('<meta name="robots" content="index,follow">', false)
             ->assertSee('application/ld+json', false)
             ->assertSee('"alternateName":["Dawat"', false)
-            ->assertSee('+8801685284290', false)
+            ->assertSee('+8801348266767', false)
             ->assertSee('"email":"hello@dawat.cloud"', false)
             ->assertSee('"sameAs":["https://www.facebook.com/groups/dawat.cloud/"]', false)
             ->assertSee('<h1', false)
@@ -86,7 +86,7 @@ class SeoTest extends TestCase
             $this->get($path)
                 ->assertOk()
                 ->assertSee($text)
-                ->assertSee('০১৬৮৫২৮৪২৯০')
+                ->assertSee('০১৩৪৮২৬৬৭৬৭')
                 ->assertSee('mailto:hello@dawat.cloud', false)
                 ->assertSee('<link rel="canonical" href="'.url($path).'">', false);
         }

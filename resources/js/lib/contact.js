@@ -2,9 +2,9 @@
  * F33: how people reach the Dawat team. Same number as config('dawat.contact.phone').
  */
 export const CONTACT = {
-    phone: '01685284290',
-    phoneIntl: '+8801685284290',
-    whatsapp: 'https://wa.me/8801685284290?text=' + encodeURIComponent('আসসালামু আলাইকুম, দাওয়াত সম্পর্কে জানতে চাই।'),
+    phone: '01348266767',
+    phoneIntl: '+8801348266767',
+    whatsapp: 'https://wa.me/8801348266767?text=' + encodeURIComponent('আসসালামু আলাইকুম, দাওয়াত সম্পর্কে জানতে চাই।'),
     facebook: 'https://www.facebook.com/groups/dawat.cloud/',
     email: 'hello@dawat.cloud',
 };
