@@ -59,13 +59,13 @@ final class Seo
         return (string) config('dawat.contact.phone');
     }
 
-    /** 01685284290 → ০১৬৮৫২৮৪২৯০ */
+    /** 01348266767 → ০১৩৪৮২৬৬৭৬৭ */
     public static function phoneBangla(): string
     {
         return Order::banglaDigits(self::phone());
     }
 
-    /** 01685284290 → +8801685284290 */
+    /** 01348266767 → +8801348266767 */
     public static function email(): string
     {
         return (string) config('dawat.contact.email');

@@ -98,7 +98,7 @@ return [
     ],
 
     'contact' => [
-        'phone' => env('DAWAT_PHONE', '01685284290'),
+        'phone' => env('DAWAT_PHONE', '01348266767'),
         'facebook_url' => env('DAWAT_FACEBOOK_URL', 'https://www.facebook.com/groups/dawat.cloud/'),
         // Official email (Zoho Mail, owner 14 Dec).
         'email' => env('DAWAT_EMAIL', 'hello@dawat.cloud'),
