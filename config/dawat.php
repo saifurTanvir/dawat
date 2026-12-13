@@ -100,6 +100,8 @@ return [
     'contact' => [
         'phone' => env('DAWAT_PHONE', '01685284290'),
         'facebook_url' => env('DAWAT_FACEBOOK_URL', 'https://www.facebook.com/groups/dawat.cloud/'),
+        // Official email (Zoho Mail, owner 14 Dec).
+        'email' => env('DAWAT_EMAIL', 'hello@dawat.cloud'),
         // F41: when people may be called unless they choose otherwise (Dhaka time).
         'default_hours' => ['09:00', '21:00'],
         // Hours a person may pick from: nobody can be called before 7 am or after 10 pm.

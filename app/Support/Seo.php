@@ -66,6 +66,11 @@ final class Seo
     }
 
     /** 01685284290 → +8801685284290 */
+    public static function email(): string
+    {
+        return (string) config('dawat.contact.email');
+    }
+
     public static function phoneIntl(): string
     {
         return '+'.PhoneNumber::international(self::phone());
@@ -89,6 +94,7 @@ final class Seo
             'logo' => asset('icons/icon-512.png'),
             'description' => self::of(config('dawat.seo.region')).' গৃহিণীদের ঘরে রান্না খাবার, অ্যাপে অর্ডার আর বাসায় পৌঁছে দেওয়া।',
             'telephone' => self::phoneIntl(),
+            'email' => self::email(),
             'areaServed' => self::areas()->map(fn (Area $a) => ['@type' => 'Place', 'name' => $a->name])->values()->all(),
             'sameAs' => array_values(array_filter([config('dawat.contact.facebook_url')])),
         ]);

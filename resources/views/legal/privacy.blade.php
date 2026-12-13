@@ -17,7 +17,7 @@
     </a>
 
     <h1 class="mt-6 font-serif text-3xl font-bold">গোপনীয়তা নীতি</h1>
-    <p class="text-muted">Privacy policy · সর্বশেষ বদল: ১৯ নভেম্বর ২০২৬</p>
+    <p class="text-muted">Privacy policy · সর্বশেষ বদল: ১৪ ডিসেম্বর ২০২৬</p>
 
     <p class="mt-4">দাওয়াত (dawat.cloud) পাড়ার গৃহিণীদের ঘরে রান্না করা খাবার আশেপাশের মানুষের কাছে পৌঁছে দেয়। এই পাতায় লেখা আছে আমরা আপনার কোন তথ্য রাখি, কেন রাখি, আর কীভাবে মুছে দিতে বলবেন।</p>
 
@@ -36,10 +36,10 @@
     <p class="mt-2">অ্যাকাউন্ট চালু থাকা পর্যন্ত। টাকার হিসাব আইন অনুযায়ী যতদিন রাখা দরকার, ততদিন।</p>
 
     <h2 id="delete" class="mt-6 text-xl font-semibold">তথ্য মুছে ফেলতে চাইলে</h2>
-    <p class="mt-2">আমাদের Facebook পেজ "দাওয়াত - পাড়ার ঘরের খাবার"-এর Messenger-এ "আমার তথ্য মুছে দিন" লিখুন, সাথে অ্যাকাউন্টের মোবাইল নম্বর। আমরা ৭ দিনের মধ্যে আপনার অ্যাকাউন্ট, Messenger চ্যাট আর ব্যক্তিগত তথ্য মুছে জানিয়ে দেব (শুধু আইনে যে হিসাব রাখতে হয় তা থাকবে)।</p>
+    <p class="mt-2">আমাদের Facebook পেজ "দাওয়াত - পাড়ার ঘরের খাবার"-এর Messenger-এ "আমার তথ্য মুছে দিন" লিখুন, সাথে অ্যাকাউন্টের মোবাইল নম্বর — অথবা একই কথা <a href="mailto:hello@dawat.cloud" class="underline">hello@dawat.cloud</a>-এ ইমেইল করুন। আমরা ৭ দিনের মধ্যে আপনার অ্যাকাউন্ট, Messenger চ্যাট আর ব্যক্তিগত তথ্য মুছে জানিয়ে দেব (শুধু আইনে যে হিসাব রাখতে হয় তা থাকবে)।</p>
 
     <h2 class="mt-6 text-xl font-semibold">In English (summary)</h2>
-    <p class="mt-2 text-sm">Dawat (dawat.cloud) connects home cooks with nearby customers. We keep your name, phone number, area, address and home location (a cook's location is never shown to customers), your orders and posts, and what you write to our Facebook Page on Messenger together with your Facebook name. We use them only to run the service, answer you and, if you ask, add you as a cook; replies on Messenger are drafted with AI (Anthropic's Claude). We never sell your data; we share it only with the cook, the delivery person and the providers that do the work for us (Meta, Google, Anthropic, our SMS provider). To delete your data, message our Facebook Page "দাওয়াত - পাড়ার ঘরের খাবার" on Messenger with "delete my data" and your phone number; we delete it within 7 days, except records the law requires us to keep.</p>
+    <p class="mt-2 text-sm">Dawat (dawat.cloud) connects home cooks with nearby customers. We keep your name, phone number, area, address and home location (a cook's location is never shown to customers), your orders and posts, and what you write to our Facebook Page on Messenger together with your Facebook name. We use them only to run the service, answer you and, if you ask, add you as a cook; replies on Messenger are drafted with AI (Anthropic's Claude). We never sell your data; we share it only with the cook, the delivery person and the providers that do the work for us (Meta, Google, Anthropic, our SMS provider). To delete your data, message our Facebook Page "দাওয়াত - পাড়ার ঘরের খাবার" on Messenger with "delete my data" and your phone number, or email hello@dawat.cloud; we delete it within 7 days, except records the law requires us to keep.</p>
 </main>
 </body>
 </html>

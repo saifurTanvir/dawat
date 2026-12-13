@@ -24,6 +24,7 @@
     <section class="mt-8" aria-labelledby="contact">
         <h2 id="contact" class="font-serif text-xl font-bold">যোগাযোগ</h2>
         <p class="mt-2">ফোন: <a href="tel:{{ \App\Support\Seo::phoneIntl() }}" class="font-semibold">{{ \App\Support\Seo::phoneBangla() }}</a></p>
+        <p class="mt-1">ইমেইল: <a href="mailto:{{ \App\Support\Seo::email() }}" class="text-leaf">{{ \App\Support\Seo::email() }}</a></p>
         @if (config('dawat.contact.facebook_url'))
             <p class="mt-1">ফেসবুক: <a href="{{ config('dawat.contact.facebook_url') }}" class="text-leaf" rel="noopener">দাওয়াতের গ্রুপ</a></p>
         @endif

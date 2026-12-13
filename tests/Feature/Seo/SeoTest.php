@@ -40,6 +40,7 @@ class SeoTest extends TestCase
             ->assertSee('application/ld+json', false)
             ->assertSee('"alternateName":["Dawat"', false)
             ->assertSee('+8801685284290', false)
+            ->assertSee('"email":"hello@dawat.cloud"', false)
             ->assertSee('"sameAs":["https://www.facebook.com/groups/dawat.cloud/"]', false)
             ->assertSee('<h1', false)
             ->assertSee('href="'.url('/area/uttar-badda').'"', false)
@@ -86,10 +87,12 @@ class SeoTest extends TestCase
                 ->assertOk()
                 ->assertSee($text)
                 ->assertSee('০১৬৮৫২৮৪২৯০')
+                ->assertSee('mailto:hello@dawat.cloud', false)
                 ->assertSee('<link rel="canonical" href="'.url($path).'">', false);
         }
 
         $this->get('/about')->assertSee('"@type":"FAQPage"', false);
+        $this->get('/privacy')->assertOk()->assertSee('mailto:hello@dawat.cloud', false);
     }
 
     public function test_sitemap_lists_public_pages_areas_and_live_posts_only(): void

@@ -6,6 +6,7 @@ export const CONTACT = {
     phoneIntl: '+8801685284290',
     whatsapp: 'https://wa.me/8801685284290?text=' + encodeURIComponent('আসসালামু আলাইকুম, দাওয়াত সম্পর্কে জানতে চাই।'),
     facebook: 'https://www.facebook.com/groups/dawat.cloud/',
+    email: 'hello@dawat.cloud',
 };
 
 export const LAUNCH_TAIL = 'অন্য এলাকায় ধাপে ধাপে আসছি; গৃহিণী বা গ্রাহক হিসেবে এখনই নাম দিয়ে রাখতে পারেন, আপনার এলাকায় চালু হলে আমরাই যোগাযোগ করব।';
