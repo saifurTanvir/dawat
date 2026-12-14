@@ -70,15 +70,29 @@ class CxIssues
         self::staff()->each(fn ($id) => Push::toUser($id, $title, $body, '/admin/cx-issues', $tag));
     }
 
-    /** Every few minutes: admins hear of problems nobody has taken up for half an hour. */
+    /** Only for information: the box is already cancelled or moved, nothing is left to do. */
+    public const NO_ESCALATE = ['skip', 'pick'];
+
+    /**
+     * Every few minutes: admins hear of problems nobody has taken up for half an hour.
+     * Fix (owner, 14 Dec): never a second push to someone who already got the first one —
+     * when nobody has Customer Experience the admins were told at once, so they are not
+     * told again; and "খাবেন না" / "অন্য গৃহিণীর খাবার" need no chasing.
+     */
     public static function escalate(): int
     {
         $late = CxIssue::where('status', 'open')->whereNull('alerted_at')->where('created_at', '<=', now()->subMinutes(self::ESCALATE_AFTER_MINUTES))->get();
+        $toldFirst = self::staff();
+        $admins = User::role(Roles::ADMIN)->pluck('id')->diff($toldFirst)->values();
+        $sent = 0;
         foreach ($late as $issue) {
-            User::role(Roles::ADMIN)->pluck('id')->each(fn ($id) => Push::toUser($id, '৩০ মিনিট ধরে খোলা: '.$issue->kindLabel(), $issue->title, '/admin/cx-issues', 'cx-late-'.$issue->id));
+            if (! in_array($issue->kind, self::NO_ESCALATE, true)) {
+                $admins->each(fn ($id) => Push::toUser($id, '৩০ মিনিট ধরে খোলা: '.$issue->kindLabel(), $issue->title, '/admin/cx-issues', 'cx-late-'.$issue->id));
+                $sent += $admins->isNotEmpty() ? 1 : 0;
+            }
             $issue->forceFill(['alerted_at' => now()])->save();
         }
 
-        return $late->count();
+        return $sent;
     }
 }
