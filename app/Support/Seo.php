@@ -89,14 +89,14 @@ final class Seo
             '@type' => 'Organization',
             '@id' => url('/').'#org',
             'name' => self::SITE_NAME,
-            'alternateName' => ['Dawat', 'দাওয়াত — পাড়ার ঘরের খাবার', 'dawat.cloud'],
+            'alternateName' => ['Dawat', 'দাওয়াত — পাড়ার ঘরের খাবার', 'dawat.cloud', 'Dawat Cloud', 'Dawat homemade food'],
             'url' => url('/'),
             'logo' => asset('icons/icon-512.png'),
             'description' => self::of(config('dawat.seo.region')).' গৃহিণীদের ঘরে রান্না খাবার, অ্যাপে অর্ডার আর বাসায় পৌঁছে দেওয়া।',
             'telephone' => self::phoneIntl(),
             'email' => self::email(),
             'areaServed' => self::areas()->map(fn (Area $a) => ['@type' => 'Place', 'name' => $a->name])->values()->all(),
-            'sameAs' => array_values(array_filter([config('dawat.contact.facebook_url')])),
+            'sameAs' => array_values(array_filter([config('dawat.contact.facebook_url'), config('dawat.contact.facebook_page_url')])),
         ]);
 
         return [

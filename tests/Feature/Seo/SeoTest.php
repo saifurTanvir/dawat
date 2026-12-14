@@ -34,15 +34,17 @@ class SeoTest extends TestCase
     {
         $this->get('/')
             ->assertOk()
-            ->assertSee('<title>দাওয়াত — ঢাকায় পাড়ার ঘরের খাবার, দুপুরের লাঞ্চ | Dawat</title>', false)
+            ->assertSee('<title>Dawat দাওয়াত — ঢাকায় ঘরের খাবার, স্বাস্থ্যকর দুপুরের লাঞ্চ | dawat.cloud</title>', false)
             ->assertSee('<link rel="canonical" href="'.url('/').'">', false)
             ->assertSee('<meta name="robots" content="index,follow">', false)
             ->assertSee('application/ld+json', false)
             ->assertSee('"alternateName":["Dawat"', false)
             ->assertSee('+8801348266767', false)
             ->assertSee('"email":"hello@dawat.cloud"', false)
-            ->assertSee('"sameAs":["https://www.facebook.com/groups/dawat.cloud/"]', false)
+            ->assertSee('"sameAs":["https://www.facebook.com/groups/dawat.cloud/","https://www.facebook.com/profile.php?id=61596211028603"]', false)
             ->assertSee('<h1', false)
+            ->assertSee('স্বাস্থ্যকর ঘরের খাবার')
+            ->assertSee('Dawat (dawat.cloud) — homemade food in Dhaka.', false)
             ->assertSee('href="'.url('/area/uttar-badda').'"', false)
             ->assertSee('id="app"', false);
     }

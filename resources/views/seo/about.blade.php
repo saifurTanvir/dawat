@@ -28,5 +28,8 @@
         @if (config('dawat.contact.facebook_url'))
             <p class="mt-1">ফেসবুক: <a href="{{ config('dawat.contact.facebook_url') }}" class="text-leaf" rel="noopener">দাওয়াতের গ্রুপ</a></p>
         @endif
+        @if (config('dawat.contact.facebook_page_url'))
+            <p class="mt-1">ফেসবুক পেজ: <a href="{{ config('dawat.contact.facebook_page_url') }}" class="text-leaf" rel="noopener">দাওয়াত - পাড়ার ঘরের খাবার</a></p>
+        @endif
     </section>
 @endsection

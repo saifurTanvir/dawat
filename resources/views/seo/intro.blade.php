@@ -11,6 +11,15 @@
             আজকের দুপুর আর রাতের রান্না দেখুন, অ্যাপেই অর্ডার করুন — এলাকা ম্যানেজার বাসায় বা অফিসে পৌঁছে দেন,
             টাকা দেবেন খাবার হাতে পেয়ে। প্রতিদিন দুপুরের লাঞ্চও বুক করা যায়।
         </p>
+        <h2 class="mt-5 font-serif text-lg font-bold">ভালো, পরিষ্কার, স্বাস্থ্যকর ঘরের খাবার</h2>
+        <p class="mt-1 text-muted">
+            হোটেল-রেস্টুরেন্টের বাড়তি তেল-মসলা নয় — গৃহিণীরা পরিবারের জন্য যেভাবে রাঁধেন, সেভাবেই নিজের বাসার রান্নাঘরে রাঁধেন।
+            প্রত্যেক গৃহিণীর সাথে দাওয়াত টিম কথা বলে অনুমোদন দেয়, প্রতিটি খাবারে গ্রাহকরা রিভিউ দেন, আর কম রেটিং পেলে আমাদের টিম নিজে খোঁজ নেয়।
+        </p>
+        <p class="mt-3 text-sm text-muted" lang="en">
+            Dawat (dawat.cloud) — homemade food in Dhaka. Fresh, clean and healthy home-cooked meals from home cooks near you,
+            and daily office lunch delivery. Pay cash on delivery.
+        </p>
         @include('seo.footer')
     </main>
 </div>
