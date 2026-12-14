@@ -43,7 +43,7 @@
     </section>
 
     @if ($state === 'expired')
-        <p class="mt-6 pin-err">এই লিংকের মেয়াদ শেষ। দাওয়াতের WhatsApp-এ (01348266767) জানান, নতুন লিংক পাঠিয়ে দেব।</p>
+        <p class="mt-6 pin-err">এই লিংকের মেয়াদ শেষ। দাওয়াতের WhatsApp-এ ({{ \App\Support\Contact::whatsapp() }}) জানান, নতুন লিংক পাঠিয়ে দেব।</p>
     @else
         <div id="done" class="mt-6 rounded-2xl bg-green-50 p-4" @if ($state === 'new') hidden @endif>
             <p class="text-lg font-bold text-green-800">✅ ধন্যবাদ! আপনার লোকেশন পেয়েছি।</p>

@@ -13,6 +13,7 @@ use App\Services\Otp\LoggingOtpSender;
 use App\Services\Otp\LoginHelp;
 use App\Services\Otp\OtpService;
 use App\Services\Otp\OtpThrottledException;
+use App\Support\Contact;
 use App\Support\PhoneNumber;
 use App\Support\Roles;
 use Illuminate\Http\JsonResponse;
@@ -160,7 +161,7 @@ class OtpController extends Controller
 
         return response()->json([
             'message' => 'দাওয়াত টিমকে জানানো হয়েছে। হোয়াটসঅ্যাপে মেসেজ দিলে দ্রুত সাহায্য পাবেন।',
-            'whatsapp_url' => LoginHelp::whatsappUrl((string) config('dawat.contact.phone'), "আসসালামু আলাইকুম। আমার নম্বর {$phone}, দাওয়াতে ঢোকার কোড পাইনি।"),
+            'whatsapp_url' => LoginHelp::whatsappUrl(Contact::whatsapp(), "আসসালামু আলাইকুম। আমার নম্বর {$phone}, দাওয়াতে ঢোকার কোড পাইনি।"),
         ]);
     }
 

@@ -25,11 +25,11 @@
         <h2 id="contact" class="font-serif text-xl font-bold">যোগাযোগ</h2>
         <p class="mt-2">ফোন: <a href="tel:{{ \App\Support\Seo::phoneIntl() }}" class="font-semibold">{{ \App\Support\Seo::phoneBangla() }}</a></p>
         <p class="mt-1">ইমেইল: <a href="mailto:{{ \App\Support\Seo::email() }}" class="text-leaf">{{ \App\Support\Seo::email() }}</a></p>
-        @if (config('dawat.contact.facebook_url'))
-            <p class="mt-1">ফেসবুক: <a href="{{ config('dawat.contact.facebook_url') }}" class="text-leaf" rel="noopener">দাওয়াতের গ্রুপ</a></p>
+        @if (\App\Support\Contact::facebookGroup())
+            <p class="mt-1">ফেসবুক: <a href="{{ \App\Support\Contact::facebookGroup() }}" class="text-leaf" rel="noopener">দাওয়াতের গ্রুপ</a></p>
         @endif
-        @if (config('dawat.contact.facebook_page_url'))
-            <p class="mt-1">ফেসবুক পেজ: <a href="{{ config('dawat.contact.facebook_page_url') }}" class="text-leaf" rel="noopener">দাওয়াত - পাড়ার ঘরের খাবার</a></p>
+        @if (\App\Support\Contact::facebookPage())
+            <p class="mt-1">ফেসবুক পেজ: <a href="{{ \App\Support\Contact::facebookPage() }}" class="text-leaf" rel="noopener">দাওয়াত - পাড়ার ঘরের খাবার</a></p>
         @endif
     </section>
 @endsection

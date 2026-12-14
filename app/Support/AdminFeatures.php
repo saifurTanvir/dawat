@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Filament\Pages\AreaManagerBoxesPage;
 use App\Filament\Pages\BaddaAdsReport;
+use App\Filament\Pages\ContactInfoPage;
 use App\Filament\Pages\CookFeesPage;
 use App\Filament\Pages\CutoffsPage;
 use App\Filament\Pages\Dashboard;
@@ -99,7 +100,7 @@ final class AdminFeatures
      * F178: the only menus no role can give — who may log in and where Dawat runs.
      * A test checks that every other menu sits in PARTS.
      */
-    public const ADMIN_ONLY = [AreaResource::class, StaffResource::class, StaffRoleResource::class];
+    public const ADMIN_ONLY = [AreaResource::class, StaffResource::class, StaffRoleResource::class, ContactInfoPage::class];
 
     /** Panel page/resource/widget class => feature key. */
     public const PARTS = [

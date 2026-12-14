@@ -1,13 +1,17 @@
 /**
- * F33: how people reach the Dawat team. Same number as config('dawat.contact.phone').
+ * F33: how people reach the Dawat team.
  */
-export const CONTACT = {
+const FALLBACK = {
     phone: '01348266767',
     phoneIntl: '+8801348266767',
     whatsapp: 'https://wa.me/8801348266767?text=' + encodeURIComponent('আসসালামু আলাইকুম, দাওয়াত সম্পর্কে জানতে চাই।'),
     facebook: 'https://www.facebook.com/groups/dawat.cloud/',
+    facebookPage: 'https://www.facebook.com/profile.php?id=61596211028603',
     email: 'hello@dawat.cloud',
 };
+
+/** F192: the admin keeps these in the panel ("যোগাযোগের তথ্য"); the page brings them in window.DAWAT_CONTACT. */
+export const CONTACT = { ...FALLBACK, ...((typeof window !== 'undefined' && window.DAWAT_CONTACT) || {}) };
 
 export const LAUNCH_TAIL = 'অন্য এলাকায় ধাপে ধাপে আসছি; গৃহিণী বা গ্রাহক হিসেবে এখনই নাম দিয়ে রাখতে পারেন, আপনার এলাকায় চালু হলে আমরাই যোগাযোগ করব।';
 
