@@ -100,6 +100,8 @@ return [
     'contact' => [
         'phone' => env('DAWAT_PHONE', '01348266767'),
         'facebook_url' => env('DAWAT_FACEBOOK_URL', 'https://www.facebook.com/groups/dawat.cloud/'),
+        // F191: the Facebook Page, so Google ties the Page, the group and the site together.
+        'facebook_page_url' => env('DAWAT_FACEBOOK_PAGE_URL', 'https://www.facebook.com/profile.php?id=61596211028603'),
         // Official email (Zoho Mail, owner 14 Dec).
         'email' => env('DAWAT_EMAIL', 'hello@dawat.cloud'),
         // F41: when people may be called unless they choose otherwise (Dhaka time).

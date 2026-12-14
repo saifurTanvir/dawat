@@ -32,6 +32,9 @@
         @if (config('dawat.contact.facebook_url'))
             · <a href="{{ config('dawat.contact.facebook_url') }}" class="text-leaf underline-offset-2 hover:underline" rel="noopener">ফেসবুক গ্রুপ</a>
         @endif
+        @if (config('dawat.contact.facebook_page_url'))
+            · <a href="{{ config('dawat.contact.facebook_page_url') }}" class="text-leaf underline-offset-2 hover:underline" rel="noopener">ফেসবুক পেজ</a>
+        @endif
     </p>
     <p class="mt-1">Dawat — homemade food in Dhaka.</p>
 </footer>

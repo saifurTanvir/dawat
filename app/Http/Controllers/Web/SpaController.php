@@ -38,8 +38,9 @@ class SpaController extends Controller
 
             return response()->view('spa', [
                 'meta' => Seo::meta(
-                    'দাওয়াত — ঢাকায় পাড়ার ঘরের খাবার, দুপুরের লাঞ্চ | Dawat',
-                    Seo::of(config('dawat.seo.region')).' গৃহিণীদের ঘরে রান্না খাবার। আজকের দুপুর-রাতের রান্না দেখুন, অ্যাপেই অর্ডার করুন, বা অফিসে প্রতিদিনের লাঞ্চ নিন। Homemade food in Dhaka.',
+                    // F191 (owner, 14 Dec): "Dawat" first, and the words people search for — ঘরের খাবার, ভালো ও স্বাস্থ্যকর খাবার.
+                    'Dawat দাওয়াত — ঢাকায় ঘরের খাবার, স্বাস্থ্যকর দুপুরের লাঞ্চ | dawat.cloud',
+                    'Dawat (দাওয়াত): '.Seo::of(config('dawat.seo.region')).' গৃহিণীদের বাসায় রান্না ভালো, পরিষ্কার, স্বাস্থ্যকর ঘরের খাবার — হোটেলের বাড়তি তেল-মসলা নয়। আজকের রান্না দেখে অর্ডার করুন, বা অফিসে প্রতিদিনের লাঞ্চ নিন। Homemade, healthy food in Dhaka.',
                     '/',
                 ),
                 'jsonLd' => Seo::jsonLd(Seo::siteGraph()),
