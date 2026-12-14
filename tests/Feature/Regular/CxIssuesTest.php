@@ -107,4 +107,24 @@ class CxIssuesTest extends TestCase
         // The area manager has no way in.
         $this->actingAs($this->shahidar)->get('/admin/cx-issues')->assertForbidden();
     }
+
+    public function test_nobody_gets_the_same_news_twice(): void
+    {
+        // Information only: nothing to chase.
+        $skip = CxIssues::raise('skip', 'রহিম আজ দুপুরে খাবেন না');
+        $this->travel(31)->minutes();
+        AppNotification::query()->delete();
+        $this->assertSame(0, CxIssues::escalate());
+        $this->assertFalse($this->pushed($this->admin->id));
+        $this->assertNotNull($skip->fresh()->alerted_at);
+
+        // No Customer Experience: the admins were told at once, so no second push after 30 minutes.
+        $this->cx->delete();
+        AppNotification::query()->delete();
+        CxIssues::raise('cook_off', 'রহিমা আজ রাঁধবেন না');
+        $this->assertSame(1, AppNotification::where('user_id', $this->admin->id)->count());
+        $this->travel(31)->minutes();
+        $this->assertSame(0, CxIssues::escalate());
+        $this->assertSame(1, AppNotification::where('user_id', $this->admin->id)->count());
+    }
 }
