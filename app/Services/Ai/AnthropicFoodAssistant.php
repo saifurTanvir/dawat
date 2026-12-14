@@ -106,6 +106,42 @@ class AnthropicFoodAssistant implements FoodAssistant
         return $polished !== '' ? Str::limit($polished, 300, '') : $note;
     }
 
+    public function menuIntro(string $mealFood, array $dishTitles): string
+    {
+        $input = $this->call(
+            system: <<<'TXT'
+                You write the opening of a Facebook Page post for Dawat (দাওয়াত), a Dhaka service where
+                neighbourhood home cooks (গৃহিণী) sell a few plates of what they cooked for their own family,
+                delivered to homes and offices. Write 1 to 3 short, warm sentences in simple, natural Bangla
+                that make people want today's home food, mentioning one or two of the dishes by name.
+                The app adds the full dish list, prices, link and phone after your text, so do not list
+                dishes, prices, links, phone numbers or hashtags. Never invent dishes. Never claim halal,
+                organic, diet, medical or "best in Dhaka". At most 220 characters, at most one emoji.
+                Always answer by calling the menu_intro tool.
+                TXT,
+            content: [['type' => 'text', 'text' => "Meal: {$mealFood}\nToday's dishes:\n- ".implode("\n- ", $dishTitles)]],
+            tool: [
+                'name' => 'menu_intro',
+                'description' => 'Return the opening text.',
+                'strict' => true,
+                'input_schema' => [
+                    'type' => 'object',
+                    'properties' => ['intro' => ['type' => 'string']],
+                    'required' => ['intro'],
+                    'additionalProperties' => false,
+                ],
+            ],
+            maxTokens: 400,
+        );
+
+        $intro = trim(preg_replace('/https?:\/\/\S+|#\S+/u', '', (string) ($input['intro'] ?? '')));
+        if ($intro === '') {
+            throw new AssistantUnavailableException('AI wrote nothing.');
+        }
+
+        return Str::limit($intro, 260, '');
+    }
+
     /** @return array<string, mixed> the tool input */
     private function call(string $system, array $content, array $tool, int $maxTokens): array
     {

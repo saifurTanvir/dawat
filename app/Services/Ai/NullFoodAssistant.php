@@ -19,4 +19,9 @@ class NullFoodAssistant implements FoodAssistant
     {
         throw new AssistantUnavailableException('AI is off.');
     }
+
+    public function menuIntro(string $mealFood, array $dishTitles): string
+    {
+        throw new AssistantUnavailableException('AI is off.');
+    }
 }

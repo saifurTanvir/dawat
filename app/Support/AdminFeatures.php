@@ -11,6 +11,7 @@ use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\DeliveryFeesPage;
 use App\Filament\Pages\DeliveryQuality;
 use App\Filament\Pages\DispatchPage;
+use App\Filament\Pages\FacebookMenuPage;
 use App\Filament\Pages\ImportPeople;
 use App\Filament\Pages\MealCalculatorPage;
 use App\Filament\Pages\Money;
@@ -93,6 +94,8 @@ final class AdminFeatures
         'dispatch' => ['রাইডার বণ্টন', 'প্রতিটা ট্রিপে ডেলিভারি ম্যান ঠিক করা, রাইডারের কাছ থেকে নগদ বুঝে নেওয়া আর দাওয়াতকে দেওয়া (হাতের টাকা), আর নিজের আয় (প্রতি সফল ডেলিভারিতে চার্জের ভাগ)'],
         'cutoffs' => ['সময়সীমা', 'সবার সময়সীমা (কখন পর্যন্ত মেনু, হ্যাঁ/না, বাতিল)'],
         // F188 (owner, 12 Dec)
+        // F193 (owner, 14 Dec)
+        'facebook' => ['ফেসবুক পোস্ট', 'প্রতিদিনের মেনু — AI-এর লেখা দেখে এক চাপে ফেসবুক পেজে পাঠানো, সময় আর "নিজে থেকে পাঠান"; এর নোটিফিকেশনও'],
         'cx' => ['গ্রাহক সেবা', 'সমস্যা ও অনুরোধ: গ্রাহক খাবেন না, গৃহিণী খাবার দেবেন না, খাবার পছন্দ হয়নি, অতিথির খাবার — ফোন, রিমার্কস, ব্যবস্থা; এগুলোর নোটিফিকেশনও'],
     ];
 
@@ -164,6 +167,7 @@ final class AdminFeatures
         DispatchPage::class => 'dispatch',
         OpsHeadIncomePage::class => 'dispatch',
         OpsCashPage::class => 'dispatch', // F186
+        FacebookMenuPage::class => 'facebook', // F193
     ];
 
     public const PREFIX = 'feature:';

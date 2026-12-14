@@ -17,4 +17,12 @@ interface FoodAssistant
 
     /** Tidies the cook's own note; must keep every warning (salt, spice, oil, allergens). */
     public function polishNote(string $note, string $title): string;
+
+    /**
+     * F193: a short, warm opening for the day's menu post on the Facebook Page.
+     * The dish list itself is added by the app, never by the AI.
+     *
+     * @param  list<string>  $dishTitles
+     */
+    public function menuIntro(string $mealFood, array $dishTitles): string;
 }

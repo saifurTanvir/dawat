@@ -58,4 +58,7 @@ foreach ([1, 2, 3] as $i) {
 }
 
 // F188: admins hear of customer/cook problems nobody has taken up for 30 minutes.
+// F193: the day's menu for the Facebook Page, at the times set in the panel.
+Schedule::command('facebook:menu-tick')->everyMinute()->withoutOverlapping();
+
 Schedule::call(fn () => CxIssues::escalate())->everyFiveMinutes()->name('cx-escalate')->withoutOverlapping();
