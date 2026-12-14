@@ -56,7 +56,7 @@ final class Seo
 
     public static function phone(): string
     {
-        return (string) config('dawat.contact.phone');
+        return Contact::phone();
     }
 
     /** 01348266767 → ০১৩৪৮২৬৬৭৬৭ */
@@ -68,7 +68,7 @@ final class Seo
     /** 01348266767 → +8801348266767 */
     public static function email(): string
     {
-        return (string) config('dawat.contact.email');
+        return Contact::email();
     }
 
     public static function phoneIntl(): string
@@ -96,7 +96,7 @@ final class Seo
             'telephone' => self::phoneIntl(),
             'email' => self::email(),
             'areaServed' => self::areas()->map(fn (Area $a) => ['@type' => 'Place', 'name' => $a->name])->values()->all(),
-            'sameAs' => array_values(array_filter([config('dawat.contact.facebook_url'), config('dawat.contact.facebook_page_url')])),
+            'sameAs' => array_values(array_filter([Contact::facebookGroup(), Contact::facebookPage()])),
         ]);
 
         return [

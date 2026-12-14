@@ -15,6 +15,7 @@
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
     @include('partials.meta-pixel')
     @include('partials.clarity')
+    <script>window.DAWAT_CONTACT = @json(\App\Support\Contact::forJs());</script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body>

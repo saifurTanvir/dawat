@@ -27,13 +27,13 @@
     </ul>
     <p class="mt-5">
         যোগাযোগ: <a href="tel:{{ \App\Support\Seo::phoneIntl() }}" class="font-semibold text-ink">{{ \App\Support\Seo::phoneBangla() }}</a>
-        · <a href="https://wa.me/{{ ltrim(\App\Support\Seo::phoneIntl(), '+') }}" class="text-leaf underline-offset-2 hover:underline" rel="noopener">হোয়াটসঅ্যাপ</a>
+        · <a href="{{ \App\Support\Contact::whatsappUrl() }}" class="text-leaf underline-offset-2 hover:underline" rel="noopener">হোয়াটসঅ্যাপ</a>
         · <a href="mailto:{{ \App\Support\Seo::email() }}" class="text-leaf underline-offset-2 hover:underline">{{ \App\Support\Seo::email() }}</a>
-        @if (config('dawat.contact.facebook_url'))
-            · <a href="{{ config('dawat.contact.facebook_url') }}" class="text-leaf underline-offset-2 hover:underline" rel="noopener">ফেসবুক গ্রুপ</a>
+        @if (\App\Support\Contact::facebookGroup())
+            · <a href="{{ \App\Support\Contact::facebookGroup() }}" class="text-leaf underline-offset-2 hover:underline" rel="noopener">ফেসবুক গ্রুপ</a>
         @endif
-        @if (config('dawat.contact.facebook_page_url'))
-            · <a href="{{ config('dawat.contact.facebook_page_url') }}" class="text-leaf underline-offset-2 hover:underline" rel="noopener">ফেসবুক পেজ</a>
+        @if (\App\Support\Contact::facebookPage())
+            · <a href="{{ \App\Support\Contact::facebookPage() }}" class="text-leaf underline-offset-2 hover:underline" rel="noopener">ফেসবুক পেজ</a>
         @endif
     </p>
     <p class="mt-1">Dawat — homemade food in Dhaka.</p>
