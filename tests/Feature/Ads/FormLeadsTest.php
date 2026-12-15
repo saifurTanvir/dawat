@@ -1,0 +1,118 @@
+<?php
+
+namespace Tests\Feature\Ads;
+
+use App\Filament\Resources\FormLeads\Pages\ManageFormLeads;
+use App\Models\AppNotification;
+use App\Models\AppSetting;
+use App\Models\FormLead;
+use App\Models\User;
+use App\Services\Ads\LeadAds;
+use App\Support\Roles;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+/** F195 (owner, 15 Dec): Meta lead-form leads in the admin panel for Customer Experience. */
+class FormLeadsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $cx;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config([
+            'services.messenger.app_secret' => 'test-secret',
+            'services.messenger.page_token' => 'page-token',
+            'services.messenger.graph' => 'https://graph.test',
+        ]);
+        User::factory()->admin()->create();
+        $this->cx = User::factory()->create(['name' => 'সেবা']);
+        $this->cx->assignRole(Role::where('name', 'Customer Experience')->firstOrFail());
+    }
+
+    private function lead(string $id, string $area, string $phone = '+8801812345678'): array
+    {
+        return [
+            'id' => $id, 'created_time' => '2026-12-20T05:10:00+0000', 'form_id' => 'F1',
+            'ad_id' => 'A1', 'ad_name' => 'একই হাঁড়ি', 'campaign_name' => 'অফিস লাঞ্চ',
+            'field_data' => [
+                ['name' => 'full_name', 'values' => ['রাকিব হাসান']],
+                ['name' => 'phone_number', 'values' => [$phone]],
+                ['name' => 'আপনার অফিস কোন এলাকায়?', 'values' => [$area]],
+                ['name' => 'অফিসের নাম আর ভবন', 'values' => ['Monoputo IT, কনফিডেন্স টাওয়ার']],
+                ['name' => 'অফিসে কতজন একসাথে খেতে পারেন?', 'values' => ['২–৪ জন']],
+            ],
+        ];
+    }
+
+    public function test_pull_saves_each_lead_once_and_tells_customer_experience(): void
+    {
+        Http::fake([
+            'graph.test/1482964881559150/leadgen_forms*' => Http::response(['data' => [['id' => 'F1', 'name' => 'অফিস লাঞ্চ ফর্ম']]]),
+            'graph.test/F1/leads*' => Http::response(['data' => [$this->lead('L1', 'বাড্ডা'), $this->lead('L2', 'অন্য এলাকা', '01912345678')]]),
+        ]);
+
+        $r = app(LeadAds::class)->pull();
+        $this->assertSame([true, 2], [$r['ok'], $r['new']]);
+        $this->assertSame(0, app(LeadAds::class)->pull()['new']); // same leads again: nothing new
+
+        $in = FormLead::where('meta_lead_id', 'L1')->firstOrFail();
+        $this->assertSame(['রাকিব হাসান', '01812345678', 'বাড্ডা', 'new', false], [$in->name, $in->phone, $in->area, $in->status, $in->outside]);
+        $this->assertSame('Monoputo IT, কনফিডেন্স টাওয়ার', $in->office);
+        $this->assertSame('অফিস লাঞ্চ ফর্ম', $in->form_name);
+
+        $out = FormLead::where('meta_lead_id', 'L2')->firstOrFail();
+        // Owner, 15 Dec: someone outside the areas is marked but still called.
+        $this->assertSame(['new', true], [$out->status, $out->outside]);
+        $this->assertSame(2, AppNotification::where('user_id', $this->cx->id)->count());
+        $this->assertArrayHasKey('last_at', AppSetting::get('lead_ads'));
+    }
+
+    public function test_a_missing_permission_is_shown_in_bangla(): void
+    {
+        Http::fake(['graph.test/*' => Http::response(['error' => ['message' => '(#200) Requires leads_retrieval permission', 'code' => 200]], 403)]);
+
+        $r = app(LeadAds::class)->pull();
+        $this->assertFalse($r['ok']);
+        $this->assertStringContainsString('leads_retrieval', $r['error']);
+        $this->assertStringContainsString('leads_retrieval', AppSetting::get('lead_ads')['error']);
+    }
+
+    public function test_the_leadgen_webhook_brings_the_lead_at_once(): void
+    {
+        Http::fake(['graph.test/L9*' => Http::response($this->lead('L9', 'Gulshan 2'))]);
+        $body = json_encode(['object' => 'page', 'entry' => [['id' => '1482964881559150', 'changes' => [
+            ['field' => 'leadgen', 'value' => ['leadgen_id' => 'L9', 'form_id' => 'F1', 'page_id' => '1482964881559150']],
+        ]]]]);
+
+        $this->call('POST', '/api/webhooks/messenger', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_HUB_SIGNATURE_256' => 'sha256='.hash_hmac('sha256', $body, 'test-secret'),
+        ], $body)->assertOk();
+
+        $this->assertSame('new', FormLead::where('meta_lead_id', 'L9')->value('status'));
+    }
+
+    public function test_customer_experience_works_the_list_and_area_managers_cannot_open_it(): void
+    {
+        app(LeadAds::class)->store($this->lead('L1', 'বনানী'));
+        $lead = FormLead::firstOrFail();
+
+        $this->actingAs($this->cx);
+        Livewire::test(ManageFormLeads::class)->assertOk()->assertSee('রাকিব হাসান')
+            ->callTableAction('update', $lead, ['status' => 'interested', 'follow_up_on' => '2026-12-21', 'note' => 'রবিবার থেকে চান'])
+            ->assertHasNoTableActionErrors();
+        $lead->refresh();
+        $this->assertSame(['interested', 'রবিবার থেকে চান', $this->cx->id], [$lead->status, $lead->note, $lead->handled_by]);
+        $this->assertNotNull($lead->called_at);
+
+        $manager = User::factory()->create();
+        $manager->assignRole(Roles::SHAHIDAR);
+        $this->actingAs($manager)->get('/admin/ad-leads')->assertForbidden();
+    }
+}

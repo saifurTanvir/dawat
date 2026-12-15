@@ -1,0 +1,143 @@
+<?php
+
+namespace App\Filament\Resources\FormLeads;
+
+use App\Filament\Resources\FormLeads\Pages\ManageFormLeads;
+use App\Filament\Support\FeatureGate;
+use App\Models\FormLead;
+use App\Models\Order;
+use App\Support\WhatsApp;
+use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Notifications\Notification;
+use Filament\Resources\Resource;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
+use UnitEnum;
+
+/**
+ * F195 (owner, 15 Dec): people who left their number on a Meta lead-form ad.
+ * Customer Experience calls each one, sets what happened and a follow-up date.
+ */
+class FormLeadResource extends Resource
+{
+    use FeatureGate;
+
+    protected static ?string $model = FormLead::class;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedMegaphone;
+
+    protected static string|UnitEnum|null $navigationGroup = 'গ্রাহক সেবা';
+
+    protected static ?string $navigationLabel = 'অ্যাডের লিড';
+
+    protected static ?string $modelLabel = 'লিড';
+
+    protected static ?string $pluralModelLabel = 'অ্যাডের লিড';
+
+    protected static ?string $slug = 'ad-leads';
+
+    protected static ?int $navigationSort = 2;
+
+    public static function getNavigationBadge(): ?string
+    {
+        $new = FormLead::where('status', 'new')->where('is_test', false)->count();
+
+        return $new ? Order::banglaDigits((string) $new) : null;
+    }
+
+    public static function getNavigationBadgeColor(): ?string
+    {
+        return 'danger';
+    }
+
+    public static function canCreate(): bool
+    {
+        return false;
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->modifyQueryUsing(fn (Builder $query) => $query->with('handler'))
+            ->defaultSort('lead_at', 'desc')
+            ->poll('30s')
+            ->columns([
+                TextColumn::make('name')->label('নাম')->weight('semibold')->placeholder('—')
+                    ->description(fn (FormLead $l) => $l->phone)->searchable(['name', 'phone', 'office']),
+                TextColumn::make('area')->label('এলাকা · অফিস')->placeholder('—')->wrap()
+                    ->badge(fn (FormLead $l) => $l->outside)->color(fn (FormLead $l) => $l->outside ? 'warning' : null)
+                    ->tooltip(fn (FormLead $l) => $l->outside ? 'আমাদের এলাকার বাইরে — তবু ফোন করুন' : null)
+                    ->description(fn (FormLead $l) => collect([$l->office, $l->people ? $l->people.' জন' : null, $l->start_when])->filter()->implode(' · ') ?: null),
+                TextColumn::make('status')->label('অবস্থা')->badge()
+                    ->formatStateUsing(fn (string $state) => FormLead::STATUSES[$state][0] ?? $state)
+                    ->color(fn (string $state) => FormLead::STATUSES[$state][1] ?? 'gray')
+                    ->description(fn (FormLead $l) => collect([$l->handler?->name, $l->note])->filter()->implode(' — ') ?: null),
+                TextColumn::make('follow_up_on')->label('ফলো-আপ')->date('j M')->placeholder('—')->sortable()
+                    ->color(fn (FormLead $l) => $l->follow_up_on?->lte(today()) ? 'danger' : null),
+                TextColumn::make('ad_name')->label('অ্যাড')->placeholder('—')->wrap()->toggleable()
+                    ->description(fn (FormLead $l) => $l->is_test ? 'টেস্ট লিড' : $l->form_name),
+                TextColumn::make('lead_at')->label('এসেছে')->since()->sortable(),
+            ])
+            ->filters([
+                SelectFilter::make('status')->label('অবস্থা')->multiple()
+                    ->options(collect(FormLead::STATUSES)->map(fn ($s) => $s[0])->all())
+                    ->default(FormLead::openStatuses()),
+                TernaryFilter::make('follow_due')->label('আজকের ফলো-আপ')
+                    ->queries(
+                        true: fn (Builder $q) => $q->whereDate('follow_up_on', '<=', today()),
+                        false: fn (Builder $q) => $q,
+                    ),
+                TernaryFilter::make('is_test')->label('টেস্ট লিড')->default(false),
+            ])
+            ->recordActions([
+                Action::make('call')->label('ফোন')->icon(Heroicon::OutlinedPhone)->color('success')
+                    ->visible(fn (FormLead $l) => filled($l->phone))
+                    ->url(fn (FormLead $l) => 'tel:'.$l->phone),
+                Action::make('update')->label('কী হলো')->icon(Heroicon::OutlinedPencilSquare)->color('primary')
+                    ->fillForm(fn (FormLead $l) => ['status' => $l->status === 'new' ? 'called' : $l->status, 'follow_up_on' => $l->follow_up_on, 'note' => $l->note])
+                    ->schema([
+                        Select::make('status')->label('অবস্থা')->required()
+                            ->options(collect(FormLead::STATUSES)->except('new')->map(fn ($s) => $s[0])->all()),
+                        DatePicker::make('follow_up_on')->label('আবার কবে ফোন')->native(false)->displayFormat('j M Y'),
+                        Textarea::make('note')->label('কী কথা হলো')->maxLength(500)->rows(3)
+                            ->placeholder('যেমন: রবিবার থেকে চান, অফিসের আরও ৩ জন আগ্রহী; মাছ খান না'),
+                    ])
+                    ->modalSubmitActionLabel('রাখুন')
+                    ->action(function (FormLead $record, array $data) {
+                        $record->forceFill([
+                            'status' => $data['status'],
+                            'follow_up_on' => $data['follow_up_on'] ?? null,
+                            'note' => $data['note'] ?? null,
+                            'handled_by' => auth()->id(),
+                            'called_at' => $record->called_at ?? now(),
+                        ])->save();
+                        Notification::make()->title('রাখা হলো')->success()->send();
+                    }),
+                ActionGroup::make([
+                    Action::make('whatsapp')->label('WhatsApp')->icon(Heroicon::OutlinedChatBubbleLeftRight)
+                        ->visible(fn (FormLead $l) => filled($l->phone))
+                        ->url(fn (FormLead $l) => WhatsApp::url($l->phone), shouldOpenInNewTab: WhatsApp::newTab()),
+                    Action::make('answers')->label('ফর্মের সব উত্তর')->icon(Heroicon::OutlinedDocumentText)
+                        ->modalSubmitAction(false)->modalCancelActionLabel('বন্ধ')
+                        ->modalContent(fn (FormLead $l) => new HtmlString('<dl style="display:grid;gap:.6rem">'.collect($l->answers ?? [])
+                            ->map(fn ($v, $q) => '<div><dt style="font-size:.8rem;opacity:.7">'.e($q).'</dt><dd style="font-weight:600">'.e($v).'</dd></div>')
+                            ->implode('').'</dl>')),
+                ]),
+            ]);
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => ManageFormLeads::route('/')];
+    }
+}

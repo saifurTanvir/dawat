@@ -62,3 +62,6 @@ foreach ([1, 2, 3] as $i) {
 Schedule::command('facebook:menu-tick')->everyMinute()->withoutOverlapping();
 
 Schedule::call(fn () => CxIssues::escalate())->everyFiveMinutes()->name('cx-escalate')->withoutOverlapping();
+
+// F195: Meta lead-form leads into "অ্যাডের লিড" (the leadgen webhook brings them at once; this catches the rest).
+Schedule::command('ads:pull-leads')->everyFiveMinutes()->withoutOverlapping();

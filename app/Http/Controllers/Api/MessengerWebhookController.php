@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Jobs\AnswerMessenger;
 use App\Models\MessengerThread;
+use App\Services\Ads\LeadAds;
 use App\Services\Cx\CxIssues;
 use App\Services\Messenger\Graph;
 use App\Services\Push\Push;
@@ -34,6 +35,12 @@ class MessengerWebhookController extends Controller
         foreach ((array) $request->input('entry', []) as $entry) {
             foreach ((array) ($entry['messaging'] ?? []) as $event) {
                 $this->event((array) $event, $graph);
+            }
+            // F195: a lead-form ad was filled — bring the lead into "অ্যাডের লিড".
+            foreach ((array) ($entry['changes'] ?? []) as $change) {
+                if (($change['field'] ?? null) === 'leadgen' && filled($change['value']['leadgen_id'] ?? null)) {
+                    app(LeadAds::class)->fetch((string) $change['value']['leadgen_id']);
+                }
             }
         }
 
