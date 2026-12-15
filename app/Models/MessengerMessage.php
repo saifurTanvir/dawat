@@ -19,6 +19,12 @@ class MessengerMessage extends Model
         return ['attachments' => 'array', 'created_at' => 'datetime'];
     }
 
+    /** F194: the staff member who sent it from the admin panel. */
+    public function sender(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'sent_by');
+    }
+
     public function thread(): BelongsTo
     {
         return $this->belongsTo(MessengerThread::class, 'messenger_thread_id');

@@ -5,8 +5,10 @@ namespace Tests\Feature\Messenger;
 use App\Enums\KitchenStatus;
 use App\Filament\Resources\BotFacts\Pages\ManageBotFacts;
 use App\Filament\Resources\Kitchens\Pages\ListKitchens;
+use App\Filament\Resources\MessengerThreads\MessengerThreadResource;
 use App\Filament\Resources\MessengerThreads\Pages\ManageMessengerThreads;
 use App\Jobs\AnswerMessenger;
+use App\Models\AppNotification;
 use App\Models\AppSetting;
 use App\Models\Area;
 use App\Models\BotFact;
@@ -32,6 +34,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Sleep;
 use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 /** F80: Messenger answered by the server through Meta's webhook. */
@@ -759,5 +762,39 @@ class MessengerBotTest extends TestCase
         $this->answer('PC');
         $this->assertSame(1, CallRequest::count());
         $this->assertStringContainsString('dawat.cloud/join/area-manager', BotFact::promptText());
+    }
+
+    /** F194: with the bot off, Customer Experience hears of a new message (once per burst), and the panel shows who answered. */
+    public function test_with_the_bot_off_customer_experience_is_told_and_answers_by_name(): void
+    {
+        Queue::fake();
+        $this->fake([]);
+        Graph::setBot(false);
+        $cx = User::factory()->create(['name' => 'সুমি', 'email' => 'cx@dawat.test']);
+        $cx->assignRole(Role::where('name', 'Customer Experience')->firstOrFail());
+
+        $this->hook([$this->text('P9', 'apnader lunch koto?', 'mid.x1')]);
+        $this->hook([$this->text('P9', 'GP house e dite parben?', 'mid.x2')]);
+
+        $told = AppNotification::where('user_id', $cx->id)->get();
+        $this->assertCount(1, $told);
+        $this->assertStringContainsString('Messenger-এ নতুন মেসেজ', $told->first()->title);
+        $this->assertSame([], $this->sent()); // nobody answered automatically
+
+        $t = MessengerThread::where('psid', 'P9')->firstOrFail();
+        $this->actingAs($cx->fresh(), 'web');
+        $this->travel(2)->minutes(); // a chat counts as waiting after a minute
+        $this->assertSame('1', MessengerThreadResource::getNavigationBadge());
+        Livewire::test(ManageMessengerThreads::class)
+            ->callTableAction('chat', $t, ['reply' => 'ji apu, 130 taka theke'])->assertHasNoTableActionErrors();
+        $this->assertSame($cx->id, $t->messages()->where('by', 'admin')->sole()->sent_by);
+    }
+
+    public function test_with_the_bot_on_nobody_is_pushed_for_ordinary_messages(): void
+    {
+        Queue::fake();
+        $this->fake([]);
+        $this->hook([$this->text('P10', 'hello', 'mid.y1')]);
+        $this->assertSame(0, AppNotification::where('title', 'like', 'Messenger-এ নতুন মেসেজ%')->count());
     }
 }

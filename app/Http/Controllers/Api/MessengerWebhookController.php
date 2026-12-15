@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Jobs\AnswerMessenger;
 use App\Models\MessengerThread;
+use App\Services\Cx\CxIssues;
 use App\Services\Messenger\Graph;
+use App\Services\Push\Push;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -95,6 +97,23 @@ class MessengerWebhookController extends Controller
         if (Graph::botOn() && Graph::configured()) {
             AnswerMessenger::dispatch($thread->id, $saved)->delay(now()->addSeconds((int) config('services.messenger.wait', 6)));
         }
+        $this->tellStaff($thread, $message['text'] ?? ($event['postback']['title'] ?? null));
+    }
+
+    /**
+     * F194 (owner, 15 Dec): when no bot will answer (bot switched off, or off/paused for this
+     * chat), Customer Experience (admins if there is none) gets a push. At most one per chat
+     * every 10 minutes, so a burst of messages is one notification.
+     */
+    private function tellStaff(MessengerThread $thread, ?string $text): void
+    {
+        $botWill = Graph::botOn() && Graph::configured() && ! $thread->bot_off && ! $thread->paused_until?->isFuture();
+        if ($botWill || ! Cache::add('messenger-told:'.$thread->id, 1, now()->addMinutes(10))) {
+            return;
+        }
+        $who = $thread->name ?: 'কেউ একজন';
+        $body = filled($text) ? mb_strimwidth(trim($text), 0, 90, '…') : 'ছবি বা ফাইল পাঠিয়েছেন';
+        CxIssues::staff()->each(fn ($id) => Push::toUser($id, 'Messenger-এ নতুন মেসেজ — '.$who, $body, '/admin/messenger', 'messenger-'.$thread->id));
     }
 
     /** @return int|null the new message's id, null if it was already saved */
