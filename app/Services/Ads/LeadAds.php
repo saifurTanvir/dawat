@@ -78,6 +78,12 @@ class LeadAds
         return $this->store((array) $r->json());
     }
 
+    /** F197: Meta sends multiple-choice answers as "গুলশান_১_/_২" — show them with spaces. */
+    public static function tidy(?string $v): string
+    {
+        return trim((string) preg_replace('/\s+/u', ' ', str_replace('_', ' ', (string) $v)));
+    }
+
     /** Saves a lead once (by Meta's id). True when it is new. */
     public function store(array $lead, ?string $formName = null): bool
     {
@@ -86,7 +92,7 @@ class LeadAds
             return false;
         }
         $answers = collect($lead['field_data'] ?? [])
-            ->mapWithKeys(fn ($f) => [(string) ($f['name'] ?? '') => trim(implode(', ', (array) ($f['values'] ?? [])))])
+            ->mapWithKeys(fn ($f) => [(string) ($f['name'] ?? '') => self::tidy(implode(', ', (array) ($f['values'] ?? [])))])
             ->filter(fn ($v, $k) => $k !== '')->all();
 
         $pick = function (array $words) use ($answers): ?string {

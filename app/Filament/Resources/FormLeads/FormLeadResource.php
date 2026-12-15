@@ -77,7 +77,7 @@ class FormLeadResource extends Resource
                 TextColumn::make('area')->label('এলাকা · অফিস')->placeholder('—')->wrap()
                     ->badge(fn (FormLead $l) => $l->outside)->color(fn (FormLead $l) => $l->outside ? 'warning' : null)
                     ->tooltip(fn (FormLead $l) => $l->outside ? 'আমাদের এলাকার বাইরে — তবু ফোন করুন' : null)
-                    ->description(fn (FormLead $l) => collect([$l->office, $l->people ? $l->people.' জন' : null, $l->start_when])->filter()->implode(' · ') ?: null),
+                    ->description(fn (FormLead $l) => collect([$l->office, $l->people ? (preg_match('/জন|আমি/u', $l->people) ? $l->people : $l->people.' জন') : null, $l->start_when])->filter()->implode(' · ') ?: null),
                 TextColumn::make('status')->label('অবস্থা')->badge()
                     ->formatStateUsing(fn (string $state) => FormLead::STATUSES[$state][0] ?? $state)
                     ->color(fn (string $state) => FormLead::STATUSES[$state][1] ?? 'gray')
