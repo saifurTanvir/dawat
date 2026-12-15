@@ -8,6 +8,7 @@ use App\Models\Kitchen;
 use App\Models\MessengerThread;
 use App\Models\OpsHeartbeat;
 use App\Models\User;
+use App\Services\Messenger\Graph;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -156,6 +157,7 @@ class OpsStatusTest extends TestCase
     {
         $this->actingAs(User::factory()->admin()->create());
         Kitchen::factory()->count(3)->create();
+        Graph::setBot(true); // F194: with the bot off the badge counts every unanswered chat
         MessengerThread::create(['psid' => 'P9', 'needs_human' => true, 'last_in_at' => now()]);
 
         $this->get('/admin')->assertOk()

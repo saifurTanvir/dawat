@@ -49,9 +49,18 @@ class MessengerThreadResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $n = MessengerThread::query()->where('needs_human', true)->count();
+        $n = self::badgeQuery()->count();
 
         return $n ? (string) $n : null;
+    }
+
+    /** F194: with the bot off every unanswered chat is waiting for a person; with it on, only those the bot gave up on. */
+    private static function badgeQuery()
+    {
+        return Graph::botOn()
+            ? MessengerThread::query()->where('needs_human', true)
+            : MessengerThread::query()->where(fn ($q) => $q->where('needs_human', true)
+                ->orWhere(fn ($w) => $w->waiting()->reachable()->where('last_in_at', '>', now()->subDays(7))));
     }
 
     public static function getNavigationBadgeColor(): ?string
@@ -61,7 +70,9 @@ class MessengerThreadResource extends Resource
 
     public static function getNavigationBadgeTooltip(): ?string
     {
-        return Order::banglaDigits((string) MessengerThread::query()->where('needs_human', true)->count()).'টা চ্যাটে বট উত্তর দিতে পারেনি — মানুষের উত্তর দরকার';
+        $n = Order::banglaDigits((string) self::badgeQuery()->count());
+
+        return Graph::botOn() ? $n.'টা চ্যাটে বট উত্তর দিতে পারেনি — মানুষের উত্তর দরকার' : $n.'টা চ্যাটে উত্তর বাকি (বট বন্ধ)';
     }
 
     public static function table(Table $table): Table
@@ -131,7 +142,7 @@ class MessengerThreadResource extends Resource
             ->modalSubmitActionLabel('পাঠান')
             ->schema(fn (MessengerThread $t) => [
                 ViewField::make('history')->label('আগের কথা')->hiddenLabel()->view('filament.messenger.chat')
-                    ->viewData(['messages' => $t->messages()->latest('id')->limit(40)->get()->reverse(), 'thread' => $t]),
+                    ->viewData(['messages' => $t->messages()->with('sender')->latest('id')->limit(40)->get()->reverse(), 'thread' => $t]),
                 Textarea::make('reply')->label('উত্তর লিখুন (ইচ্ছা হলে)')->rows(3)->maxLength(1900)
                     ->helperText('পাঠানোর পরও বট তাঁর পরের মেসেজের উত্তর দেবে। শেষ মেসেজের ২৪ ঘণ্টা পর Meta আর পাঠাতে দেয় না।'),
             ])
@@ -151,7 +162,7 @@ class MessengerThreadResource extends Resource
 
                     return;
                 }
-                $t->messages()->create(['direction' => 'out', 'by' => 'admin', 'text' => $text]);
+                $t->messages()->create(['direction' => 'out', 'by' => 'admin', 'sent_by' => auth()->id(), 'text' => $text]); // F194: who answered
                 // The bot keeps answering her next messages: nobody should be left waiting for a person.
                 $t->forceFill(['last_out_at' => now(), 'paused_until' => null, 'needs_human' => false, 'human_reason' => null])->save();
                 Notification::make()->title('পাঠানো হয়েছে')->success()->send();

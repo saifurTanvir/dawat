@@ -16,7 +16,7 @@
                 background: {{ $m->direction === 'in' ? 'rgba(127,127,127,.15)' : ($m->by === 'bot' ? 'rgba(22,163,74,.15)' : 'rgba(37,99,235,.15)') }};">{{ $m->text ?: '' }}@foreach ($m->attachments ?? [] as $a)
                     [{{ $a['type'] === 'location' ? 'লোকেশন' : ($a['type'] === 'image' ? 'ছবি' : ($a['type'] ?? 'ফাইল')) }}]@endforeach</div>
             <div style="font-size: 11px; opacity: .6; text-align: {{ $m->direction === 'in' ? 'left' : 'right' }};">
-                {{ \App\Models\MessengerMessage::BY[$m->by] ?? $m->by }} · {{ $m->created_at?->timezone('Asia/Dhaka')->format('j M, g:i a') }}
+                {{ $m->sender ? $m->sender->name.' (প্যানেল)' : (\App\Models\MessengerMessage::BY[$m->by] ?? $m->by) }} · {{ $m->created_at?->timezone('Asia/Dhaka')->format('j M, g:i a') }}
             </div>
         </div>
     @empty
