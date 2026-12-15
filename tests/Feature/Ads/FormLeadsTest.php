@@ -144,4 +144,19 @@ class FormLeadsTest extends TestCase
         $this->assertFalse($r['ok']);
         $this->assertStringContainsString('ফেসবুক দিয়ে আবার যুক্ত করুন', $r['error']);
     }
+
+    public function test_meta_underscores_in_choice_answers_become_spaces(): void
+    {
+        app(LeadAds::class)->store(['id' => 'L-under', 'field_data' => [
+            ['name' => 'full_name', 'values' => ['Fahad']],
+            ['name' => 'phone_number', 'values' => ['+8801703393683']],
+            ['name' => 'আপনার_অফিস_কোন_এলাকায়?', 'values' => ['গুলশান_১_/_২']],
+            ['name' => 'অফিস_থেকে_কতজন_খেতে_চান?', 'values' => ['২–৫_জন']],
+        ]]);
+
+        $l = FormLead::where('meta_lead_id', 'L-under')->firstOrFail();
+        $this->assertSame('গুলশান ১ / ২', $l->area);
+        $this->assertSame('২–৫ জন', $l->people);
+        $this->assertFalse($l->outside);
+    }
 }
