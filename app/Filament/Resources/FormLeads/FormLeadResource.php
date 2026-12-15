@@ -2,10 +2,16 @@
 
 namespace App\Filament\Resources\FormLeads;
 
+use App\Enums\CustomerStatus;
+use App\Filament\Resources\Customers\CustomerResource;
 use App\Filament\Resources\FormLeads\Pages\ManageFormLeads;
 use App\Filament\Support\FeatureGate;
+use App\Models\Customer;
 use App\Models\FormLead;
 use App\Models\Order;
+use App\Models\User;
+use App\Support\AdminFeatures;
+use App\Support\PhoneNumber;
 use App\Support\WhatsApp;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -123,7 +129,11 @@ class FormLeadResource extends Resource
                         ])->save();
                         Notification::make()->title('রাখা হলো')->success()->send();
                     }),
+                self::makeCustomerAction(),
                 ActionGroup::make([
+                    Action::make('openCustomer')->label('গ্রাহক দেখুন')->icon(Heroicon::OutlinedUser)
+                        ->visible(fn (FormLead $l) => $l->user?->customer && AdminFeatures::allows(CustomerResource::class, auth()->user()))
+                        ->url(fn (FormLead $l) => CustomerResource::getUrl('view', ['record' => $l->user->customer])),
                     Action::make('whatsapp')->label('WhatsApp')->icon(Heroicon::OutlinedChatBubbleLeftRight)
                         ->visible(fn (FormLead $l) => filled($l->phone))
                         ->url(fn (FormLead $l) => WhatsApp::url($l->phone), shouldOpenInNewTab: WhatsApp::newTab()),
@@ -134,6 +144,73 @@ class FormLeadResource extends Resource
                             ->implode('').'</dl>')),
                 ]),
             ]);
+    }
+
+    /**
+     * F198 (owner, 15 Dec): a lead who agreed becomes a customer in one go — the customer form opens
+     * with what the lead already gave (name, phone, area, office, start, how many, notes); only the
+     * address, meals and days are left. The lead is then marked "গ্রাহক হয়েছেন" and linked.
+     */
+    public static function makeCustomerAction(): Action
+    {
+        return Action::make('makeCustomer')
+            ->label('গ্রাহক বানান')
+            ->icon(Heroicon::OutlinedUserPlus)
+            ->color('success')
+            ->visible(fn (FormLead $l) => filled(PhoneNumber::normalize($l->phone)) && ! $l->is_test)
+            ->hidden(fn (FormLead $l) => $l->status === 'customer' && $l->user?->customer)
+            ->modalHeading(fn (FormLead $l) => ($l->name ?: 'লিড').' — নতুন গ্রাহক')
+            ->modalDescription('লিডের তথ্য বসানো আছে। ঠিকানা, বেলা আর দিন দেখে "রাখুন" চাপুন।')
+            ->fillForm(fn (FormLead $l) => [
+                'phone' => PhoneNumber::normalize($l->phone),
+                'name' => mb_substr((string) ($l->name ?: ''), 0, 60),
+                'area_id' => $l->guessAreaId(),
+                'company_id' => $l->guessCompanyId(),
+                'note' => $l->customerNote(),
+                'plates' => 1,
+                'weekdays' => Customer::ALL_WEEKDAYS,
+                'billing' => 'each',
+                'welcome_sms' => true,
+            ])
+            ->schema(fn () => CustomerResource::createFields())
+            ->modalSubmitActionLabel('রাখুন')
+            ->before(function (FormLead $record, Action $action) {
+                $existing = User::where('phone', PhoneNumber::normalize($record->phone))->first()?->customer;
+                if ($existing && $existing->status !== CustomerStatus::Stopped) {
+                    self::markCustomer($record, $existing);
+                    Notification::make()->title('এই নম্বরে আগেই গ্রাহক আছেন')
+                        ->body('লিডটা তাঁর সাথে জুড়ে "গ্রাহক হয়েছেন" করা হলো।')
+                        ->actions(self::openLink($existing))
+                        ->warning()->persistent()->send();
+                    $action->cancel();
+                }
+            })
+            ->action(function (FormLead $record, array $data) {
+                $customer = CustomerResource::createCustomer($data, source: 'ad_lead');
+                self::markCustomer($record, $customer);
+                Notification::make()->title('গ্রাহক তৈরি হলো')
+                    ->body(($data['welcome_sms'] ?? false) ? 'স্বাগতম SMS যাচ্ছে।' : null)
+                    ->actions(self::openLink($customer))
+                    ->success()->send();
+            });
+    }
+
+    /** Only for people who may open customers. */
+    private static function openLink(Customer $customer): array
+    {
+        return AdminFeatures::allows(CustomerResource::class, auth()->user())
+            ? [Action::make('open')->label('গ্রাহক দেখুন')->url(CustomerResource::getUrl('view', ['record' => $customer]))]
+            : [];
+    }
+
+    private static function markCustomer(FormLead $lead, Customer $customer): void
+    {
+        $lead->forceFill([
+            'status' => 'customer',
+            'user_id' => $customer->user_id,
+            'handled_by' => auth()->id(),
+            'called_at' => $lead->called_at ?? now(),
+        ])->save();
     }
 
     public static function getPages(): array

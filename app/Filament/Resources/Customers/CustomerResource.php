@@ -125,7 +125,7 @@ class CustomerResource extends Resource
             TextInput::make('plates')->label('প্রতি বেলায় কয় প্লেট')->numeric()->minValue(1)->maxValue(10)->default(1)->required(),
             TextInput::make('max_price_taka')->label('প্রতি প্লেট সর্বোচ্চ দাম (৳)')->numeric()->minValue(20)->maxValue(2000)
                 ->helperText('এর বেশি দাম হলে নিজে থেকে বুক না হয়ে গ্রাহককে জিজ্ঞেস করা হবে। খালি = সীমা নেই।')
-                ->afterStateHydrated(fn ($component, ?Customer $record) => $component->state($record?->max_price_paisa ? intdiv($record->max_price_paisa, 100) : null)),
+                ->afterStateHydrated(fn ($component, $record) => $component->state($record instanceof Customer && $record->max_price_paisa ? intdiv($record->max_price_paisa, 100) : $component->getState())),
             CheckboxList::make('weekdays')->label('কোন দিন')
                 ->options(array_combine(Customer::ALL_WEEKDAYS, Customer::WEEKDAY_LABELS))
                 // F174 (owner, 8 Dec): a customer may have no day for now — then no box comes until days are picked.
@@ -153,11 +153,11 @@ class CustomerResource extends Resource
         ];
     }
 
-    public static function createCustomer(array $data): Customer
+    public static function createCustomer(array $data, string $source = 'admin'): Customer
     {
-        return DB::transaction(function () use ($data) {
+        return DB::transaction(function () use ($data, $source) {
             $user = app(EnsurePerson::class)($data['phone'], $data['name'], Roles::BUYER);
-            $customer = $user->customer ?? new Customer(['user_id' => $user->id, 'source' => 'admin']);
+            $customer = $user->customer ?? new Customer(['user_id' => $user->id, 'source' => $source]);
             $isNew = ! $customer->exists;
             // Asking again after stopping, or re-entered by an admin: update in place.
             $customer->fill(self::bookingData($data));
