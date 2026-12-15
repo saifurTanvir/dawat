@@ -141,7 +141,10 @@ class LeadAds
     {
         $m = (string) $message;
         if (str_contains($m, 'leads_retrieval') || str_contains($m, 'permission')) {
-            return 'টোকেনে "leads_retrieval" অনুমতি নেই — Meta অ্যাপে অনুমতি দিয়ে নতুন টোকেন বসাতে হবে';
+            return 'টোকেনে "leads_retrieval" অনুমতি নেই — ওপরের "ফেসবুক দিয়ে আবার যুক্ত করুন" চাপুন';
+        }
+        if (str_contains($m, 'expired') || str_contains($m, 'Session has') || str_contains($m, 'validating access token')) {
+            return 'পেজের টোকেনের মেয়াদ শেষ — ওপরের "ফেসবুক দিয়ে আবার যুক্ত করুন" চাপুন (একবার করলে আর মেয়াদ শেষ হবে না)';
         }
 
         return mb_substr('Meta: '.($m ?: 'error '.$status), 0, 250);

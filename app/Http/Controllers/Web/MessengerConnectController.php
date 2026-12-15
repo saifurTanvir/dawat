@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Filament\Resources\FormLeads\FormLeadResource;
 use App\Filament\Resources\MessengerThreads\MessengerThreadResource;
 use App\Http\Controllers\Controller;
+use App\Models\AppSetting;
 use App\Services\Messenger\Graph;
 use Filament\Notifications\Notification;
 use Illuminate\Http\Client\ConnectionException;
@@ -19,7 +21,8 @@ use Illuminate\Support\Str;
  */
 class MessengerConnectController extends Controller
 {
-    public const SCOPES = ['pages_messaging', 'pages_manage_metadata', 'pages_read_engagement', 'pages_show_list'];
+    // F196: leads_retrieval + pages_manage_ads so the same page token also pulls ad leads (F195).
+    public const SCOPES = ['pages_messaging', 'pages_manage_metadata', 'pages_read_engagement', 'pages_show_list', 'leads_retrieval', 'pages_manage_ads'];
 
     public function start(Request $request): RedirectResponse
     {
@@ -29,6 +32,7 @@ class MessengerConnectController extends Controller
 
         $state = Str::random(40);
         $request->session()->put('messenger_connect_state', $state);
+        $request->session()->put('messenger_connect_back', $request->query('back') === 'leads' ? 'leads' : 'chats');
 
         return redirect()->away('https://www.facebook.com/'.self::version().'/dialog/oauth?'.http_build_query([
             'client_id' => $appId,
@@ -42,7 +46,9 @@ class MessengerConnectController extends Controller
     public function callback(Request $request): RedirectResponse
     {
         abort_unless($request->user()?->isAdmin(), 403);
-        $back = redirect(MessengerThreadResource::getUrl());
+        $back = redirect($request->session()->pull('messenger_connect_back') === 'leads'
+            ? FormLeadResource::getUrl()
+            : MessengerThreadResource::getUrl());
         $state = $request->session()->pull('messenger_connect_state');
         $fail = function (string $why) use ($back) {
             Notification::make()->title('পেজ যুক্ত হয়নি')->body($why)->danger()->persistent()->send();
@@ -74,13 +80,14 @@ class MessengerConnectController extends Controller
             return $fail('Meta-র সার্ভারে পৌঁছানো যায়নি — একটু পরে আবার চেষ্টা করুন।');
         }
 
-        $check = Graph::checkToken((string) ($long->json('access_token') ?: $short->json('access_token')));
+        $check = Graph::checkToken((string) ($long->json('access_token') ?: $short->json('access_token')), exchange: false);
         if (! $check['ok']) {
             return $fail($check['error']);
         }
         Graph::savePageToken($check['token'], $request->user());
         Graph::clearTokenProblem();
-        Notification::make()->title('পেজ আবার যুক্ত হলো — '.$check['name'])->body('এখন "অপেক্ষার চ্যাটে উত্তর দিন" চাপুন।')->success()->send();
+        AppSetting::put('lead_ads', [...AppSetting::get('lead_ads'), 'error' => null]);
+        Notification::make()->title('পেজ আবার যুক্ত হলো — '.$check['name'])->body('এই টোকেনের মেয়াদ শেষ হয় না। চ্যাট আর অ্যাডের লিড দুটোই এখন চলবে।')->success()->send();
 
         return $back;
     }

@@ -8,6 +8,7 @@ use App\Models\AppSetting;
 use App\Models\FormLead;
 use App\Models\User;
 use App\Services\Ads\LeadAds;
+use App\Services\Messenger\Graph;
 use App\Support\Roles;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -114,5 +115,33 @@ class FormLeadsTest extends TestCase
         $manager = User::factory()->create();
         $manager->assignRole(Roles::SHAHIDAR);
         $this->actingAs($manager)->get('/admin/ad-leads')->assertForbidden();
+    }
+
+    public function test_a_pasted_short_user_token_is_made_long_lived_before_taking_the_page_token(): void
+    {
+        config(['services.messenger.app_id' => 'app1', 'services.messenger.app_secret' => 'sec', 'services.messenger.graph' => 'https://graph.test/v21.0']);
+        Http::fake([
+            'graph.test/v21.0/me?*' => Http::response(['id' => '99', 'name' => 'Owner']),
+            'graph.test/v21.0/oauth/access_token*' => Http::response(['access_token' => 'LONG']),
+            'graph.test/v21.0/me/accounts*' => Http::response(['data' => [['id' => Graph::PAGE_ID, 'name' => 'Dawat', 'access_token' => 'PAGE-FOREVER']]]),
+        ]);
+
+        $check = Graph::checkToken('SHORT');
+
+        $this->assertTrue($check['ok']);
+        $this->assertSame('PAGE-FOREVER', $check['token']);
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'me/accounts') && str_contains($r->url(), 'access_token=LONG'));
+    }
+
+    public function test_an_expired_token_tells_the_admin_to_reconnect(): void
+    {
+        config(['services.messenger.graph' => 'https://graph.test/v21.0']);
+        Graph::savePageToken('OLD');
+        Http::fake(['*' => Http::response(['error' => ['message' => 'Error validating access token: Session has expired on Monday', 'code' => 190]], 400)]);
+
+        $r = app(LeadAds::class)->pull();
+
+        $this->assertFalse($r['ok']);
+        $this->assertStringContainsString('ফেসবুক দিয়ে আবার যুক্ত করুন', $r['error']);
     }
 }
