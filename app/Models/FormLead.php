@@ -48,6 +48,67 @@ class FormLead extends Model
         return $this->belongsTo(User::class, 'handled_by');
     }
 
+    /**
+     * F198: the area from the lead's answer, matched to an area customers can be in.
+     * "মধ্য বাড্ডা, অফিস" or "Badda" both find বাড্ডা; nothing found leaves it to the person.
+     */
+    public function guessAreaId(): ?int
+    {
+        $said = mb_strtolower(trim((string) $this->area));
+        if ($said === '') {
+            return null;
+        }
+        $best = null;
+        $wider = [];
+        foreach (Area::whereIn('id', array_keys(Area::customerOptions()))->get(['id', 'name', 'slug']) as $area) {
+            foreach (array_filter([mb_strtolower($area->name), str_replace('-', ' ', (string) $area->slug)]) as $n) {
+                if (mb_strlen($n) < 3) {
+                    continue;
+                }
+                if (str_contains($said, $n)) {
+                    // The answer names this area: the longest such name wins ("মধ্য বাড্ডা" over "বাড্ডা").
+                    if (! $best || mb_strlen($n) > $best[1]) {
+                        $best = [$area->id, mb_strlen($n)];
+                    }
+                } elseif (str_contains($n, $said)) {
+                    $wider[$area->id] = true; // "বাড্ডা" said, "উত্তর বাড্ডা" here
+                }
+            }
+        }
+
+        // A broad answer that fits several areas is left to the person.
+        return $best[0] ?? (count($wider) === 1 ? array_key_first($wider) : null);
+    }
+
+    /** F198: the office from the lead's answer, matched to an active office by name. */
+    public function guessCompanyId(): ?int
+    {
+        $said = mb_strtolower(trim((string) $this->office));
+        if (mb_strlen($said) < 3) {
+            return null;
+        }
+        foreach (Company::where('is_active', true)->get(['id', 'name']) as $company) {
+            $n = mb_strtolower(trim($company->name));
+            if (mb_strlen($n) >= 3 && (str_contains($said, $n) || str_contains($n, $said))) {
+                return $company->id;
+            }
+        }
+
+        return null;
+    }
+
+    /** F198: what the call found out, carried to the customer's "খাবার নিয়ে". */
+    public function customerNote(): ?string
+    {
+        $bits = array_filter([
+            $this->start_when ? 'শুরু: '.$this->start_when : null,
+            $this->people ? 'কতজন: '.$this->people : null,
+            $this->note,
+        ]);
+
+        return $bits ? mb_substr(implode(' · ', $bits), 0, 300) : null;
+    }
+
     /** @return list<string> */
     public static function openStatuses(): array
     {

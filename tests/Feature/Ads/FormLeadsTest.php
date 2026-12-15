@@ -3,14 +3,19 @@
 namespace Tests\Feature\Ads;
 
 use App\Filament\Resources\FormLeads\Pages\ManageFormLeads;
+use App\Jobs\SendCustomerWelcome;
 use App\Models\AppNotification;
 use App\Models\AppSetting;
+use App\Models\Area;
+use App\Models\Company;
+use App\Models\Customer;
 use App\Models\FormLead;
 use App\Models\User;
 use App\Services\Ads\LeadAds;
 use App\Services\Messenger\Graph;
 use App\Support\Roles;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
@@ -158,5 +163,54 @@ class FormLeadsTest extends TestCase
         $this->assertSame('গুলশান ১ / ২', $l->area);
         $this->assertSame('২–৫ জন', $l->people);
         $this->assertFalse($l->outside);
+    }
+
+    /** F198 (owner, 15 Dec): a lead who agreed becomes a customer in one go. */
+    public function test_a_lead_becomes_a_customer_with_what_it_already_gave(): void
+    {
+        Bus::fake();
+        $area = Area::factory()->create(['name' => 'জোয়ার সাহারা', 'slug' => 'joar-sahara', 'for_customers' => true]);
+        $office = Company::create(['name' => 'Monoputo IT', 'address' => 'কনফিডেন্স টাওয়ার', 'area_id' => $area->id, 'contact_user_id' => User::factory()->create()->id]);
+        app(LeadAds::class)->store($this->lead('L1', 'জোয়ার সাহারা'));
+        $lead = FormLead::firstOrFail();
+        $lead->forceFill(['note' => 'মাছ খান না', 'start_when' => 'রবিবার থেকে'])->save();
+
+        $this->actingAs($this->cx);
+        Livewire::test(ManageFormLeads::class)
+            ->mountTableAction('makeCustomer', $lead)
+            ->assertTableActionDataSet([
+                'phone' => '01812345678', 'name' => 'রাকিব হাসান', 'area_id' => $area->id, 'company_id' => $office->id,
+            ])
+            ->setTableActionData(['address' => 'কনফিডেন্স টাওয়ার, লেভেল ৭', 'meal_slots' => ['lunch'], 'plates' => 1])
+            ->callMountedTableAction()
+            ->assertHasNoTableActionErrors();
+
+        $customer = Customer::sole();
+        $this->assertSame(['ad_lead', $area->id, $office->id, 'কনফিডেন্স টাওয়ার, লেভেল ৭'], [$customer->source, $customer->area_id, $customer->company_id, $customer->address]);
+        $this->assertStringContainsString('মাছ খান না', $customer->note);
+        $this->assertStringContainsString('রবিবার থেকে', $customer->note);
+        $this->assertSame('01812345678', $customer->user->phone);
+        $lead->refresh();
+        $this->assertSame(['customer', $customer->user_id, $this->cx->id], [$lead->status, $lead->user_id, $lead->handled_by]);
+        Bus::assertDispatched(SendCustomerWelcome::class);
+
+        // The same number again: no second customer, the lead is just linked.
+        app(LeadAds::class)->store($this->lead('L2', 'বনানী'));
+        $again = FormLead::where('meta_lead_id', 'L2')->firstOrFail();
+        Livewire::test(ManageFormLeads::class)->callTableAction('makeCustomer', $again, ['address' => 'x', 'meal_slots' => ['lunch'], 'plates' => 1, 'area_id' => $area->id]);
+        $this->assertSame(1, Customer::count());
+        $this->assertSame(['customer', $customer->user_id], [$again->fresh()->status, $again->fresh()->user_id]);
+    }
+
+    public function test_a_broad_area_answer_is_left_to_the_person(): void
+    {
+        Area::factory()->create(['name' => 'উত্তর জোয়ার', 'for_customers' => true]);
+        Area::factory()->create(['name' => 'দক্ষিণ জোয়ার', 'for_customers' => true]);
+        $one = Area::factory()->create(['name' => 'পূর্ব কাকলি', 'for_customers' => true]);
+
+        $this->assertNull((new FormLead(['area' => 'জোয়ার']))->guessAreaId());
+        $this->assertSame($one->id, (new FormLead(['area' => 'কাকলি']))->guessAreaId());
+        $this->assertSame($one->id, (new FormLead(['area' => 'পূর্ব কাকলি, অফিস']))->guessAreaId());
+        $this->assertNull((new FormLead(['area' => '']))->guessAreaId());
     }
 }
