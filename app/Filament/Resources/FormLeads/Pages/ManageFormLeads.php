@@ -27,6 +27,10 @@ class ManageFormLeads extends ManageRecords
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('reconnect')->label('ফেসবুক দিয়ে আবার যুক্ত করুন')->icon(Heroicon::OutlinedLink)
+                ->color('warning')
+                ->visible(fn () => auth()->user()?->isAdmin() && filled(AppSetting::get('lead_ads')['error'] ?? null))
+                ->url(fn () => route('admin.messenger.connect', ['back' => 'leads'])),
             Action::make('pull')->label('মেটা থেকে এখনই আনুন')->icon(Heroicon::OutlinedArrowPath)
                 ->action(function (LeadAds $ads) {
                     $r = $ads->pull();

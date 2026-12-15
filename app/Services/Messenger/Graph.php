@@ -98,7 +98,7 @@ class Graph
      *
      * @return array{ok: bool, name: ?string, error: ?string, token: ?string}
      */
-    public static function checkToken(string $token): array
+    public static function checkToken(string $token, bool $exchange = true): array
     {
         $token = trim($token);
         $graph = config('services.messenger.graph');
@@ -111,7 +111,10 @@ class Graph
             if ($me->json('metadata.type') === 'page' || (string) $me->json('id') === self::PAGE_ID) {
                 return ['ok' => true, 'name' => $me->json('name'), 'error' => null, 'token' => $token];
             }
-            // A user token: take this page's token from the pages the person manages.
+            // A user token: make it long-lived first (F196) — a page token taken from a
+            // long-lived user token never expires; one from Explorer's short token dies in ~1 hour.
+            $token = $exchange ? self::longLived($token) : $token;
+            // Then take this page's token from the pages the person manages.
             $pages = Http::timeout(10)->get($graph.'/me/accounts', ['fields' => 'id,name,access_token', 'limit' => 100, 'access_token' => $token]);
         } catch (ConnectionException) {
             return $fail('Meta-র সার্ভারে পৌঁছানো যায়নি');
@@ -132,6 +135,26 @@ class Graph
         }
 
         return ['ok' => true, 'name' => $page['name'] ?? null, 'error' => null, 'token' => $page['access_token']];
+    }
+
+    /** F196: swap a short user token for a 60-day one; the same token back if that fails. */
+    public static function longLived(string $token): string
+    {
+        $appId = (string) config('services.messenger.app_id');
+        $secret = (string) config('services.messenger.app_secret');
+        if ($appId === '' || $secret === '') {
+            return $token;
+        }
+        try {
+            $r = Http::timeout(10)->get(config('services.messenger.graph').'/oauth/access_token', [
+                'grant_type' => 'fb_exchange_token', 'client_id' => $appId,
+                'client_secret' => $secret, 'fb_exchange_token' => $token,
+            ]);
+        } catch (ConnectionException) {
+            return $token;
+        }
+
+        return (string) ($r->json('access_token') ?: $token);
     }
 
     public static function verifyToken(): string
