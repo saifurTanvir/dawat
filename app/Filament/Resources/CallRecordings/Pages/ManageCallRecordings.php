@@ -4,12 +4,16 @@ namespace App\Filament\Resources\CallRecordings\Pages;
 
 use App\Filament\Resources\CallRecordings\CallRecordingResource;
 use App\Models\CallRecording;
+use App\Services\Calls\DriveRecordings;
 use App\Services\Calls\Transcriber;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ManageRecords;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Carbon;
 
 class ManageCallRecordings extends ManageRecords
 {
@@ -19,7 +23,12 @@ class ManageCallRecordings extends ManageRecords
     {
         $wait = CallRecording::where('status', 'waiting')->count();
 
-        return 'কাস্টমারের সাথে কলের রেকর্ডিং এখানে তুলুন। রাত ১টা থেকে ৬টার মধ্যে সার্ভার নিজে এগুলো লেখায় বদলায় (বিনা খরচে) — সকালে পড়া যায়।'
+        $d = DriveRecordings::status();
+        $drive = DriveRecordings::configured()
+            ? ' গুগল ড্রাইভ থেকে প্রতি রাতে নিজে আসে'.($d['last_at'] ? ' (শেষ: '.Carbon::parse($d['last_at'])->diffForHumans().(isset($d['new']) ? ', নতুন '.$d['new'].'টা' : '').')' : '').'।'.($d['error'] ? ' ⚠️ ড্রাইভ: '.$d['error'] : '')
+            : ' গুগল ড্রাইভ এখনো যুক্ত হয়নি — ততদিন হাতে তুলুন।';
+
+        return 'কাস্টমারের সাথে কলের রেকর্ডিং। রাত ১২টা থেকে সকাল ৭টা সার্ভার নিজে এগুলো লেখায় বদলায় (বিনা খরচে) — সকালে পড়া যায়।'.$drive
             .($wait ? " অপেক্ষায়: $wait টা।" : '')
             .(Transcriber::ready() ? '' : ' ⚠️ স্পিচ মডেল এখনো সার্ভারে বসানো হয়নি।');
     }
@@ -27,6 +36,30 @@ class ManageCallRecordings extends ManageRecords
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('driveNow')->label('ড্রাইভ থেকে এখনই আনুন')->icon(Heroicon::OutlinedCloudArrowDown)
+                ->visible(fn () => DriveRecordings::configured())
+                ->action(function (DriveRecordings $drive) {
+                    $r = $drive->pull();
+                    $r['ok']
+                        ? Notification::make()->title('নতুন রেকর্ডিং: '.$r['new'])->success()->send()
+                        : Notification::make()->title('আনা যায়নি')->body($r['error'])->danger()->send();
+                }),
+            Action::make('drive')->label(fn () => DriveRecordings::configured() ? 'ড্রাইভের চাবি বদলান' : 'গুগল ড্রাইভ যুক্ত করুন')
+                ->icon(Heroicon::OutlinedLink)->color('gray')
+                ->visible(fn () => auth()->user()?->isAdmin())
+                ->modalDescription(fn () => 'Google Cloud-এ একটা সার্ভিস অ্যাকাউন্ট খুলে তার JSON চাবি এখানে দিন, আর কল রেকর্ডিংয়ের ফোল্ডারটা ওই অ্যাকাউন্টের ইমেইলের সাথে "Viewer" হিসেবে শেয়ার করুন। চাবি লুকিয়ে (এনক্রিপ্ট করে) রাখা হয়; সার্ভার শুধু পড়তে পারে।'
+                    .(DriveRecordings::status()['email'] ? ' এখনকার ইমেইল: '.DriveRecordings::status()['email'] : ''))
+                ->schema([
+                    TextInput::make('folder')->label('ফোল্ডারের লিংক বা আইডি')->required()
+                        ->default(fn () => DriveRecordings::status()['folder'] ?? 'https://drive.google.com/drive/folders/1d4-24EYL5bKB-2Oh9IeGiJ7yaXED9aJ-'),
+                    Textarea::make('key')->label('সার্ভিস অ্যাকাউন্টের JSON চাবি')->rows(6)->required(),
+                ])
+                ->action(function (array $data) {
+                    $err = DriveRecordings::save($data['key'], $data['folder']);
+                    $err
+                        ? Notification::make()->title('বসানো যায়নি')->body($err)->danger()->send()
+                        : Notification::make()->title('ড্রাইভ যুক্ত হলো')->body('এখন "ড্রাইভ থেকে এখনই আনুন" চেপে দেখুন।')->success()->send();
+                }),
             Action::make('upload')->label('রেকর্ডিং তুলুন')->icon(Heroicon::OutlinedArrowUpTray)
                 ->schema([
                     FileUpload::make('files')->label('কলের অডিও (একসাথে অনেকগুলো দেওয়া যায়)')
