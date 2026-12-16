@@ -65,3 +65,5 @@ Schedule::call(fn () => CxIssues::escalate())->everyFiveMinutes()->name('cx-esca
 
 // F195: Meta lead-form leads into "অ্যাডের লিড" (the leadgen webhook brings them at once; this catches the rest).
 Schedule::command('ads:pull-leads')->everyFiveMinutes()->withoutOverlapping();
+// F200: call recordings → text, only at night (01:00–06:00 Dhaka) so the site stays fast.
+Schedule::command('calls:transcribe --until=06:00')->hourly()->between('01:00', '05:59')->timezone('Asia/Dhaka')->withoutOverlapping(360)->runInBackground();
