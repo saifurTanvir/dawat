@@ -48,7 +48,7 @@ class CallRecording extends Model
         $at = null;
         if (preg_match('/(20\d\d)[-_.]?(\d\d)[-_.]?(\d\d)[ _T-]?(\d\d)[-_.:]?(\d\d)(?:[-_.:]?(\d\d))?/', $name, $d)) {
             try {
-                $at = Carbon::create((int) $d[1], (int) $d[2], (int) $d[3], (int) $d[4], (int) $d[5], (int) ($d[6] ?? 0), 'Asia/Dhaka');
+                $at = Carbon::create((int) $d[1], (int) $d[2], (int) $d[3], (int) $d[4], (int) $d[5], (int) ($d[6] ?? 0), 'Asia/Dhaka')->utc(); // stored as UTC
             } catch (\Throwable) {
                 $at = null;
             }
