@@ -50,12 +50,24 @@ return [
     |
     */
 
+    // F199: requests at least this slow are written to the slow log.
+    'slow_ms' => (int) env('SLOW_REQUEST_MS', 2000),
+
     'channels' => [
 
         'stack' => [
             'driver' => 'stack',
             'channels' => explode(',', (string) env('LOG_STACK', 'single')),
             'ignore_exceptions' => false,
+        ],
+
+        // F199: slow requests (LogSlowRequests), kept 14 days.
+        'slow' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/slow.log'),
+            'level' => 'warning',
+            'days' => 14,
+            'replace_placeholders' => true,
         ],
 
         'single' => [

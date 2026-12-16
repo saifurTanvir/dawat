@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\DavController;
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\LogSlowRequests;
 use App\Http\Middleware\TrackImpersonation;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -25,6 +26,8 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // F199: requests slower than 2 s go to storage/logs/slow-*.log.
+        $middleware->prepend(LogSlowRequests::class);
         $middleware->alias([
             'active' => EnsureUserIsActive::class,
             'impersonation' => TrackImpersonation::class,
