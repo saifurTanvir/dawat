@@ -115,14 +115,14 @@ Route::get('/privacy', fn () => view('legal.privacy', ['meta' => [
 // Shared post links get Open Graph tags so chat apps show the share card.
 Route::get('/p/{id}', [SpaController::class, 'post'])->name('spa.post');
 
-Route::get('/{any?}', SpaController::class)
-    ->where('any', '^(?!(api|admin|livewire|filament|storage|build|up|pin|print|dav|\.well-known/carddav)(/|$)).*$')
-    ->name('spa');
-
-// F200: play a call recording (staff who may open "কল রেকর্ডিং" only).
+// F200: play a call recording (staff who may open "কল রেকর্ডিং" only). Must stay above the SPA catch-all.
 Route::get('/admin-tools/call-recordings/{callRecording}/audio', function (CallRecording $callRecording) {
     abort_unless(CallRecordingResource::canAccess(), 403);
     abort_unless(Storage::disk('local')->exists($callRecording->path), 404);
 
     return Storage::disk('local')->response($callRecording->path, $callRecording->original_name, ['Cache-Control' => 'private, no-store']);
 })->middleware('throttle:60,1')->name('admin.call-recordings.audio');
+
+Route::get('/{any?}', SpaController::class)
+    ->where('any', '^(?!(api|admin|livewire|filament|storage|build|up|pin|print|dav|\.well-known/carddav)(/|$)).*$')
+    ->name('spa');
