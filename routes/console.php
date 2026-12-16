@@ -65,7 +65,10 @@ Schedule::call(fn () => CxIssues::escalate())->everyFiveMinutes()->name('cx-esca
 
 // F195: Meta lead-form leads into "অ্যাডের লিড" (the leadgen webhook brings them at once; this catches the rest).
 Schedule::command('ads:pull-leads')->everyFiveMinutes()->withoutOverlapping();
-// F200: call recordings → text, only at night (01:00–06:00 Dhaka) so the site stays fast.
-Schedule::command('calls:transcribe --until=06:00')->hourly()->between('01:00', '05:59')->timezone('Asia/Dhaka')->withoutOverlapping(360)->runInBackground();
+// F200: call recordings → text, only at night so the site stays fast.
+// F202 (owner, 16 Dec): all night — fetch the day's recordings from Drive at midnight (and again at 3), then transcribe until 7.
+Schedule::command('calls:pull-drive')->dailyAt('00:05')->timezone('Asia/Dhaka')->withoutOverlapping(60);
+Schedule::command('calls:pull-drive')->dailyAt('03:00')->timezone('Asia/Dhaka')->withoutOverlapping(60);
+Schedule::command('calls:transcribe --until=07:00')->everyThirtyMinutes()->between('00:15', '06:59')->timezone('Asia/Dhaka')->withoutOverlapping(480)->runInBackground();
 // F201: activity-log lines older than 180 days → monthly compressed blobs (still in the DB backup).
 Schedule::command('activity:archive')->dailyAt('03:40')->timezone('Asia/Dhaka')->withoutOverlapping();

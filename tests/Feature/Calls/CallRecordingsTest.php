@@ -5,7 +5,10 @@ namespace Tests\Feature\Calls;
 use App\Filament\Resources\CallRecordings\Pages\ManageCallRecordings;
 use App\Models\CallRecording;
 use App\Models\User;
+use App\Services\Calls\DriveRecordings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -36,5 +39,36 @@ class CallRecordingsTest extends TestCase
 
         $this->artisan('calls:transcribe')->assertSuccessful();
         $this->assertSame('waiting', CallRecording::first()->status);
+    }
+
+    public function test_new_drive_recordings_are_fetched_once_with_number_and_time(): void
+    {
+        $pk = openssl_pkey_new(['private_key_bits' => 2048]);
+        openssl_pkey_export($pk, $pem);
+        $this->assertNull(DriveRecordings::save(json_encode([
+            'type' => 'service_account', 'client_email' => 'calls@dawat.iam.gserviceaccount.com',
+            'private_key' => $pem, 'token_uri' => 'https://oauth2.googleapis.com/token',
+        ]), 'https://drive.google.com/drive/folders/1d4-24EYL5bKB-2Oh9IeGiJ7yaXED9aJ-'));
+
+        Storage::fake('local');
+        Http::fake([
+            'oauth2.googleapis.com/*' => Http::response(['access_token' => 'T']),
+            'www.googleapis.com/drive/v3/files?*' => Http::sequence()
+                ->push(['files' => []]) // sub-folders
+                ->push(['files' => [['id' => 'F1', 'name' => '01685-284290(01685284290)_20261215003214.mp3', 'mimeType' => 'audio/mpeg']]])
+                ->push(['files' => []])
+                ->push(['files' => [['id' => 'F1', 'name' => '01685-284290(01685284290)_20261215003214.mp3', 'mimeType' => 'audio/mpeg']]]),
+            'www.googleapis.com/drive/v3/files/F1*' => Http::response('ID3audio'),
+        ]);
+
+        $r = app(DriveRecordings::class)->pull();
+        $this->assertTrue($r['ok']);
+        $this->assertSame(1, $r['new']);
+        $rec = CallRecording::firstOrFail();
+        $this->assertSame('01685284290', $rec->phone);
+        $this->assertSame('F1', $rec->drive_file_id);
+
+        $this->assertSame(0, app(DriveRecordings::class)->pull()['new']);
+        $this->assertSame(1, CallRecording::count());
     }
 }
