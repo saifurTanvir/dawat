@@ -15,16 +15,23 @@ use App\Services\Routing\StraightLineTravel;
 use App\Services\Routing\TravelTimes;
 use App\Services\ShareCards\BrowsershotRenderer;
 use App\Services\ShareCards\ShareCardRenderer;
+use App\Support\Activity;
 use Filament\Support\Facades\FilamentTimezone;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
+use Illuminate\Auth\Events\Failed;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use InvalidArgumentException;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -54,6 +61,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->bootActivityLog();
+
         // F143: on a phone, tapping a select inside the filter dropdown closed the
         // dropdown, so area and zone could not be chosen. Filters open in a modal.
         Table::configureUsing(fn (Table $table) => $table->filtersLayout(FiltersLayout::Modal));
@@ -110,5 +119,41 @@ class AppServiceProvider extends ServiceProvider
             return $user->isCook() && ! $user->isBlocked()
                 && $kitchen !== null && $kitchen->isApproved() && $kitchen->isSetUp();
         });
+    }
+
+    /** F201: logins, logouts and staff changes go to the activity log. */
+    private function bootActivityLog(): void
+    {
+        Event::listen(Login::class, function ($e) {
+            if ($e->user instanceof User && Activity::watched($e->user)) {
+                Activity::write('login', $e->user, ['label' => 'অ্যাডমিন প্যানেল']);
+            }
+        });
+        Event::listen(Failed::class, function ($e) {
+            $id = (string) ($e->credentials['phone'] ?? $e->credentials['email'] ?? $e->credentials['login'] ?? '');
+            $user = $e->user instanceof User ? $e->user : null;
+            if ($user === null || Activity::watched($user)) {
+                Activity::write('login_failed', $user, ['who' => mb_substr($id, 0, 120), 'label' => 'ভুল পাসওয়ার্ড বা অ্যাকাউন্ট']);
+            }
+        });
+        Event::listen(Logout::class, function ($e) {
+            if ($e->user instanceof User && Activity::watched($e->user)) {
+                Activity::write('logout', $e->user);
+            }
+        });
+        // App (OTP) logins make a Sanctum token.
+        PersonalAccessToken::created(function ($t) {
+            $u = $t->tokenable;
+            if ($u instanceof User && ! str_starts_with((string) $t->name, 'impersonation') && Activity::watched($u)) {
+                Activity::write('login', $u, ['label' => 'অ্যাপ']);
+            }
+        });
+        foreach (['created', 'updated', 'deleted'] as $ev) {
+            Event::listen('eloquent.'.$ev.': *', function (string $name, array $data) use ($ev) {
+                if (($data[0] ?? null) instanceof Model && str_starts_with($data[0]::class, 'App\\Models\\')) {
+                    Activity::model($ev, $data[0]);
+                }
+            });
+        }
     }
 }

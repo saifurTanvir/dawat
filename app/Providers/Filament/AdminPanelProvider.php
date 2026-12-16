@@ -8,6 +8,7 @@ use App\Filament\Support\EnglishSearch;
 use App\Filament\Support\LetterAvatars;
 use App\Http\Controllers\Admin\QrCodeController;
 use App\Http\Controllers\Admin\StickerSheetController;
+use App\Http\Middleware\LogAdminPages;
 use Filament\Forms\Components\Select;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -105,6 +106,7 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->authMiddleware([
                 Authenticate::class,
+                LogAdminPages::class, // F201
             ]);
     }
 }
