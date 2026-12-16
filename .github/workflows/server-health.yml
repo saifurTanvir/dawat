@@ -54,6 +54,9 @@ jobs:
           $SUDO cat /var/log/nginx/access.log.1 /var/log/nginx/access.log 2>/dev/null | awk '{ if (match($0,/\[[0-9]+\/[A-Za-z]+\/[0-9]+:[0-9]+/)) { t=substr($0,RSTART+1,RLENGTH-1); h=t } n[h]++; rt=$NF; if (rt ~ /^[0-9.]+$/ && rt+0 > 2) s[h]++ } END { for (k in n) print k, n[k], (s[k]+0) }' | sort | tail -48
           echo "(cols: day:hour UTC, requests, >2s if request_time is the last field)"
           echo "== last nginx format"; grep -h 'log_format' /etc/nginx/nginx.conf /etc/nginx/conf.d/*.conf /etc/nginx/sites-enabled/* 2>/dev/null | head -3
+          echo "== outbound to Google (F202)"; for h in oauth2.googleapis.com www.googleapis.com graph.facebook.com; do echo "-- $h"; getent ahosts $h | head -3; for v in 4 6; do curl -$v -sS -o /dev/null -m 15 -w "  ipv$v: %{http_code} in %{time_total}s\n" https://$h/ 2>&1 | tail -1; done; done
+          php -r 'echo "php curl ipv6: ", (defined("CURL_IPRESOLVE_V6")?"yes":"no"), PHP_EOL;'
+          php artisan tinker --execute='try { $r = Illuminate\Support\Facades\Http::timeout(20)->get("https://oauth2.googleapis.com/"); echo "laravel http: ".$r->status(), PHP_EOL; } catch (Throwable $e) { echo "laravel http error: ".get_class($e).": ".substr($e->getMessage(),0,200), PHP_EOL; }' 2>&1 | tail -2
           echo "== slow requests (F199, last 48 h)"; php artisan ops:slow-requests --hours=48 2>/dev/null | head -60
           echo "== queue / scheduler"; ps -eo pcpu,etime,args | grep -E 'artisan (queue|schedule|horizon)' | grep -v grep | cut -c1-120
           echo "== laravel errors yesterday evening (count by hour, Dhaka 17-23 = 11-17 UTC)"
