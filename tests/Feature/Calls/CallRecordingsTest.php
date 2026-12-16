@@ -71,4 +71,16 @@ class CallRecordingsTest extends TestCase
         $this->assertSame(0, app(DriveRecordings::class)->pull()['new']);
         $this->assertSame(1, CallRecording::count());
     }
+
+    public function test_listen_link_plays_the_audio_for_admins_not_the_app_page(): void
+    {
+        Storage::fake('local');
+        Storage::disk('local')->put('calls/a.mp3', 'ID3audio');
+        $rec = CallRecording::create(['path' => 'calls/a.mp3', 'original_name' => 'a.mp3']);
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->get(route('admin.call-recordings.audio', $rec))->assertOk();
+        $this->actingAs(User::factory()->create())
+            ->get(route('admin.call-recordings.audio', $rec))->assertForbidden();
+    }
 }
