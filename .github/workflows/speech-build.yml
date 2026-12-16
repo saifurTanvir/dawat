@@ -1,0 +1,73 @@
+name: Build speech model
+
+# F200 (owner, 16 Dec): free speech-to-text for call recordings, on our own server.
+# Builds whisper.cpp here on GitHub (portable, no AVX-512 assumptions), takes the multilingual
+# "small" model (quantised, ~190 MB, understands Bangla) and a static ffmpeg, checks they work,
+# and copies them to /var/www/dawat/shared/whisper on the server. Nothing needs root there.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: speech-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 60
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      WHISPER_TAG: v1.7.6
+      MODEL: ggml-small-q5_1.bin
+    steps:
+      - name: Build whisper.cpp
+        run: |
+          git clone --depth 1 --branch "$WHISPER_TAG" https://github.com/ggml-org/whisper.cpp.git w
+          cd w
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF \
+                -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DWHISPER_BUILD_TESTS=OFF
+          cmake --build build -j"$(nproc)" --target whisper-cli
+          ls -la build/bin
+          ldd build/bin/whisper-cli || true
+
+      - name: Model and ffmpeg
+        run: |
+          mkdir -p out
+          cp w/build/bin/whisper-cli out/
+          curl -fsSL --retry 3 -o out/$MODEL "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/$MODEL"
+          curl -fsSL --retry 3 -o ff.tar.xz https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz
+          tar -xJf ff.tar.xz && cp ffmpeg-*-amd64-static/ffmpeg out/ && chmod +x out/*
+          du -h out/*
+
+      - name: Check it understands speech (English sample + a timing)
+        run: |
+          out/ffmpeg -hide_banner -loglevel error -i w/samples/jfk.wav -ar 16000 -ac 1 -c:a pcm_s16le s.wav
+          time out/whisper-cli -m out/$MODEL -f s.wav -t 1 -l en -nt -np | tee t.txt
+          grep -qi "country" t.txt
+
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          key="$(printf '%s' "$DEPLOY_SSH_KEY" | tr -d '\r')"
+          case "$key" in
+            *"-----BEGIN"*) printf '%s\n' "$key" > ~/.ssh/deploy_key ;;
+            *) printf '%s' "$key" | tr -d ' \n' | base64 -d > ~/.ssh/deploy_key 2>/dev/null || true ;;
+          esac
+          chmod 600 ~/.ssh/deploy_key
+          if [ -n "$DEPLOY_KNOWN_HOSTS" ]; then printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts; else ssh-keyscan -p "$DEPLOY_PORT" -H "$DEPLOY_HOST" > ~/.ssh/known_hosts; fi
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Copy to the server and test there
+        run: |
+          SSH="ssh -i ~/.ssh/deploy_key -p $DEPLOY_PORT -o BatchMode=yes -o ConnectTimeout=30 $DEPLOY_USER@$DEPLOY_HOST"
+          DIR=/var/www/dawat/shared/whisper
+          for t in 1 2 3 4 5; do $SSH "mkdir -p $DIR/incoming" && break; echo "ssh failed, retry $t"; sleep 60; done
+          for t in 1 2 3; do scp -i ~/.ssh/deploy_key -P "$DEPLOY_PORT" -o BatchMode=yes out/* s.wav "$DEPLOY_USER@$DEPLOY_HOST:$DIR/incoming/" && break; sleep 60; done
+          $SSH "set -e; cd $DIR; chmod +x incoming/whisper-cli incoming/ffmpeg; mv -f incoming/* .; rmdir incoming;
+                s=$(date +%s); nice -n 19 ./whisper-cli -m $MODEL -f s.wav -t 1 -l en -nt -np 2>/dev/null | tail -2; echo "took $(( $(date +%s) - s )) s for an 11 s clip"; rm -f s.wav; ls -la; date -u > READY"

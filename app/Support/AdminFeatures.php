@@ -29,6 +29,7 @@ use App\Filament\Resources\Areas\AreaResource;
 use App\Filament\Resources\Bills\BillResource;
 use App\Filament\Resources\BotFactChanges\BotFactChangeResource;
 use App\Filament\Resources\BotFacts\BotFactResource;
+use App\Filament\Resources\CallRecordings\CallRecordingResource;
 use App\Filament\Resources\CallRequests\CallRequestResource;
 use App\Filament\Resources\Companies\CompanyResource;
 use App\Filament\Resources\Customers\CustomerResource;
@@ -97,7 +98,7 @@ final class AdminFeatures
         // F188 (owner, 12 Dec)
         // F193 (owner, 14 Dec)
         'facebook' => ['ফেসবুক পোস্ট', 'প্রতিদিনের মেনু — AI-এর লেখা দেখে এক চাপে ফেসবুক পেজে পাঠানো, সময় আর "নিজে থেকে পাঠান"; এর নোটিফিকেশনও'],
-        'cx' => ['গ্রাহক সেবা', 'সমস্যা ও অনুরোধ: গ্রাহক খাবেন না, গৃহিণী খাবার দেবেন না, খাবার পছন্দ হয়নি, অতিথির খাবার — ফোন, রিমার্কস, ব্যবস্থা; অ্যাডের লিড (ফেসবুক অ্যাডের ফর্মে নম্বর দেওয়া মানুষ); এগুলোর নোটিফিকেশনও'],
+        'cx' => ['গ্রাহক সেবা', 'সমস্যা ও অনুরোধ: গ্রাহক খাবেন না, গৃহিণী খাবার দেবেন না, খাবার পছন্দ হয়নি, অতিথির খাবার — ফোন, রিমার্কস, ব্যবস্থা; অ্যাডের লিড (ফেসবুক অ্যাডের ফর্মে নম্বর দেওয়া মানুষ); কল রেকর্ডিং ও তার লেখা; এগুলোর নোটিফিকেশনও'],
     ];
 
     /**
@@ -126,6 +127,7 @@ final class AdminFeatures
         CustomerResource::class => 'customers',
         CxIssueResource::class => 'cx', // F188
         FormLeadResource::class => 'cx', // F195
+        CallRecordingResource::class => 'cx', // F200
         CompanyResource::class => 'customers',
         PairingsPage::class => 'customers',
         MealRequests::class => 'customers',

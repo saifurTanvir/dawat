@@ -1,5 +1,6 @@
 <?php
 
+use App\Filament\Resources\CallRecordings\CallRecordingResource;
 use App\Http\Controllers\Web\AdLeadController;
 use App\Http\Controllers\Web\BillController;
 use App\Http\Controllers\Web\BoxLabelController;
@@ -10,12 +11,14 @@ use App\Http\Controllers\Web\PinController;
 use App\Http\Controllers\Web\PinlessOutsideMessengerController;
 use App\Http\Controllers\Web\SeoController;
 use App\Http\Controllers\Web\SpaController;
+use App\Models\CallRecording;
 use App\Services\Admin\StaffView;
 use App\Services\Kitchens\PinlessCallList;
 use App\Support\Geo\Geocoder;
 use App\Support\QrImage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 
 /*
 | The Vue PWA handles every path that is not the API, the admin panel or a
@@ -115,3 +118,11 @@ Route::get('/p/{id}', [SpaController::class, 'post'])->name('spa.post');
 Route::get('/{any?}', SpaController::class)
     ->where('any', '^(?!(api|admin|livewire|filament|storage|build|up|pin|print|dav|\.well-known/carddav)(/|$)).*$')
     ->name('spa');
+
+// F200: play a call recording (staff who may open "কল রেকর্ডিং" only).
+Route::get('/admin-tools/call-recordings/{callRecording}/audio', function (CallRecording $callRecording) {
+    abort_unless(CallRecordingResource::canAccess(), 403);
+    abort_unless(Storage::disk('local')->exists($callRecording->path), 404);
+
+    return Storage::disk('local')->response($callRecording->path, $callRecording->original_name, ['Cache-Control' => 'private, no-store']);
+})->middleware('throttle:60,1')->name('admin.call-recordings.audio');

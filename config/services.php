@@ -51,6 +51,13 @@ return [
         'any_code' => (bool) env('OTP_ANY_CODE', false),
     ],
 
+    // F200: free speech-to-text on our own server (whisper.cpp; "Build speech model" workflow).
+    'whisper' => [
+        'dir' => env('WHISPER_DIR', '/var/www/dawat/shared/whisper'),
+        'model' => env('WHISPER_MODEL', 'ggml-small-q5_1.bin'),
+        'threads' => (int) env('WHISPER_THREADS', 1),
+    ],
+
     'ai' => [
         // none = AI features hidden. anthropic = Claude (needs ANTHROPIC_API_KEY).
         'driver' => env('AI_DRIVER', 'none'),
