@@ -113,6 +113,7 @@ class DriveRecordings
         $new = 0;
         try {
             $token = $this->token();
+            Storage::disk('local')->makeDirectory('calls/drive'); // Guzzle cannot write into a missing folder
             $folders = [$folder];
             // One level of sub-folders too (recorder apps sometimes make one per day).
             $subs = $this->list($token, "'$folder' in parents and trashed=false and mimeType='application/vnd.google-apps.folder'");
@@ -144,8 +145,8 @@ class DriveRecordings
             AppSetting::put(self::SETTING, [...AppSetting::get(self::SETTING), 'last_at' => now()->toIso8601String(), 'error' => null, 'new' => $new]);
 
             return ['ok' => true, 'new' => $new, 'error' => null];
-        } catch (ConnectionException) {
-            $why = 'Google-এ পৌঁছানো যায়নি';
+        } catch (ConnectionException $e) {
+            $why = 'Google-এ পৌঁছানো যায়নি: '.mb_substr($e->getMessage(), 0, 160);
         } catch (Throwable $e) {
             $why = mb_substr($e->getMessage(), 0, 200);
         }
