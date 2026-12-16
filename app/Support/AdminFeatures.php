@@ -22,9 +22,11 @@ use App\Filament\Pages\PairingsPage;
 use App\Filament\Pages\PhoneContactsPage;
 use App\Filament\Pages\PriceCalculatorPage;
 use App\Filament\Pages\RoundRoutes;
+use App\Filament\Pages\StaffActivityPage;
 use App\Filament\Pages\StatsReports;
 use App\Filament\Pages\ZoneMap;
 use App\Filament\PageWidgets\DeliveryQualityTable;
+use App\Filament\Resources\ActivityLogs\ActivityLogResource;
 use App\Filament\Resources\Areas\AreaResource;
 use App\Filament\Resources\Bills\BillResource;
 use App\Filament\Resources\BotFactChanges\BotFactChangeResource;
@@ -105,7 +107,8 @@ final class AdminFeatures
      * F178: the only menus no role can give — who may log in and where Dawat runs.
      * A test checks that every other menu sits in PARTS.
      */
-    public const ADMIN_ONLY = [AreaResource::class, StaffResource::class, StaffRoleResource::class, ContactInfoPage::class];
+    public const ADMIN_ONLY = [AreaResource::class, StaffResource::class, StaffRoleResource::class, ContactInfoPage::class,
+        ActivityLogResource::class, StaffActivityPage::class]; // F201
 
     /** Panel page/resource/widget class => feature key. */
     public const PARTS = [
