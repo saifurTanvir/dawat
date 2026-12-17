@@ -41,8 +41,15 @@ jobs:
           mkdir -p out
           cp w/build/bin/whisper-cli out/
           curl -fsSL --retry 3 -o out/$MODEL "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/$MODEL"
-          curl -fsSL --retry 3 -o ff.tar.xz https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz
-          tar -xJf ff.tar.xz && cp ffmpeg-*-amd64-static/ffmpeg out/ && chmod +x out/*
+          # Static ffmpeg; johnvansickle.com sometimes serves a broken file, so fall back to BtbN's GitHub build.
+          if curl -fsSL --retry 3 -o ff.tar.xz https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz \
+             && tar -xJf ff.tar.xz; then cp ffmpeg-*-amd64-static/ffmpeg out/
+          else
+            curl -fsSL --retry 3 -o ff2.tar.xz https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz
+            tar -xJf ff2.tar.xz && cp ffmpeg-master-latest-linux64-gpl/bin/ffmpeg out/
+          fi
+          file out/ffmpeg | grep -q 'statically linked'
+          chmod +x out/*
           du -h out/*
 
       - name: Check it understands speech (English sample + a timing)
