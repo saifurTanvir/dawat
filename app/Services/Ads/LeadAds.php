@@ -136,7 +136,7 @@ class LeadAds
 
         if (! $row->is_test) {
             $who = $row->name ?: 'নতুন লিড';
-            CxIssues::staff()->each(fn ($uid) => Push::toUser($uid, 'অ্যাডের নতুন লিড — '.$who,
+            CxIssues::staff()->each(fn ($uid) => Push::toUser($uid, (str_starts_with($id, 'web-') ? 'নতুন লিড ('.($row->campaign_name ?: 'ওয়েবসাইট').') — ' : 'অ্যাডের নতুন লিড — ').$who,
                 trim(($row->area ?: '').($row->outside ? ' (এলাকার বাইরে)' : '').' '.($row->office ? '· '.$row->office : '')).' — এখনই ফোন করুন', '/admin/ad-leads', 'lead-'.$row->id));
         }
 

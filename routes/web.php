@@ -11,6 +11,7 @@ use App\Http\Controllers\Web\PinController;
 use App\Http\Controllers\Web\PinlessOutsideMessengerController;
 use App\Http\Controllers\Web\SeoController;
 use App\Http\Controllers\Web\SpaController;
+use App\Http\Controllers\Web\WebLeadController;
 use App\Models\CallRecording;
 use App\Services\Admin\StaffView;
 use App\Services\Kitchens\PinlessCallList;
@@ -111,6 +112,11 @@ Route::get('/privacy', fn () => view('legal.privacy', ['meta' => [
     'title' => 'গোপনীয়তা নীতি · দাওয়াত', 'description' => 'দাওয়াত কোন তথ্য রাখে, কেন রাখে, আর কীভাবে মুছে দিতে বলবেন।',
     'url' => url('/privacy'), 'canonical' => url('/privacy'), 'image' => null,
 ]]))->name('privacy');
+
+// F204: our own office-lunch lead form (WhatsApp away message links here) → admin "অ্যাডের লিড".
+Route::get('/office', [WebLeadController::class, 'show'])->name('lead.form');
+Route::post('/office', [WebLeadController::class, 'store'])->middleware('throttle:10,1')->name('lead.store');
+Route::get('/office/thanks', [WebLeadController::class, 'thanks'])->name('lead.thanks');
 
 // Shared post links get Open Graph tags so chat apps show the share card.
 Route::get('/p/{id}', [SpaController::class, 'post'])->name('spa.post');
