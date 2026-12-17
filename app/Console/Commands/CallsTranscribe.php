@@ -9,7 +9,7 @@ use Illuminate\Console\Command;
 /** F200: turn waiting call recordings into text, one by one, until the night window ends. */
 class CallsTranscribe extends Command
 {
-    protected $signature = 'calls:transcribe {--until=06:00 : Stop starting new files after this Dhaka time} {--limit=200}';
+    protected $signature = 'calls:transcribe {--until=06:00 : Stop starting new files after this Dhaka time} {--limit=200} {--retry-failed : Put failed recordings back in the queue first}';
 
     protected $description = 'Transcribe waiting call recordings with the on-server speech model';
 
@@ -19,6 +19,10 @@ class CallsTranscribe extends Command
             $this->warn('speech model not on this server yet');
 
             return self::SUCCESS;
+        }
+        if ($this->option('retry-failed')) {
+            $n = CallRecording::where('status', 'failed')->update(['status' => 'waiting', 'error' => null]);
+            $this->info("back in the queue: $n");
         }
         [$h, $m] = array_map('intval', explode(':', (string) $this->option('until')));
         $stop = now('Asia/Dhaka')->setTime($h, $m);

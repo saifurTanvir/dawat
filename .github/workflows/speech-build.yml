@@ -27,11 +27,14 @@ jobs:
         run: |
           git clone --depth 1 --branch "$WHISPER_TAG" https://github.com/ggml-org/whisper.cpp.git w
           cd w
-          cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF \
-                -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DWHISPER_BUILD_TESTS=OFF
+          # Fully static (no libstdc++/libgomp from this newer Ubuntu): the first build was linked
+          # against GLIBCXX of ubuntu-24.04 and would not start on the server.
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF \
+                -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DWHISPER_BUILD_TESTS=OFF \
+                -DCMAKE_EXE_LINKER_FLAGS="-static"
           cmake --build build -j"$(nproc)" --target whisper-cli
           ls -la build/bin
-          ldd build/bin/whisper-cli || true
+          file build/bin/whisper-cli | grep -q 'statically linked'
 
       - name: Model and ffmpeg
         run: |
@@ -69,5 +72,10 @@ jobs:
           DIR=/var/www/dawat/shared/whisper
           for t in 1 2 3 4 5; do $SSH "mkdir -p $DIR/incoming" && break; echo "ssh failed, retry $t"; sleep 60; done
           for t in 1 2 3; do scp -i ~/.ssh/deploy_key -P "$DEPLOY_PORT" -o BatchMode=yes out/* s.wav "$DEPLOY_USER@$DEPLOY_HOST:$DIR/incoming/" && break; sleep 60; done
-          $SSH "set -e; cd $DIR; chmod +x incoming/whisper-cli incoming/ffmpeg; mv -f incoming/* .; rmdir incoming;
-                s=$(date +%s); nice -n 19 ./whisper-cli -m $MODEL -f s.wav -t 1 -l en -nt -np 2>/dev/null | tail -2; echo "took $(( $(date +%s) - s )) s for an 11 s clip"; rm -f s.wav; ls -la; date -u > READY"
+          # The sample must really be understood on the server before READY is written (the first
+          # check hid errors behind 2>/dev/null and a pipe). Only the English sample clip is used here.
+          $SSH "set -e; cd $DIR; rm -f READY; chmod +x incoming/whisper-cli incoming/ffmpeg; mv -f incoming/* .; rmdir incoming;
+                s=\$(date +%s); if ! nice -n 19 ./whisper-cli -m $MODEL -f s.wav -t 1 -l en -nt -np > t.txt 2> e.txt; then tail -c 1500 e.txt; exit 1; fi
+                cat t.txt; grep -qi country t.txt; echo \"took \$(( \$(date +%s) - s )) s for an 11 s clip\"; rm -f s.wav t.txt e.txt; ls -la; date -u > READY"
+          # Recordings that failed because the model could not run go back in the night queue.
+          $SSH "cd /var/www/dawat/current && php artisan calls:transcribe --retry-failed --limit=0"

@@ -52,7 +52,7 @@ class Transcriber
                 '--prompt', self::PROMPT]);
             $w->setTimeout(max(600, $seconds * 12))->run();
             if (! $w->isSuccessful()) {
-                return $this->fail($rec, 'লেখা যায়নি: '.mb_substr(trim($w->getErrorOutput()), 0, 150));
+                return $this->fail($rec, 'লেখা যায়নি: '.self::reason($w->getErrorOutput()));
             }
             $text = trim((string) preg_replace('/[ \t]+/u', ' ', $w->getOutput()));
             $rec->update([
@@ -65,6 +65,16 @@ class Transcriber
         } finally {
             @unlink($wav);
         }
+    }
+
+    /** The line that says what went wrong (the model's log is long; the error is near the end). */
+    public static function reason(string $stderr): string
+    {
+        $lines = array_values(array_filter(array_map('trim', explode("\n", $stderr))));
+        $hit = collect($lines)->last(fn ($l) => preg_match('/error|not found|failed|cannot|illegal|killed/i', $l));
+        $line = $hit ?? (end($lines) ?: 'কারণ জানা যায়নি');
+
+        return mb_strlen($line) > 180 ? '…'.mb_substr($line, -180) : $line;
     }
 
     private function fail(CallRecording $rec, string $why): bool

@@ -6,6 +6,7 @@ use App\Filament\Resources\CallRecordings\Pages\ManageCallRecordings;
 use App\Models\CallRecording;
 use App\Models\User;
 use App\Services\Calls\DriveRecordings;
+use App\Services\Calls\Transcriber;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -82,5 +83,26 @@ class CallRecordingsTest extends TestCase
             ->get(route('admin.call-recordings.audio', $rec))->assertOk();
         $this->actingAs(User::factory()->create())
             ->get(route('admin.call-recordings.audio', $rec))->assertForbidden();
+    }
+
+    public function test_a_failed_run_shows_the_real_reason_and_can_go_back_in_the_queue(): void
+    {
+        $log = "whisper_init_from_file_with_params_no_state: loading model from '/w/ggml-small-q5_1.bin'\nwhisper_model_load: loading model\n"
+            ."/var/www/dawat/shared/whisper/whisper-cli: /lib/x86_64-linux-gnu/libstdc++.so.6: version `GLIBCXX_3.4.32' not found (required by /var/www/dawat/shared/whisper/whisper-cli)\n";
+        $this->assertStringContainsString("GLIBCXX_3.4.32' not found", Transcriber::reason($log));
+
+        $dir = sys_get_temp_dir().'/whisper-'.uniqid();
+        mkdir($dir);
+        foreach (['READY', 'whisper-cli', 'ffmpeg', 'ggml-small-q5_1.bin'] as $f) {
+            touch("$dir/$f");
+        }
+        chmod("$dir/whisper-cli", 0755);
+        chmod("$dir/ffmpeg", 0755);
+        config(['services.whisper.dir' => $dir]);
+        $rec = CallRecording::create(['path' => 'calls/y.m4a', 'original_name' => 'y.m4a']);
+        $rec->forceFill(['status' => 'failed', 'error' => 'লেখা যায়নি: x'])->save();
+
+        $this->artisan('calls:transcribe', ['--retry-failed' => true, '--limit' => 0])->assertSuccessful();
+        $this->assertSame(['waiting', null], [$rec->fresh()->status, $rec->fresh()->error]);
     }
 }
