@@ -48,7 +48,7 @@ jobs:
             curl -fsSL --retry 3 -o ff2.tar.xz https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz
             tar -xJf ff2.tar.xz && cp ffmpeg-master-latest-linux64-gpl/bin/ffmpeg out/
           fi
-          file out/ffmpeg | grep -q 'statically linked'
+          file out/ffmpeg; file out/ffmpeg | grep -qE 'statically linked|static-pie'
           chmod +x out/*
           du -h out/*
 
