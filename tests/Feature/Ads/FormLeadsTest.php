@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Ads;
 
+use App\Enums\CustomerStatus;
 use App\Filament\Resources\FormLeads\Pages\ManageFormLeads;
 use App\Jobs\SendCustomerWelcome;
 use App\Models\AppNotification;
@@ -197,7 +198,9 @@ class FormLeadsTest extends TestCase
         // The same number again: no second customer, the lead is just linked.
         app(LeadAds::class)->store($this->lead('L2', 'বনানী'));
         $again = FormLead::where('meta_lead_id', 'L2')->firstOrFail();
-        Livewire::test(ManageFormLeads::class)->callTableAction('makeCustomer', $again, ['address' => 'x', 'meal_slots' => ['lunch'], 'plates' => 1, 'area_id' => $area->id]);
+        // F203: already a customer, so hidden by default — shown when the filter is cleared.
+        Livewire::test(ManageFormLeads::class)->assertCanNotSeeTableRecords([$again])
+            ->filterTable('became_customer', null)->callTableAction('makeCustomer', $again, ['address' => 'x', 'meal_slots' => ['lunch'], 'plates' => 1, 'area_id' => $area->id]);
         $this->assertSame(1, Customer::count());
         $this->assertSame(['customer', $customer->user_id], [$again->fresh()->status, $again->fresh()->user_id]);
     }
@@ -212,5 +215,26 @@ class FormLeadsTest extends TestCase
         $this->assertSame($one->id, (new FormLead(['area' => 'কাকলি']))->guessAreaId());
         $this->assertSame($one->id, (new FormLead(['area' => 'পূর্ব কাকলি, অফিস']))->guessAreaId());
         $this->assertNull((new FormLead(['area' => '']))->guessAreaId());
+    }
+
+    public function test_leads_who_are_customers_now_leave_the_list_by_default(): void
+    {
+        $leads = app(LeadAds::class);
+        foreach (['L1' => '01812345671', 'L2' => '01812345672', 'L3' => '01812345673', 'L4' => '01812345674'] as $id => $phone) {
+            $leads->store($this->lead($id, 'বনানী', $phone));
+        }
+        $l = fn (string $id) => FormLead::where('meta_lead_id', $id)->firstOrFail();
+        // L1 joined another way (app or call list) — the lead was never marked; L3 joined and stopped.
+        Customer::factory()->for(User::factory()->create(['phone' => '01812345671']))->create();
+        Customer::factory()->for(User::factory()->create(['phone' => '01812345673']))->create(['status' => CustomerStatus::Stopped]);
+        $l('L4')->forceFill(['phone' => null])->save();
+
+        $this->actingAs($this->cx);
+        Livewire::test(ManageFormLeads::class)
+            ->assertCanSeeTableRecords([$l('L2'), $l('L3'), $l('L4')])
+            ->assertCanNotSeeTableRecords([$l('L1')])
+            ->filterTable('became_customer', true)
+            ->assertCanSeeTableRecords([$l('L1')])
+            ->assertCanNotSeeTableRecords([$l('L2'), $l('L3'), $l('L4')]);
     }
 }

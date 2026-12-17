@@ -103,6 +103,13 @@ class FormLeadResource extends Resource
                         true: fn (Builder $q) => $q->whereDate('follow_up_on', '<=', today()),
                         false: fn (Builder $q) => $q,
                     ),
+                // F203 (owner, 17 Dec): leads who are customers now leave the list; on when the page opens.
+                TernaryFilter::make('became_customer')->label('গ্রাহক হয়ে গেছেন')
+                    ->placeholder('সবাই')->trueLabel('শুধু তাঁরা')->falseLabel('তাঁদের লুকান')->default(false)
+                    ->queries(
+                        true: fn (Builder $q) => $q->becameCustomer(),
+                        false: fn (Builder $q) => $q->whereNot(fn (Builder $w) => $w->becameCustomer()),
+                    ),
                 TernaryFilter::make('is_test')->label('টেস্ট লিড')->default(false),
             ])
             ->recordActions([

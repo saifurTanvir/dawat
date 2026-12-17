@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\CustomerStatus;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -107,6 +109,18 @@ class FormLead extends Model
         ]);
 
         return $bits ? mb_substr(implode(' · ', $bits), 0, 300) : null;
+    }
+
+    /**
+     * F203 (owner, 17 Dec): the lead is already a customer — marked so, or their number has a
+     * running customer however they joined (app, call list, admin). Stopped customers don't count.
+     */
+    public function scopeBecameCustomer(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $q) => $q->where('status', 'customer')
+            // NULL-safe both sides, so "not a customer" keeps leads without a number.
+            ->orWhere(fn (Builder $p) => $p->whereNotNull('phone')->whereIn('phone', User::query()->select('phone')->whereNotNull('phone')
+                ->whereHas('customer', fn (Builder $c) => $c->where('status', '!=', CustomerStatus::Stopped)))));
     }
 
     /** @return list<string> */
