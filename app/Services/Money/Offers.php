@@ -8,6 +8,7 @@ use App\Models\Offer;
 use App\Models\OfferGrant;
 use App\Models\Order;
 use App\Models\User;
+use App\Support\BnDate;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -143,5 +144,50 @@ final class Offers
     {
         return OfferGrant::with('offer')->where($who instanceof Customer ? 'customer_id' : 'kitchen_id', $who->id)
             ->whereDate('to_date', '>=', now('Asia/Dhaka')->toDateString())->orderBy('from_date')->get();
+    }
+
+    /** F217: what an offer does for a cook, in her words: "দাওয়াতের ফি মাফ" / "দাওয়াতের ফিতে ৫০% ছাড়". */
+    public static function cookText(?Offer $offer): ?string
+    {
+        if (! $offer || ! $offer->cook_fee_pct) {
+            return null;
+        }
+
+        return $offer->cook_fee_pct >= 100 ? 'দাওয়াতের ফি মাফ' : 'দাওয়াতের ফিতে '.Order::banglaDigits((string) $offer->cook_fee_pct).'% ছাড়';
+    }
+
+    /** F217: the offer a cook has on a day (given to her for some days), in her words. */
+    public static function cookTextOn(Kitchen $kitchen, string $date): ?string
+    {
+        $grant = OfferGrant::runningOn($date)->where('kitchen_id', $kitchen->id)->with('offer')->latest('id')->first();
+
+        return self::cookText($grant?->offer);
+    }
+
+    /**
+     * F217: a cook's offers running now or to come, for her pages:
+     * "🎁 ১৮ ডিসে – ২৪ ডিসে: দাওয়াতের ফি মাফ".
+     *
+     * @return list<string>
+     */
+    public static function cookBanners(Kitchen $kitchen): array
+    {
+        return self::current($kitchen)->map(function (OfferGrant $g) {
+            $text = self::cookText($g->offer);
+
+            return $text ? BnDate::day($g->from_date).' – '.BnDate::day($g->to_date).': '.$text : null;
+        })->filter()->values()->all();
+    }
+
+    /** F217: what an offer given to a customer for that day lets off a plate (food + delivery), in whole taka. */
+    public static function customerOffOn(Customer $customer, string $date, int $foodPaisa, int $deliveryPaisa): int
+    {
+        $offer = OfferGrant::runningOn($date)->where('customer_id', $customer->id)->with('offer')->latest('id')->first()?->offer;
+        if (! $offer) {
+            return 0;
+        }
+        $off = $foodPaisa * $offer->food_pct / 100 + max(0, $deliveryPaisa) * $offer->delivery_pct / 100;
+
+        return min($foodPaisa + max(0, $deliveryPaisa), (int) round($off / 100) * 100);
     }
 }

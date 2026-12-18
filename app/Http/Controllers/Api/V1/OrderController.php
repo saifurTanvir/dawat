@@ -95,7 +95,7 @@ class OrderController extends Controller
             'title' => $o->title,
             'kitchen' => $o->kitchen->display_name,
             'plates' => $o->plates,
-            'total_paisa' => $o->totalPaisa(),
+            ...$o->priceTag(), // F217: with the offer, if any
             'receive' => $o->receive,
             'address' => $o->delivery_address,
             'status' => $o->status->value,

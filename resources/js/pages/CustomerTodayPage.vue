@@ -37,13 +37,13 @@
                             <span class="font-semibold">{{ o.status === 'delivered' ? '✅' : '⚠️' }} {{ mealName(o) }} · {{ o.status_label }}</span>
                             <span class="shrink-0 text-sm" aria-hidden="true"><span class="group-open:hidden">খুলুন ▾</span><span class="hidden group-open:inline">বন্ধ ▴</span></span>
                         </summary>
-                        <p class="px-3 py-2 text-sm text-muted"><template v-if="o.title">{{ o.title }} · </template>{{ taka(o.total_paisa) }}<template v-if="o.plates > 1"> · {{ bn(o.plates) }} প্লেট</template></p>
+                        <p class="px-3 py-2 text-sm text-muted"><template v-if="o.title">{{ o.title }} · </template><PriceTag :total="o.total_paisa" :full="o.full_paisa" :off="o.offer_paisa" :chip="false" /><span v-if="o.offer_paisa" class="text-leaf-deep"> 🎁 অফার: {{ taka(o.offer_paisa) }} ছাড়</span><template v-if="o.plates > 1"> · {{ bn(o.plates) }} প্লেট</template></p>
                     </details>
                     <template v-else>
                         <div class="px-3 py-2.5" :class="mealTone(o.meal_slot).head">
                             <p class="flex items-baseline justify-between gap-3">
                                 <span class="font-bold">{{ mealName(o) }}</span>
-                                <span class="shrink-0 font-bold"><template v-if="o.estimate">আনুমানিক </template>{{ taka(o.total_paisa) }}</span>
+                                <span class="shrink-0 text-right font-bold"><template v-if="o.estimate">আনুমানিক </template><PriceTag :total="o.total_paisa" :full="o.full_paisa" :off="o.offer_paisa" /></span>
                             </p>
                             <p v-if="o.title" class="text-sm">{{ o.title }}</p>
                         </div>
@@ -90,7 +90,8 @@
                         <p :id="`t-${m.meal_slot}`" class="mb-1 text-sm font-semibold">{{ m.label }}</p>
                         <!-- F162: the cook's dish and price for tomorrow, sent the evening before. -->
                         <p v-if="m.menu" class="mb-2 rounded-xl bg-leaf-soft px-3 py-2 text-sm">
-                            🍛 {{ m.menu }} · <span class="font-semibold"><template v-if="m.estimate">আনুমানিক </template>৳{{ bn(m.price_taka) }}</span>
+                            🍛 {{ m.menu }} · <span class="font-semibold"><template v-if="m.estimate">আনুমানিক </template><s v-if="m.offer_taka" class="font-normal text-chili decoration-2">৳{{ bn(m.full_taka) }}</s> ৳{{ bn(m.price_taka) }}</span>
+                            <span v-if="m.offer_taka" class="block text-xs font-semibold text-leaf-deep">🎁 অফার: ৳{{ bn(m.offer_taka) }} ছাড়</span>
                             <span v-if="m.estimate" class="mt-1 block text-xs text-muted">ডেলিভারি চার্জের জন্য একটু কম-বেশি হতে পারে, সাধারণত কমই হয়।</span>
                             <span v-if="m.over_limit" class="mt-1 block font-semibold text-chili">দাম আপনার ঠিক করা সর্বোচ্চ দামের বেশি। না নিতে চাইলে "নেব না" চাপুন।</span>
                         </p>
@@ -142,6 +143,7 @@ import { ask } from '@/lib/ask';
 import { bn } from '@/lib/bn';
 import { taka } from '@/lib/format';
 import { mealTone } from '@/lib/mealTone';
+import PriceTag from '@/components/PriceTag.vue';
 
 const router = useRouter();
 const loading = ref(true);

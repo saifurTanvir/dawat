@@ -184,7 +184,7 @@
                         <p class="mt-1 text-sm">
                             {{ bn(o.plates) }} প্লেট ·
                             <template v-if="o.pays_by_bill"><strong>বিলে যোগ হবে — টাকা নেবেন না</strong></template>
-                            <template v-else>নেবেন <strong>{{ taka(o.total_paisa) }}</strong></template>
+                            <template v-else>নেবেন <strong><PriceTag :total="o.total_paisa" :full="o.full_paisa" :off="o.offer_paisa" inline /></strong></template>
                             <template v-if="o.sticker"> · স্টিকার {{ o.sticker }}</template><template v-if="o.spot"> · <strong>{{ o.spot }}</strong></template>
                         </p>
                     </div>
@@ -252,7 +252,7 @@
                         <p class="mt-1 text-sm">
                             {{ bn(found.plates) }} প্লেট · {{ found.kitchen.name }} ·
                             <template v-if="found.pays_by_bill"><strong>বিলে যোগ হবে — টাকা নেবেন না</strong></template>
-                            <template v-else>নেবেন <strong>{{ taka(found.total_paisa) }}</strong></template>
+                            <template v-else>নেবেন <strong><PriceTag :total="found.total_paisa" :full="found.full_paisa" :off="found.offer_paisa" inline /></strong></template>
                         </p>
                     </div>
                     <CallButtons :phone="found.customer.phone" :contact="found.customer.contact" />
@@ -273,6 +273,7 @@
 </template>
 
 <script setup>
+import PriceTag from '@/components/PriceTag.vue';
 import { ask } from '@/lib/ask';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import CookShare from '@/components/CookShare.vue';

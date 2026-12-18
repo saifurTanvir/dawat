@@ -216,8 +216,8 @@ class OfficeDrops
     {
         $company = $drop->company;
         $orders = $drop->orders->whereNotIn('status', [OrderStatus::Cancelled]);
-        $cash = $orders->filter(fn (Order $o) => ! $o->customer?->paysByBill() && ! $o->paid_at && $o->status !== OrderStatus::Failed)
-            ->sum(fn (Order $o) => $o->totalPaisa());
+        $cashBoxes = $orders->filter(fn (Order $o) => ! $o->customer?->paysByBill() && ! $o->paid_at && $o->status !== OrderStatus::Failed);
+        $cash = $cashBoxes->sum(fn (Order $o) => $o->totalPaisa());
 
         // F179: an office's boxes in trips; what the trip pays (estimated until handed over).
         $trips = OfficeDrop::where('company_id', $drop->company_id)->whereDate('service_date', $drop->service_date)->where('meal_slot', $drop->meal_slot->value)->count();
@@ -251,6 +251,7 @@ class OfficeDrops
             'done' => $drop->delivered_at !== null,
             'method_label' => OfficeDrop::METHODS[$drop->confirm_method] ?? null,
             'cash_paisa' => $cash,
+            'cash_offer_paisa' => (int) $cashBoxes->sum(fn (Order $o) => $o->offerOffPaisa()), // F217
             'bags' => $drop->stickers->map(fn (Sticker $s) => $s->displayCode())->values(),
             'kitchens' => $orders->groupBy('kitchen_id')->map(fn (Collection $boxes) => [
                 'id' => $boxes->first()->kitchen_id,

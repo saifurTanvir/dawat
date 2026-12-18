@@ -18,7 +18,7 @@
                             <p class="font-semibold">{{ r.day }} · {{ r.meal }}</p>
                             <p class="text-sm">{{ r.dish }}<span v-if="r.plates > 1" class="text-muted"> · {{ bn(r.plates) }} প্লেট</span></p>
                         </div>
-                        <p class="shrink-0 text-lg font-bold">{{ r.amount }}</p>
+                        <p class="shrink-0 text-right text-lg font-bold"><PriceTag :total="r.amount_paisa" :full="r.full_paisa" :off="r.offer_paisa" /></p>
                     </div>
                     <button
                         type="button"
@@ -34,6 +34,10 @@
             </ul>
 
             <div v-if="due.rows.length" class="sticky bottom-0 -mx-4 mt-4 border-t border-rule bg-steel px-4 py-3">
+                <!-- F217: the offers inside this total -->
+                <p v-if="due.offer_paisa" class="flex items-center justify-between text-sm font-semibold text-leaf-deep">
+                    <span>🎁 অফারে মোট ছাড়</span><span>{{ taka(due.offer_paisa) }}</span>
+                </p>
                 <p class="flex items-center justify-between text-lg font-bold">
                     <span>মোট বাকি</span><span>{{ taka(due.total_paisa) }}</span>
                 </p>
@@ -48,6 +52,7 @@
 <script setup>
 import { onMounted, ref } from 'vue';
 import CustomerTabs from '@/components/CustomerTabs.vue';
+import PriceTag from '@/components/PriceTag.vue';
 import { api, errorMessage } from '@/lib/api';
 import { ask } from '@/lib/ask';
 import { bn } from '@/lib/bn';

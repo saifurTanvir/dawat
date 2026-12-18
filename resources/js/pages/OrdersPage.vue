@@ -27,7 +27,7 @@
         <div v-for="o in orders" :key="o.id" class="mt-3 rounded-[var(--radius-plate)] bg-plate p-4">
             <p class="font-semibold">{{ o.title }}</p>
             <p class="text-sm text-muted">{{ o.kitchen }} · {{ o.meal_slot_label }} · বক্স {{ o.code }}</p>
-            <p class="mt-1">{{ bn(o.plates) }} প্লেট · {{ taka(o.total_paisa) }} · <span class="font-semibold">{{ o.status_label }}</span></p>
+            <p class="mt-1">{{ bn(o.plates) }} প্লেট · <PriceTag :total="o.total_paisa" :full="o.full_paisa" :off="o.offer_paisa" inline /> · <span class="font-semibold">{{ o.status_label }}</span></p>
             <p v-if="o.delivery_code" class="mt-2 rounded-lg bg-turmeric-soft px-3 py-2">
                 ডেলিভারি কোড <strong class="text-lg tracking-widest">{{ bn(o.delivery_code) }}</strong> — খাবার হাতে পেলে এলাকা ম্যানেজারকে বলবেন
             </p>
@@ -42,6 +42,7 @@
 </template>
 
 <script setup>
+import PriceTag from '@/components/PriceTag.vue';
 import { ask } from '@/lib/ask';
 import { onMounted, ref } from 'vue';
 import PushToggle from '@/components/PushToggle.vue';

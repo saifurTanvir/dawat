@@ -18,7 +18,7 @@
             <section v-for="(m, i) in paid.months" :key="m.month" class="mt-4 rounded-[var(--radius-plate)] bg-plate" :aria-labelledby="`m-${m.month}`">
                 <button type="button" class="flex w-full items-center justify-between gap-3 p-4 text-left" :aria-expanded="isOpen(m, i)" @click="toggle(m)">
                     <span :id="`m-${m.month}`" class="font-semibold">{{ m.label }}</span>
-                    <span class="flex items-center gap-2"><b>{{ taka(m.total_paisa) }}</b><span aria-hidden="true" class="text-muted">{{ isOpen(m, i) ? '▴' : '▾' }}</span></span>
+                    <span class="flex items-center gap-2"><b>{{ taka(m.total_paisa) }}</b><span v-if="m.offer_paisa" class="text-xs font-semibold text-leaf-deep">🎁 {{ taka(m.offer_paisa) }} ছাড়</span><span aria-hidden="true" class="text-muted">{{ isOpen(m, i) ? '▴' : '▾' }}</span></span>
                 </button>
                 <ul v-if="isOpen(m, i)" class="border-t border-rule">
                     <li v-for="r in m.rows" :key="r.order_id" class="flex items-start justify-between gap-3 border-b border-rule px-4 py-3 last:border-b-0">
@@ -28,7 +28,7 @@
                             <p class="text-xs text-muted">দিয়েছেন {{ dayText(r.paid_on) }}</p>
                             <button v-if="r.can_undo" type="button" class="mt-1 text-sm text-chili underline" @click="undo(r)">ভুল করে চেপেছি — ফেরান</button>
                         </div>
-                        <p class="shrink-0 font-bold">{{ r.amount }}</p>
+                        <p class="shrink-0 text-right font-bold"><PriceTag :total="r.amount_paisa" :full="r.full_paisa" :off="r.offer_paisa" /></p>
                     </li>
                 </ul>
             </section>
@@ -39,6 +39,7 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue';
 import CustomerTabs from '@/components/CustomerTabs.vue';
+import PriceTag from '@/components/PriceTag.vue';
 import { api, errorMessage } from '@/lib/api';
 import { taka, clockText } from '@/lib/format';
 

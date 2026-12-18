@@ -58,7 +58,7 @@
                 <ul class="mt-2 divide-y divide-rule text-sm">
                     <li v-for="r in c.collected" :key="r.order_id" class="flex justify-between gap-3 py-2">
                         <span>{{ r.customer }} <span class="text-muted">· {{ r.day }}, {{ r.meal }}</span></span>
-                        <span class="shrink-0 font-semibold">{{ taka(r.amount_paisa) }}</span>
+                        <span class="shrink-0 font-semibold"><PriceTag :total="r.amount_paisa" :full="r.full_paisa" :off="r.offer_paisa" /></span>
                     </li>
                 </ul>
             </details>
@@ -93,6 +93,7 @@
 </template>
 
 <script setup>
+import PriceTag from '@/components/PriceTag.vue';
 import { onMounted, ref } from 'vue';
 import AmTabs from '@/components/AmTabs.vue';
 import { api, errorMessage } from '@/lib/api';

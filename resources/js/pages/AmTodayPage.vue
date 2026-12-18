@@ -121,7 +121,7 @@
                         <input :id="`code-${o.id}`" v-model="codes[o.id]" class="field text-2xl tracking-widest" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" />
                         <label v-if="!o.pays_by_bill" class="flex min-h-11 items-center gap-2 rounded-xl bg-steel px-3 font-semibold">
                             <input v-model="cash[o.id]" type="checkbox" class="size-5" />
-                            টাকা পেয়েছি · {{ taka(o.total_paisa) }}
+                            <span>টাকা পেয়েছি · <PriceTag :total="o.total_paisa" :full="o.full_paisa" :off="o.offer_paisa" inline /></span>
                         </label>
                         <p v-else class="text-sm text-muted">বিলে যোগ হবে — টাকা নেবেন না।</p>
                         <button type="submit" class="btn-primary" :disabled="busy === o.id || !(codes[o.id] || '').trim()">কোড দিয়ে বক্স দিয়েছি</button>
@@ -133,7 +133,7 @@
                 <!-- 3. Done: money still to take? -->
                 <template v-else-if="o.status === 'delivered' && !o.pays_by_bill && !o.paid">
                     <button type="button" class="btn-quiet mt-3 w-full border-2 border-leaf font-semibold text-leaf-deep" :disabled="busy === o.id" @click="paid(o)">
-                        ✔ টাকা পেয়েছি · {{ taka(o.total_paisa) }}
+                        ✔ টাকা পেয়েছি · <PriceTag :total="o.total_paisa" :full="o.full_paisa" :off="o.offer_paisa" inline />
                     </button>
                 </template>
             </article>
@@ -145,6 +145,7 @@
 </template>
 
 <script setup>
+import PriceTag from '@/components/PriceTag.vue';
 import { computed, onMounted, reactive, ref } from 'vue';
 import AmTabs from '@/components/AmTabs.vue';
 import PushToggle from '@/components/PushToggle.vue';
@@ -230,7 +231,7 @@ async function deliver(o, withoutCode = false) {
 }
 
 async function paid(o) {
-    if (!(await ask(`${o.customer.name}-এর কাছ থেকে ${taka(o.total_paisa)} পেয়েছেন?`, { yes: 'হ্যাঁ, পেয়েছি' }))) return;
+    if (!(await ask(`${o.customer.name}-এর কাছ থেকে ${taka(o.total_paisa)}${o.offer_paisa ? ` (অফারে ${taka(o.offer_paisa)} ছাড়)` : ''} পেয়েছেন?`, { yes: 'হ্যাঁ, পেয়েছি' }))) return;
     act(o, 'paid');
 }
 

@@ -45,7 +45,7 @@ class CookLedger
                 ->orWhereIn('cook_settlement_id', Settlement::where('kitchen_id', $kitchen->id)->whereNull('cook_confirmed_at')->select('id')))
             ->get()->map(fn (Order $o) => $this->line($o));
 
-        return ['rows' => $rows->values(), 'total_paisa' => (int) $rows->sum('amount_paisa')];
+        return ['rows' => $rows->values(), 'total_paisa' => (int) $rows->sum('amount_paisa'), 'cook_offer_paisa' => (int) $rows->sum('cook_offer_paisa')];
     }
 
     /** What she was paid for, newest month first. */
@@ -62,6 +62,7 @@ class CookLedger
                 'month' => $ym,
                 'label' => self::monthLabel($ym),
                 'total_paisa' => (int) $rs->sum('amount_paisa'),
+                'cook_offer_paisa' => (int) $rs->sum('cook_offer_paisa'), // F217
                 'rows' => $rs->values(),
             ])->values();
 
@@ -180,6 +181,8 @@ class CookLedger
             'price_paisa' => (int) $o->food_paisa,
             'fee_paisa' => (int) $o->platform_fee_paisa + (int) $o->cook_delivery_paisa,
             'box_paisa' => (int) $o->box_cook_paisa, // F215: shown as its own line
+            // F217: Dawat's fee let off by an offer — her fee shows struck through, her money the more
+            'cook_offer_paisa' => (int) $o->cook_offer_paisa,
             'amount_paisa' => $amount,
             'amount' => BnDate::taka($amount),
             // Already paid by an area manager / the team and waiting for her "পেয়েছি".

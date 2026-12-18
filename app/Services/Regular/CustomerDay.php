@@ -15,7 +15,9 @@ use App\Models\Pairing;
 use App\Models\User;
 use App\Services\Cx\CxIssues;
 use App\Services\Kitchens\CookDay;
+use App\Services\Money\BoxCost;
 use App\Services\Money\CustomerPrice;
+use App\Services\Money\Offers;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Orders\BoxLabels;
 use App\Services\Push\Push;
@@ -294,7 +296,7 @@ class CustomerDay
                 'meal_slot' => $o->meal_slot->value,
                 'title' => $o->title,
                 'plates' => $o->plates,
-                'total_paisa' => $o->totalPaisa(),
+                ...$o->priceTag(), // F217: with the offer, if any
                 // F179: an office trip's delivery is settled when the boxes reach the office.
                 'estimate' => $o->office_drop_id !== null && in_array($o->status, [OrderStatus::Booked, OrderStatus::Asking, OrderStatus::PickedUp], true),
                 'status' => $o->status->value,
@@ -327,6 +329,10 @@ class CustomerDay
                 // F179: an office customer's delivery is their trip's likely share.
                 $quote = $menu ? CustomerPrice::forCustomer($menu->price_paisa, $customer, $tomorrow, $s) : null;
                 $price = $quote['paisa'] ?? null;
+                // F217: an offer given to them for tomorrow — the plate's price before it and after
+                $off = $price !== null ? Offers::customerOffOn($customer, $tomorrow, (int) $menu->price_paisa, $price - (int) $menu->price_paisa - BoxCost::customerPerPlate()) : 0;
+                $full = $price;
+                $price = $price !== null ? $price - $off : null;
 
                 return [
                     'meal_slot' => $s->value,
@@ -335,6 +341,8 @@ class CustomerDay
                     'extra' => in_array($s->value, $extra, true),
                     'menu' => $menu?->title,
                     'price_taka' => $price !== null ? intdiv($price, 100) : null,
+                    'full_taka' => $full !== null ? intdiv($full, 100) : null,
+                    'offer_taka' => intdiv($off, 100),
                     'estimate' => (bool) ($quote['estimate'] ?? false),
                     'over_limit' => $price !== null && $customer->max_price_paisa !== null && $price > $customer->max_price_paisa,
                 ];

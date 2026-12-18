@@ -43,7 +43,7 @@ final class OrderHistoryTable
                     ->url(fn (Order $o) => Links::shahidar($o->shahidar_id)),
                 TextColumn::make('plates')->label('প্লেট'),
                 TextColumn::make('total')->label('টাকা')->state(fn (Order $o) => '৳'.number_format($o->totalPaisa() / 100))
-                    ->description(fn (Order $o) => BoxReviews::paymentLabel($o)),
+                    ->description(fn (Order $o) => trim(BoxReviews::paymentLabel($o).($o->offerOffPaisa() > 0 ? ' · 🎁 ছাড় ৳'.number_format($o->offerOffPaisa() / 100) : ''), ' ·')), // F217
                 TextColumn::make('status')->label('অবস্থা')->badge()
                     ->description(fn (Order $o) => $o->cancel_reason ?? $o->failure_reason),
                 TextColumn::make('review.stars')->label('রিভিউ')->placeholder('—')

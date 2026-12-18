@@ -19,7 +19,7 @@
 
             <template v-if="done">
                 <p class="mt-4 rounded-xl bg-leaf-soft p-4" role="status">{{ done.message }}</p>
-                <p class="mt-2 text-sm">বক্স {{ done.data.code }} · {{ bn(done.data.plates) }} প্লেট · {{ taka(done.data.total_paisa) }}</p>
+                <p class="mt-2 text-sm">বক্স {{ done.data.code }} · {{ bn(done.data.plates) }} প্লেট · <PriceTag :total="done.data.total_paisa" :full="done.data.full_paisa" :off="done.data.offer_paisa" inline /></p>
                 <RouterLink to="/orders" class="btn-primary mt-4">আমার অর্ডার দেখুন</RouterLink>
             </template>
 
@@ -85,6 +85,7 @@
 </template>
 
 <script setup>
+import PriceTag from '@/components/PriceTag.vue';
 import { computed, onMounted, ref } from 'vue';
 import { api, errorMessage } from '@/lib/api';
 import { bn } from '@/lib/bn';

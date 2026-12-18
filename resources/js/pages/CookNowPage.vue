@@ -14,6 +14,7 @@
         </div>
 
         <template v-else-if="day">
+            <p v-for="t in day.offers || []" :key="t" class="mb-3 rounded-xl border-2 border-leaf bg-leaf-soft p-3 text-sm font-semibold text-leaf-deep">🎁 অফার · {{ t }}</p>
             <p v-if="message" class="mb-4 rounded-xl bg-leaf-soft p-3 text-sm" role="status">{{ message }}</p>
             <p v-if="error" class="error-text mb-4" role="alert">{{ error }}</p>
 
@@ -30,6 +31,7 @@
                 <div class="px-4 py-3" :class="mealTone(j.slot.meal_slot).head">
                     <h2 class="text-lg font-bold">{{ j.title }}</h2>
                     <p v-if="j.sub" class="text-sm">{{ j.sub }}</p>
+                    <p v-if="j.slot.cook_offer" class="text-sm font-semibold">🎁 অফার: {{ j.slot.cook_offer }}</p>
                 </div>
                 <div class="p-4">
                     <!-- Food ready -->

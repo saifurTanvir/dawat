@@ -48,7 +48,11 @@
                         <td class="py-2 pr-2">{{ $o->title ?: $o->kitchen->display_name }} · {{ $bn($o->plates) }} প্লেট
                             @if ($o->status === \App\Enums\OrderStatus::Failed)<br><span class="text-chili">বাসায় কেউ না থাকায় ফেরত</span>@endif
                         </td>
-                        <td class="py-2 text-right whitespace-nowrap">{{ $tk($o->totalPaisa()) }}</td>
+                        {{-- F217: an offer shows as the old price struck through --}}
+                        <td class="py-2 text-right whitespace-nowrap">
+                            @if ($o->offerOffPaisa() > 0)<s class="text-sm text-chili">{{ $tk($o->totalPaisa() + $o->offerOffPaisa()) }}</s> @endif{{ $tk($o->totalPaisa()) }}
+                            @if ($o->offerOffPaisa() > 0)<br><span class="rounded-full bg-leaf-soft px-2 text-xs text-leaf-deep">🎁 অফার: {{ $tk($o->offerOffPaisa()) }} ছাড়</span>@endif
+                        </td>
                     </tr>
                 @endforeach
             </tbody>
@@ -56,6 +60,10 @@
 
         <dl class="mt-4 space-y-1 border-t border-rule pt-3">
             {{-- F121: one price, delivery inside — no separate delivery line for the customer. --}}
+            @php($offerOff = (int) $bill->orders->sum(fn ($o) => $o->offerOffPaisa()))
+            @if ($offerOff > 0)
+                <div class="flex justify-between text-leaf-deep"><dt>🎁 অফারে মোট ছাড়</dt><dd>{{ $tk($offerOff) }}</dd></div>
+            @endif
             <div class="flex justify-between text-lg font-semibold"><dt>মোট ({{ $bn($bill->orders_count) }}টা বক্স)</dt><dd>{{ $tk($bill->total_paisa) }}</dd></div>
             @if ($bill->paid_paisa)
                 <div class="flex justify-between"><dt class="text-muted">পরিশোধ</dt><dd>{{ $tk($bill->paid_paisa) }}</dd></div>

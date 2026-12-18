@@ -204,6 +204,26 @@ class Order extends Model
         return $this->food_paisa + $this->delivery_fee_paisa + (int) $this->receiver_paisa + (int) $this->offer_paisa + (int) $this->box_customer_paisa;
     }
 
+    /** F217 (owner, 18 Dec): what an offer lets the customer off on this box (≥ 0). */
+    public function offerOffPaisa(): int
+    {
+        return max(0, -(int) $this->offer_paisa);
+    }
+
+    /**
+     * F217: the price every screen shows for a box — what is paid, and with an offer the price before
+     * it (struck through) and how much is let off. Send this wherever a box's price goes out.
+     *
+     * @return array{total_paisa: int, full_paisa: int, offer_paisa: int}
+     */
+    public function priceTag(): array
+    {
+        $total = $this->totalPaisa();
+        $off = $this->offerOffPaisa();
+
+        return ['total_paisa' => $total, 'full_paisa' => $total + $off, 'offer_paisa' => $off];
+    }
+
     /** The box code people say on the phone and write on a box: ০৮-৩৭. */
     public function code(): string
     {

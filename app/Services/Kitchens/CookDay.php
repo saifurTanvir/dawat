@@ -11,6 +11,7 @@ use App\Models\CookMenu;
 use App\Models\Customer;
 use App\Models\Kitchen;
 use App\Models\KitchenServeDay;
+use App\Models\Offer;
 use App\Models\Order;
 use App\Models\Pairing;
 use App\Models\Post;
@@ -20,6 +21,7 @@ use App\Services\Cx\CxIssues;
 use App\Services\Images\FoodPhotoProcessor;
 use App\Services\Money\CookFees;
 use App\Services\Money\CustomerPrice;
+use App\Services\Money\Offers;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Orders\MealPhase;
 use App\Services\Posts\FeedRoom;
@@ -156,6 +158,7 @@ class CookDay
                 // F162: tomorrow's dish and price for each meal she has regulars for.
                 'slots' => $servingTomorrow ? $this->tomorrowSlots($kitchen, $tomorrow) : [],
             ],
+            'offers' => Offers::cookBanners($kitchen), // F217: "🎁 ১৮ ডিসে – ২৪ ডিসে: দাওয়াতের ফি মাফ"
             'menu_until' => Cutoffs::clock('menu_until', $kitchen),
             'menu_reminder' => Cutoffs::clock('menu_reminder', $kitchen),
             'menu_publish' => Cutoffs::at('menu_publish', $kitchen),
@@ -209,6 +212,11 @@ class CookDay
                 'ready_open' => $clock >= $from && $clock < $to,
                 'can_ready' => $collect->isNotEmpty() && $readyAt === null,
                 'ready_at' => $readyAt ? Carbon::parse($readyAt)->toIso8601String() : null,
+                // F217: an offer letting off Dawat's fee on this meal ("দাওয়াতের ফি মাফ")
+                'cook_offer' => ($offBox = $boxes->first(fn (Order $o) => $o->cook_offer_paisa > 0))
+                    ? (Offers::cookText(Offer::find($offBox->cook_offer_id ?? $offBox->offer_id)) ?? 'দাওয়াতের ফিতে ছাড়')
+                    : Offers::cookTextOn($kitchen, BookingPlanner::today()),
+                'cook_offer_paisa' => (int) $boxes->sum('cook_offer_paisa'),
             ];
         })->filter()->values()->all();
     }
@@ -279,6 +287,7 @@ class CookDay
                 'extra' => (int) ($menu?->extra_plates ?? 0),
                 'feed_note' => FeedRoom::why($room, $slot),
                 'images' => collect($menu?->images ?? [])->map(fn (array $img) => Storage::disk(config('filesystems.media_disk'))->url($img['path']))->values()->all(),
+                'cook_offer' => Offers::cookTextOn($kitchen, $tomorrow), // F217
             ];
         })->filter()->values()->all();
     }

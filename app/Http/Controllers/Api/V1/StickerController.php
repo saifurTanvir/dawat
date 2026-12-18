@@ -54,7 +54,7 @@ class StickerController extends Controller
                 'meal_slot_label' => $order->meal_slot->label(),
                 'title' => $order->title,
                 'plates' => $order->plates,
-                'total_paisa' => $order->totalPaisa(),
+                ...$order->priceTag(), // F217
                 'kitchen' => $order->kitchen->display_name,
                 'status' => $order->status->value,
                 'status_label' => $order->status->label(),

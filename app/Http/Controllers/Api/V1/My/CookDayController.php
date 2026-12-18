@@ -8,6 +8,7 @@ use App\Models\Kitchen;
 use App\Models\Order;
 use App\Services\Kitchens\CookDay;
 use App\Services\Money\CookLedger;
+use App\Services\Money\Offers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -102,7 +103,7 @@ class CookDayController extends Controller
     {
         $kitchen = $this->kitchen($request);
 
-        return response()->json(['data' => ['due' => $this->ledger->due($kitchen), 'paid' => $this->ledger->paid($kitchen)]]);
+        return response()->json(['data' => ['due' => $this->ledger->due($kitchen), 'paid' => $this->ledger->paid($kitchen), 'offers' => Offers::cookBanners($kitchen)]]); // F217
     }
 
     /** POST /api/v1/my/money/{order}/received */

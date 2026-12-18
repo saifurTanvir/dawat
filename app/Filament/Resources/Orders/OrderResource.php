@@ -99,7 +99,7 @@ class OrderResource extends Resource
                 TextColumn::make('shahidar.name')->label('এলাকা ম্যানেজার')->url(fn (Order $record) => Links::shahidar($record->shahidar_id)),
                 TextColumn::make('plates')->label('প্লেট'),
                 TextColumn::make('total')->label('মোট')->state(fn (Order $record) => '৳'.number_format($record->totalPaisa() / 100))
-                    ->description(fn (Order $record) => $record->offer_id ? '🎁 অফার' : null),
+                    ->description(fn (Order $record) => $record->offerOffPaisa() > 0 ? '🎁 আসল ৳'.number_format(($record->totalPaisa() + $record->offerOffPaisa()) / 100).', ছাড় ৳'.number_format($record->offerOffPaisa() / 100) : ($record->offer_id ? '🎁 অফার' : null)), // F217
                 TextColumn::make('status')->label('অবস্থা')->badge()
                     ->description(fn (Order $record) => $record->cancel_reason ?? $record->failure_reason),
                 TextColumn::make('confirm_method')->label('নিশ্চিত')->placeholder('—')
