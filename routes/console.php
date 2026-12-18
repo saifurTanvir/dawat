@@ -70,5 +70,6 @@ Schedule::command('ads:pull-leads')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('calls:pull-drive')->dailyAt('00:05')->timezone('Asia/Dhaka')->withoutOverlapping(60);
 Schedule::command('calls:pull-drive')->dailyAt('03:00')->timezone('Asia/Dhaka')->withoutOverlapping(60);
 Schedule::command('calls:transcribe --until=07:00')->everyThirtyMinutes()->between('00:15', '06:59')->timezone('Asia/Dhaka')->withoutOverlapping(480)->runInBackground();
+Schedule::command('calls:transcripts-to-drive')->dailyAt('07:01')->timezone('Asia/Dhaka')->withoutOverlapping(); // F205: before the 07:05 CX report
 // F201: activity-log lines older than 180 days → monthly compressed blobs (still in the DB backup).
 Schedule::command('activity:archive')->dailyAt('03:40')->timezone('Asia/Dhaka')->withoutOverlapping();

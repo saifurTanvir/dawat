@@ -23,7 +23,10 @@ class DriveRecordings
 
     private const API = 'https://www.googleapis.com/drive/v3';
 
-    /** @return array{folder: ?string, email: ?string, last_at: ?string, error: ?string, new: ?int} */
+    /** F205: the server rewrites this text file in the recordings folder; the morning CX report reads it. */
+    public const TRANSCRIPTS_FILE = 'call-transcripts.txt';
+
+    /** @return array{folder: ?string, email: ?string, last_at: ?string, error: ?string, new: ?int, text_at: ?string, text_error: ?string} */
     public static function status(): array
     {
         $s = AppSetting::get(self::SETTING);
@@ -35,6 +38,8 @@ class DriveRecordings
             'last_at' => $s['last_at'] ?? null,
             'error' => $s['error'] ?? null,
             'new' => $s['new'] ?? null,
+            'text_at' => $s['text_at'] ?? null,
+            'text_error' => $s['text_error'] ?? null,
         ];
     }
 
@@ -84,15 +89,15 @@ class DriveRecordings
         }
     }
 
-    /** Service account → short-lived read-only Drive token (JWT bearer grant). */
-    private function token(): string
+    /** Service account → short-lived Drive token (JWT bearer grant); read-only unless writing the transcripts file. */
+    private function token(string $scope = 'https://www.googleapis.com/auth/drive.readonly'): string
     {
         $key = self::key() ?? throw new \RuntimeException('Google চাবি বসানো হয়নি');
         $b64 = fn (string $s) => rtrim(strtr(base64_encode($s), '+/', '-_'), '=');
         $now = time();
         $head = $b64(json_encode(['alg' => 'RS256', 'typ' => 'JWT']));
         $claim = $b64(json_encode([
-            'iss' => $key['client_email'], 'scope' => 'https://www.googleapis.com/auth/drive.readonly',
+            'iss' => $key['client_email'], 'scope' => $scope,
             'aud' => $key['token_uri'] ?? 'https://oauth2.googleapis.com/token', 'iat' => $now, 'exp' => $now + 3000,
         ]));
         openssl_sign("$head.$claim", $sig, $key['private_key'], 'sha256WithRSAEncryption') || throw new \RuntimeException('চাবি দিয়ে সই করা গেল না');
@@ -153,6 +158,69 @@ class DriveRecordings
         AppSetting::put(self::SETTING, [...AppSetting::get(self::SETTING), 'last_at' => now()->toIso8601String(), 'error' => $why]);
 
         return ['ok' => false, 'new' => $new, 'error' => $why];
+    }
+
+    /**
+     * F205 (owner, 18 Dec): the last days' transcripts go into one text file in the recordings folder,
+     * so the morning Customer Experience report (which reads Drive) can judge what was said.
+     * A service account owns no Drive space, so it cannot create files: it only rewrites a file a person
+     * made there ("call-transcripts.txt") and shared with it as editor.
+     *
+     * @return array{ok: bool, calls: int, error: ?string}
+     */
+    public function pushTranscripts(int $days = 7): array
+    {
+        $folder = self::status()['folder'];
+        if (! $folder || ! self::key()) {
+            return ['ok' => false, 'calls' => 0, 'error' => 'গুগল ড্রাইভ যুক্ত করা হয়নি'];
+        }
+        $calls = 0;
+        try {
+            $token = $this->token('https://www.googleapis.com/auth/drive');
+            $file = $this->list($token, "'$folder' in parents and trashed=false and name='".self::TRANSCRIPTS_FILE."'")[0]
+                ?? throw new \RuntimeException('রেকর্ডিংয়ের ফোল্ডারে '.self::TRANSCRIPTS_FILE.' নেই — ফাইলটা বানিয়ে সার্ভারের ইমেইলকে Editor দিন');
+            [$text, $calls] = self::transcriptsText($days);
+            $r = Http::withToken($token)->timeout(60)->withBody($text, 'text/plain; charset=UTF-8')
+                ->patch('https://www.googleapis.com/upload/drive/v3/files/'.$file['id'].'?uploadType=media&supportsAllDrives=true');
+            if ($r->failed()) {
+                throw new \RuntimeException('Drive-এ লেখা গেল না: '.($r->json('error.message') ?: 'error '.$r->status()));
+            }
+            AppSetting::put(self::SETTING, [...AppSetting::get(self::SETTING), 'text_at' => now()->toIso8601String(), 'text_error' => null]);
+
+            return ['ok' => true, 'calls' => $calls, 'error' => null];
+        } catch (ConnectionException $e) {
+            $why = 'Google-এ পৌঁছানো যায়নি: '.mb_substr($e->getMessage(), 0, 160);
+        } catch (Throwable $e) {
+            $why = mb_substr($e->getMessage(), 0, 200);
+        }
+        AppSetting::put(self::SETTING, [...AppSetting::get(self::SETTING), 'text_at' => now()->toIso8601String(), 'text_error' => $why]);
+
+        return ['ok' => false, 'calls' => $calls, 'error' => $why];
+    }
+
+    /** @return array{0: string, 1: int} the file's text (newest day first) and how many calls are in it */
+    public static function transcriptsText(int $days = 7): array
+    {
+        $since = now('Asia/Dhaka')->subDays($days)->startOfDay()->utc();
+        $recs = CallRecording::with('lead')->where('status', 'done')
+            ->where(fn ($q) => $q->where('called_at', '>=', $since)->orWhere(fn ($w) => $w->whereNull('called_at')->where('created_at', '>=', $since)))
+            ->get()->sortByDesc(fn ($r) => ($r->called_at ?? $r->created_at)->getTimestamp());
+        $out = "দাওয়াত — Customer Experience ফোনের কলের লেখা (সার্ভার নিজে লেখে, প্রতি রাতে বদলায়; শেষ $days দিন)\n"
+            .'বানানো: '.now('Asia/Dhaka')->format('Y-m-d H:i')." (ঢাকা)। লেখা মেশিনের, ভুল থাকতে পারে।\n";
+        $day = null;
+        foreach ($recs as $r) {
+            $at = ($r->called_at ?? $r->created_at)->copy()->tz('Asia/Dhaka');
+            if ($day !== $at->format('Y-m-d')) {
+                $day = $at->format('Y-m-d');
+                $out .= "\n=== $day ===\n";
+            }
+            $len = $r->seconds ? intdiv((int) $r->seconds, 60).':'.str_pad((string) ((int) $r->seconds % 60), 2, '0', STR_PAD_LEFT) : '?';
+            $out .= "\n--- ".$at->format('H:i').' · '.($r->phone ?: 'নম্বর অজানা').' · '.$len.' মিনিট'
+                .($r->lead ? ' · অ্যাডের লিড: '.$r->lead->name : '').' · ফাইল: '.$r->original_name."\n"
+                .trim((string) $r->transcript)."\n";
+        }
+
+        return [$recs->isEmpty() ? $out."\n(এই কয়দিনে লেখা হওয়া কোনো কল নেই)\n" : $out, $recs->count()];
     }
 
     private function list(string $token, string $q): array

@@ -105,4 +105,42 @@ class CallRecordingsTest extends TestCase
         $this->artisan('calls:transcribe', ['--retry-failed' => true, '--limit' => 0])->assertSuccessful();
         $this->assertSame(['waiting', null], [$rec->fresh()->status, $rec->fresh()->error]);
     }
+
+    public function test_transcripts_are_written_to_the_drive_text_file_for_the_morning_report(): void
+    {
+        $pk = openssl_pkey_new(['private_key_bits' => 2048]);
+        openssl_pkey_export($pk, $pem);
+        DriveRecordings::save(json_encode([
+            'type' => 'service_account', 'client_email' => 'calls@dawat.iam.gserviceaccount.com',
+            'private_key' => $pem, 'token_uri' => 'https://oauth2.googleapis.com/token',
+        ]), '1d4-24EYL5bKB-2Oh9IeGiJ7yaXED9aJ-');
+        CallRecording::create(['path' => 'calls/a.mp3', 'original_name' => 'a.mp3', 'phone' => '01685284290', 'status' => 'done',
+            'transcript' => 'আসসালামু আলাইকুম, দাওয়াত থেকে বলছি', 'seconds' => 95, 'called_at' => now()->subHours(10)]);
+        CallRecording::create(['path' => 'calls/b.mp3', 'original_name' => 'b.mp3', 'status' => 'waiting', 'called_at' => now()->subHours(9)]);
+        CallRecording::create(['path' => 'calls/c.mp3', 'original_name' => 'c.mp3', 'status' => 'done', 'transcript' => 'পুরনো', 'called_at' => now()->subDays(20)]);
+
+        Http::fake([
+            'oauth2.googleapis.com/*' => Http::response(['access_token' => 'T']),
+            'www.googleapis.com/drive/v3/files?*' => Http::response(['files' => [['id' => 'TXT', 'name' => 'call-transcripts.txt']]]),
+            'www.googleapis.com/upload/drive/v3/files/TXT*' => Http::response(['id' => 'TXT']),
+        ]);
+        $this->artisan('calls:transcripts-to-drive')->expectsOutput('written: 1 calls')->assertSuccessful();
+
+        Http::assertSent(fn ($req) => str_contains($req->url(), 'upload/drive/v3/files/TXT') && $req->method() === 'PATCH'
+            && str_contains($req->body(), '01685284290 · 1:35 মিনিট') && str_contains($req->body(), 'দাওয়াত থেকে বলছি')
+            && ! str_contains($req->body(), 'পুরনো'));
+        Http::assertSent(fn ($req) => str_contains($req->url(), 'oauth2') && str_contains(base64_decode(strtr(explode('.', $req['assertion'])[1], '-_', '+/')), 'auth\\/drive"'));
+        $this->assertNull(DriveRecordings::status()['text_error']);
+    }
+
+    public function test_missing_text_file_is_shown_on_the_page(): void
+    {
+        $pk = openssl_pkey_new(['private_key_bits' => 2048]);
+        openssl_pkey_export($pk, $pem);
+        DriveRecordings::save(json_encode(['type' => 'service_account', 'client_email' => 'c@x.iam.gserviceaccount.com', 'private_key' => $pem]), '1d4-24EYL5bKB-2Oh9IeGiJ7yaXED9aJ-');
+        Http::fake(['oauth2.googleapis.com/*' => Http::response(['access_token' => 'T']), 'www.googleapis.com/drive/v3/files?*' => Http::response(['files' => []])]);
+
+        $this->assertFalse(app(DriveRecordings::class)->pushTranscripts()['ok']);
+        $this->assertStringContainsString('call-transcripts.txt নেই', DriveRecordings::status()['text_error']);
+    }
 }

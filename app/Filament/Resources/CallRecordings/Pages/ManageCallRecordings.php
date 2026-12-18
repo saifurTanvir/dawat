@@ -26,6 +26,7 @@ class ManageCallRecordings extends ManageRecords
         $d = DriveRecordings::status();
         $drive = DriveRecordings::configured()
             ? ' গুগল ড্রাইভ থেকে প্রতি রাতে নিজে আসে'.($d['last_at'] ? ' (শেষ: '.Carbon::parse($d['last_at'])->diffForHumans().(isset($d['new']) ? ', নতুন '.$d['new'].'টা' : '').')' : '').'।'.($d['error'] ? ' ⚠️ ড্রাইভ: '.$d['error'] : '')
+                .($d['text_error'] ? ' ⚠️ লেখার ফাইল: '.$d['text_error'] : ($d['text_at'] ? ' লেখা Drive-এর '.DriveRecordings::TRANSCRIPTS_FILE.'-এ গেছে '.Carbon::parse($d['text_at'])->diffForHumans().'।' : ''))
             : ' গুগল ড্রাইভ এখনো যুক্ত হয়নি — ততদিন হাতে তুলুন।';
 
         return 'কাস্টমারের সাথে কলের রেকর্ডিং। রাত ১২টা থেকে সকাল ৭টা সার্ভার নিজে এগুলো লেখায় বদলায় (বিনা খরচে) — সকালে পড়া যায়।'.$drive
@@ -43,6 +44,15 @@ class ManageCallRecordings extends ManageRecords
                     $r['ok']
                         ? Notification::make()->title('নতুন রেকর্ডিং: '.$r['new'])->success()->send()
                         : Notification::make()->title('আনা যায়নি')->body($r['error'])->danger()->send();
+                }),
+            // F205: the transcripts file is rewritten each night anyway; this sends it now.
+            Action::make('textNow')->label('লেখা Drive-এ পাঠান')->icon(Heroicon::OutlinedDocumentText)->color('gray')
+                ->visible(fn () => DriveRecordings::configured())
+                ->action(function (DriveRecordings $drive) {
+                    $r = $drive->pushTranscripts();
+                    $r['ok']
+                        ? Notification::make()->title('Drive-এর '.DriveRecordings::TRANSCRIPTS_FILE.'-এ '.$r['calls'].'টা কলের লেখা গেছে')->success()->send()
+                        : Notification::make()->title('পাঠানো যায়নি')->body($r['error'])->danger()->send();
                 }),
             Action::make('drive')->label(fn () => DriveRecordings::configured() ? 'ড্রাইভের চাবি বদলান' : 'গুগল ড্রাইভ যুক্ত করুন')
                 ->icon(Heroicon::OutlinedLink)->color('gray')

@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\CallRecording;
+use App\Services\Calls\DriveRecordings;
 use App\Services\Calls\Transcriber;
 use Illuminate\Console\Command;
 
@@ -40,6 +41,10 @@ class CallsTranscribe extends Command
             $done++;
         }
         $this->info("transcribed $done");
+        if ($done > 0 && DriveRecordings::configured()) { // F205: the morning report reads them from Drive
+            $r = app(DriveRecordings::class)->pushTranscripts();
+            $this->line($r['ok'] ? "drive text file: {$r['calls']} calls" : 'drive text file: '.$r['error']);
+        }
 
         return self::SUCCESS;
     }
