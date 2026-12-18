@@ -4,6 +4,7 @@ namespace App\Filament\Resources\CallRecordings\Pages;
 
 use App\Filament\Resources\CallRecordings\CallRecordingResource;
 use App\Models\CallRecording;
+use App\Services\Calls\CallsNight;
 use App\Services\Calls\DriveRecordings;
 use App\Services\Calls\Transcriber;
 use Filament\Actions\Action;
@@ -29,6 +30,10 @@ class ManageCallRecordings extends ManageRecords
                 .($d['text_error'] ? ' ⚠️ লেখার ফাইল: '.$d['text_error'] : ($d['text_at'] ? ' লেখা Drive-এর '.DriveRecordings::TRANSCRIPTS_FILE.'-এ গেছে '.Carbon::parse($d['text_at'])->diffForHumans().'।' : ''))
             : ' গুগল ড্রাইভ এখনো যুক্ত হয়নি — ততদিন হাতে তুলুন।';
 
+        if (! CallsNight::on()) {
+            return 'কাস্টমারের সাথে কলের রেকর্ডিং। ⏸️ রাতের কাজ (ড্রাইভ থেকে আনা, লেখায় বদলানো) এখন বন্ধ — কল হাতে শুনে দেখুন। আগের লেখা আর অডিও এখানে থাকছে।';
+        }
+
         return 'কাস্টমারের সাথে কলের রেকর্ডিং। রাত ১২টা থেকে সকাল ৭টা সার্ভার নিজে এগুলো লেখায় বদলায় (বিনা খরচে) — সকালে পড়া যায়।'.$drive
             .($wait ? " অপেক্ষায়: $wait টা।" : '')
             .(Transcriber::ready() ? '' : ' ⚠️ স্পিচ মডেল এখনো সার্ভারে বসানো হয়নি।');
@@ -37,6 +42,14 @@ class ManageCallRecordings extends ManageRecords
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('night')->label(fn () => CallsNight::on() ? 'রাতের কাজ বন্ধ করুন' : 'রাতের কাজ চালু করুন')
+                ->icon(fn () => CallsNight::on() ? Heroicon::OutlinedPauseCircle : Heroicon::OutlinedPlay)->color('gray')
+                ->visible(fn () => auth()->user()?->isAdmin())
+                ->requiresConfirmation()
+                ->modalDescription(fn () => CallsNight::on()
+                    ? 'রাতে ড্রাইভ থেকে রেকর্ডিং আনা আর লেখায় বদলানো বন্ধ হবে। আগের সব থাকবে।'
+                    : 'রাত ১২টা থেকে ৭টা সার্ভার আবার ড্রাইভ থেকে রেকর্ডিং এনে লেখায় বদলাবে। সকালের CX রিপোর্ট আলাদা — সেটা Claude-কে বলে চালু করুন।')
+                ->action(fn () => CallsNight::set(! CallsNight::on())),
             Action::make('driveNow')->label('ড্রাইভ থেকে এখনই আনুন')->icon(Heroicon::OutlinedCloudArrowDown)
                 ->visible(fn () => DriveRecordings::configured())
                 ->action(function (DriveRecordings $drive) {

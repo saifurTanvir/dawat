@@ -5,8 +5,10 @@ namespace Tests\Feature\Calls;
 use App\Filament\Resources\CallRecordings\Pages\ManageCallRecordings;
 use App\Models\CallRecording;
 use App\Models\User;
+use App\Services\Calls\CallsNight;
 use App\Services\Calls\DriveRecordings;
 use App\Services\Calls\Transcriber;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -36,6 +38,8 @@ class CallRecordingsTest extends TestCase
         config(['services.whisper.dir' => '/nonexistent']);
 
         $this->actingAs($admin);
+        Livewire::test(ManageCallRecordings::class)->assertOk()->assertSee('রাতের কাজ (ড্রাইভ থেকে আনা, লেখায় বদলানো) এখন বন্ধ');
+        CallsNight::set(true);
         Livewire::test(ManageCallRecordings::class)->assertOk()->assertSee('স্পিচ মডেল এখনো সার্ভারে বসানো হয়নি');
 
         $this->artisan('calls:transcribe')->assertSuccessful();
@@ -142,5 +146,17 @@ class CallRecordingsTest extends TestCase
 
         $this->assertFalse(app(DriveRecordings::class)->pushTranscripts()['ok']);
         $this->assertStringContainsString('call-transcripts.txt নেই', DriveRecordings::status()['text_error']);
+    }
+
+    public function test_night_call_work_is_off_until_an_admin_turns_it_on(): void
+    {
+        $this->assertFalse(CallsNight::on());
+        $calls = collect(app(Schedule::class)->events())
+            ->filter(fn ($e) => str_contains((string) $e->command, 'calls:'));
+        $this->assertCount(4, $calls);
+        $this->assertTrue($calls->every(fn ($e) => ! $e->filtersPass($this->app)));
+
+        CallsNight::set(true); // (transcribe also keeps its own 00:15–06:59 window)
+        $this->assertTrue($calls->reject(fn ($e) => str_contains((string) $e->command, 'calls:transcribe '))->every(fn ($e) => $e->filtersPass($this->app)));
     }
 }

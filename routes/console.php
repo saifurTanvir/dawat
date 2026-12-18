@@ -2,6 +2,7 @@
 
 use App\Models\AppNotification;
 use App\Models\OtpCode;
+use App\Services\Calls\CallsNight;
 use App\Services\Cx\CxIssues;
 use App\Services\Settings\Cutoffs;
 use Illuminate\Foundation\Inspiring;
@@ -66,10 +67,11 @@ Schedule::call(fn () => CxIssues::escalate())->everyFiveMinutes()->name('cx-esca
 // F195: Meta lead-form leads into "অ্যাডের লিড" (the leadgen webhook brings them at once; this catches the rest).
 Schedule::command('ads:pull-leads')->everyFiveMinutes()->withoutOverlapping();
 // F200: call recordings → text, only at night so the site stays fast.
+// F208 (owner, 18 Dec): all of it off until an admin turns it on again ("কল রেকর্ডিং" page).
 // F202 (owner, 16 Dec): all night — fetch the day's recordings from Drive at midnight (and again at 3), then transcribe until 7.
-Schedule::command('calls:pull-drive')->dailyAt('00:05')->timezone('Asia/Dhaka')->withoutOverlapping(60);
-Schedule::command('calls:pull-drive')->dailyAt('03:00')->timezone('Asia/Dhaka')->withoutOverlapping(60);
-Schedule::command('calls:transcribe --until=07:00')->everyThirtyMinutes()->between('00:15', '06:59')->timezone('Asia/Dhaka')->withoutOverlapping(480)->runInBackground();
-Schedule::command('calls:transcripts-to-drive')->dailyAt('07:01')->timezone('Asia/Dhaka')->withoutOverlapping(); // F205: before the 07:05 CX report
+Schedule::command('calls:pull-drive')->dailyAt('00:05')->timezone('Asia/Dhaka')->withoutOverlapping(60)->when(fn () => CallsNight::on());
+Schedule::command('calls:pull-drive')->dailyAt('03:00')->timezone('Asia/Dhaka')->withoutOverlapping(60)->when(fn () => CallsNight::on());
+Schedule::command('calls:transcribe --until=07:00')->everyThirtyMinutes()->between('00:15', '06:59')->timezone('Asia/Dhaka')->withoutOverlapping(480)->runInBackground()->when(fn () => CallsNight::on());
+Schedule::command('calls:transcripts-to-drive')->dailyAt('07:01')->timezone('Asia/Dhaka')->withoutOverlapping()->when(fn () => CallsNight::on()); // F205: before the 07:05 CX report
 // F201: activity-log lines older than 180 days → monthly compressed blobs (still in the DB backup).
 Schedule::command('activity:archive')->dailyAt('03:40')->timezone('Asia/Dhaka')->withoutOverlapping();
