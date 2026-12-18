@@ -18,3 +18,10 @@ pip install playwright        # Chrome আলাদা লাগে: CHROME=/pat
 একবার বানিয়ে রাখে), তারপর `record.sh`; `mix.py` প্রতিটা বর্ণনা ঠিক সময়ে ক্লিপের নিচে বসায়।
 
 আলাদা ভূমিকার ভিডিও: পুরো দিন রেকর্ড হওয়ার পর `python3 roles.py` — প্রত্যেকের অংশ কেটে শুরু আর শেষে কণ্ঠসহ কার্ড ("কী করবেন / কী করবেন না", `roles.json`)। ফল `roles/*.mp4`।
+
+## তিনটা শেখানোর ভিডিও (মালিক, ১৮ ডিসেম্বর)
+
+গৃহিণী, গ্রাহক, ডেলিভারি ম্যান — প্রত্যেকের অ্যাপ ধাপে ধাপে, কণ্ঠ আর নিচে বাংলা সাবটাইটেল (৩–৬ মিনিট)।
+`./tut.sh` (বা `./tut.sh cook`) → `tut/cook.mp4`, `tut/customer.mp4`, `tut/delivery.mp4`। স্ক্রিপ্ট `tutorial.py`; `finish.py`
+ধীর সেটআপের থেমে থাকা অংশ কেটে, বর্ণনা ঠিক সময়ে বসিয়ে, সাবটাইটেল (Noto Sans Bengali, `shaping=complex`) পোড়ায়।
+ফন্ট: `node_modules/@fontsource/noto-sans-bengali`-এর woff2 থেকে ttf বানিয়ে `~/.fonts`-এ। সার্ভার `PHP_CLI_SERVER_WORKERS=4` দিয়ে চালান।
