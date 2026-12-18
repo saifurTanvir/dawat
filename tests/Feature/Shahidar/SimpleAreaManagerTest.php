@@ -213,6 +213,24 @@ class SimpleAreaManagerTest extends TestCase
         $this->actingAs($other, 'sanctum')->getJson("/api/v1/shahidar/box-rounds/{$r['id']}")->assertNotFound();
     }
 
+    /** F207 (owner, 18 Dec): the box round's first visit to a cook with no map takes it. */
+    public function test_box_round_takes_the_cooks_map_on_the_first_visit(): void
+    {
+        config(['dawat.first_visit_pin' => true]);
+        $this->regular();
+        BoxRounds::giveToAreaManager($this->am, $this->admin, 50, null);
+        $r = $this->asAm()->postJson('/api/v1/shahidar/box-round', ['per_cook' => 10])->assertOk()->json('data');
+        $stop = $r['stops'][0];
+        $this->kitchen->forceFill(['location' => null])->save();
+
+        $this->asAm()->postJson("/api/v1/shahidar/box-round/stops/{$stop['id']}/give", ['boxes' => 5])
+            ->assertStatus(422)->assertJsonPath('pin_needed.for', 'kitchen');
+        $this->asAm()->postJson("/api/v1/shahidar/box-round/stops/{$stop['id']}/give", ['boxes' => 5, 'pin_lat' => 23.801, 'pin_lng' => 90.361, 'pin_accuracy' => 15])
+            ->assertOk();
+        $this->assertEqualsWithDelta(23.801, $this->kitchen->fresh()->location->lat, 0.000001);
+        $this->assertSame($this->am->id, $this->kitchen->fresh()->location_set_by);
+    }
+
     public function test_admin_enters_boxes_for_an_area_manager_and_sees_use_by_month(): void
     {
         $this->regular();
