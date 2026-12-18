@@ -138,9 +138,10 @@ const PriceRows = defineComponent({
         return () =>
             h('dl', { class: 'mt-2 text-sm' }, [
                 row('দাওয়াতের ভাগ', `− ${taka(props.v.fee_paisa)}`),
+                ...(props.v.box_paisa ? [row('খাবারের বক্সের ভাগ', `− ${taka(props.v.box_paisa)}`)] : []), // F215
                 row('আপনি পাবেন', taka(props.v.cook_paisa)),
                 row('বাজার খরচের পর আপনার হাতে', taka(props.v.keep_paisa), true),
-                row('গ্রাহক দেখবেন (ডেলিভারিসহ)', taka(props.v.customer_paisa)),
+                row('গ্রাহক দেখবেন (ডেলিভারি আর বক্সসহ)', taka(props.v.customer_paisa)),
             ]);
     },
 });

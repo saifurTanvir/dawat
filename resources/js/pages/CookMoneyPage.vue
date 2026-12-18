@@ -17,7 +17,7 @@
                         <div>
                             <p class="font-semibold">{{ r.day }} · {{ r.meal }}</p>
                             <p class="text-sm">{{ r.dish }}<span v-if="r.plates > 1" class="text-muted"> · {{ bn(r.plates) }} প্লেট</span></p>
-                            <p class="text-xs text-muted">দাম {{ taka(r.price_paisa) }}<template v-if="r.fee_paisa"> − দাওয়াতের ভাগ {{ taka(r.fee_paisa) }}</template></p>
+                            <p class="text-xs text-muted">দাম {{ taka(r.price_paisa) }}<template v-if="r.fee_paisa"> − দাওয়াতের ভাগ {{ taka(r.fee_paisa) }}</template><template v-if="r.box_paisa"> − বক্সের ভাগ {{ taka(r.box_paisa) }}</template></p>
                         </div>
                         <p class="shrink-0 text-lg font-bold">{{ r.amount }}</p>
                     </div>

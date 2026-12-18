@@ -178,7 +178,8 @@ class CookLedger
             'dish' => $o->post?->title ?: 'ঘরের খাবার',
             'plates' => (int) $o->plates,
             'price_paisa' => (int) $o->food_paisa,
-            'fee_paisa' => (int) $o->platform_fee_paisa + (int) $o->cook_delivery_paisa + (int) $o->box_cook_paisa,
+            'fee_paisa' => (int) $o->platform_fee_paisa + (int) $o->cook_delivery_paisa,
+            'box_paisa' => (int) $o->box_cook_paisa, // F215: shown as its own line
             'amount_paisa' => $amount,
             'amount' => BnDate::taka($amount),
             // Already paid by an area manager / the team and waiting for her "পেয়েছি".

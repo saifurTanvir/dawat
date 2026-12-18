@@ -555,7 +555,7 @@ class CookDay
     {
         $b = app(CookFees::class)->breakdown($kitchen, $pricePaisa);
 
-        return ['fee_paisa' => $b['platform'] + $b['delivery'], 'cook_paisa' => $b['cook']];
+        return ['fee_paisa' => $b['platform'] + $b['delivery'], 'box_paisa' => $b['box'], 'cook_paisa' => $b['cook']]; // F215
     }
 
     public static function todayPost(Kitchen $kitchen, MealSlot $slot): ?Post

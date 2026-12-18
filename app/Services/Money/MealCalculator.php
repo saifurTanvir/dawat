@@ -117,9 +117,10 @@ class MealCalculator
         return [
             'price_paisa' => $price,
             'fee_paisa' => $b['platform'] + $b['delivery'],
+            'box_paisa' => $b['box'], // F215: her share of the food box, its own line
             'cook_paisa' => $b['cook'],
             'keep_paisa' => (int) round($b['cook'] - $cost),
-            'customer_paisa' => $price > 0 ? $price + $delivery : 0,
+            'customer_paisa' => $price > 0 ? $price + $delivery + BoxCost::customerPerPlate() : 0, // F215: the customer's box share inside
         ];
     }
 

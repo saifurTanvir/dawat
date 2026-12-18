@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Services\Cx\CxIssues;
 use App\Services\Feed\FeedQuery;
 use App\Services\Feed\FeedRadius;
+use App\Services\Money\BoxCost;
 use App\Services\Money\CustomerPrice;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Push\Push;
@@ -351,7 +352,7 @@ class TodayMenu
                 'picked' => $choice?->choice === 'pick' && $choice->post ? [
                     'title' => $choice->post->title,
                     'kitchen' => $choice->post->kitchen?->display_name,
-                    'price_paisa' => (int) $choice->post->price_paisa + CustomerPrice::deliveryFor($customer, $choice->post->kitchen),
+                    'price_paisa' => (int) $choice->post->price_paisa + CustomerPrice::deliveryFor($customer, $choice->post->kitchen) + BoxCost::customerPerPlate(), // F215
                 ] : null,
                 'handled' => $choice?->status === 'handled',
                 'handled_note' => $choice?->status === 'handled' ? $choice->handled_note : null,
