@@ -10,6 +10,7 @@ use App\Models\BoxSupply;
 use App\Models\Customer;
 use App\Models\Kitchen;
 use App\Models\Order;
+use App\Services\Delivery\FirstVisitPin;
 use App\Services\Exceptions\DayOverride;
 use App\Services\Kitchens\CookDay;
 use App\Services\Money\CashHandovers;
@@ -200,6 +201,11 @@ class ShahidarHomeController extends Controller
     public function boxGive(Request $request, BoxRoundStop $stop, BoxRounds $rounds): JsonResponse
     {
         $data = $request->validate(['boxes' => ['required', 'integer', 'min:0', 'max:500']]);
+        // F207 (owner, 18 Dec): the box round's first visit to a cook with no map takes it, like a pickup (F206).
+        abort_unless($stop->round?->shahidar_id === $request->user()->id, 404);
+        if ((int) $data['boxes'] > 0 && ! $stop->done_at) {
+            FirstVisitPin::kitchen($request, $stop->kitchen, $request->user());
+        }
         $rounds->give($request->user(), $stop, (int) $data['boxes']);
 
         return response()->json(['data' => $rounds->view($stop->round->fresh()), 'message' => $stop->kitchen->display_name.'-কে '.Order::banglaDigits((string) $data['boxes']).'টা বক্স দেওয়া লেখা হলো।']);
