@@ -1,6 +1,6 @@
 <template>
     <!-- Simple cook journey: her pages, big and always in the same place. -->
-    <nav class="sticky top-0 z-10 -mx-4 mb-4 grid grid-cols-5 gap-1 border-b border-rule bg-steel px-4 py-2" aria-label="গৃহিণীর পাতা">
+    <nav class="sticky top-0 z-10 -mx-4 mb-4 grid grid-cols-6 gap-1 border-b border-rule bg-steel px-4 py-2" aria-label="গৃহিণীর পাতা">
         <RouterLink
             v-for="t in tabs"
             :key="t.to"
@@ -20,9 +20,11 @@ import { useRoute } from 'vue-router';
 
 const route = useRoute();
 const tabs = [
-    { to: '/cook', label: 'আজকের কাজ', icon: '🍳' },
+    // F210 (owner, 18 Dec): এখন first (only the job at hand), আজ (the whole day) before দাম হিসাব
+    { to: '/cook', label: 'এখন', icon: '⏰' },
     { to: '/cook/money', label: 'টাকার হিসাব', icon: '🧾' },
     { to: '/cook/paid', label: 'পাওয়া টাকা', icon: '💰' },
+    { to: '/cook/today', label: 'আজ', icon: '🍳' },
     // F175
     { to: '/cook/price', label: 'দাম হিসাব', icon: '🧮' },
     // F151

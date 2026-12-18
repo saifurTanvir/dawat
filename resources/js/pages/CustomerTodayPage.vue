@@ -141,6 +141,7 @@ import { api, errorMessage } from '@/lib/api';
 import { ask } from '@/lib/ask';
 import { bn } from '@/lib/bn';
 import { taka } from '@/lib/format';
+import { mealTone } from '@/lib/mealTone';
 
 const router = useRouter();
 const loading = ref(true);
@@ -149,14 +150,6 @@ const day = ref(null);
 const todayDone = computed(() => (day.value?.today ?? []).every((o) => o.done));
 const error = ref('');
 
-// F209: lunch warm, dinner dusk — so each meal's header reads as a header.
-const TONES = {
-    breakfast: { head: 'bg-leaf-soft text-leaf-deep', border: 'border-leaf-soft' },
-    lunch: { head: 'bg-turmeric-soft text-ink', border: 'border-turmeric-soft' },
-    snack: { head: 'bg-leaf-soft text-leaf-deep', border: 'border-leaf-soft' },
-    dinner: { head: 'bg-[#e3e7f7] text-[#24306b]', border: 'border-[#e3e7f7]' },
-};
-const mealTone = (slot) => TONES[slot] ?? TONES.lunch;
 const mealName = (o) => (o.meal_slot === 'lunch' ? 'দুপুরের খাবার' : o.meal_slot === 'dinner' ? 'রাতের খাবার' : o.meal);
 
 // F209: tomorrow opens by itself only when something needs them (price over their limit).

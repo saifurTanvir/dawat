@@ -1,7 +1,7 @@
 <template>
     <section class="pt-2" aria-labelledby="today-title">
         <CookTabs />
-        <h1 id="today-title" class="sr-only">আজকের কাজ</h1>
+        <h1 id="today-title" class="sr-only">আজ</h1>
 
         <p v-if="loading" class="mt-6 text-muted">লোড হচ্ছে…</p>
         <p v-else-if="error && !day" class="error-text" role="alert">{{ error }}</p>
@@ -25,14 +25,21 @@
                 </p>
                 <p v-else-if="!day.today.slots.length" class="mt-2 text-muted">আজ আপনার কোনো গ্রাহক খাবার নিচ্ছেন না।</p>
 
-                <article v-for="s in day.today.slots" :key="s.meal_slot" class="mt-3 border-t border-rule pt-4 first:mt-0 first:border-0 first:pt-0" :aria-labelledby="`slot-${s.meal_slot}`">
-                    <details v-if="day.meals?.[s.meal_slot]?.done">
-                        <summary class="cursor-pointer font-semibold text-leaf-deep">{{ day.meals[s.meal_slot].summary }} <span class="text-sm font-normal text-muted">(খুলে দেখুন)</span></summary>
-                        <p class="mt-2 text-sm text-muted">{{ bn(s.people) }} জন গ্রাহক · {{ bn(s.plates) }} প্লেট<template v-if="s.ready_at"> · খাবার তৈরি জানিয়েছেন {{ clockText(s.ready_at) }}</template></p>
+                <article v-for="s in day.today.slots" :key="s.meal_slot" class="mt-3 overflow-hidden rounded-xl border" :class="mealTone(s.meal_slot).border" :aria-labelledby="`slot-${s.meal_slot}`">
+                    <!-- F210 (owner, 18 Dec): each meal under its own coloured header, as in the customer's app -->
+                    <details v-if="day.meals?.[s.meal_slot]?.done" class="group">
+                        <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2.5" :class="mealTone(s.meal_slot).head">
+                            <span class="font-semibold">{{ day.meals[s.meal_slot].summary }}</span>
+                            <span class="shrink-0 text-sm" aria-hidden="true"><span class="group-open:hidden">খুলুন ▾</span><span class="hidden group-open:inline">বন্ধ ▴</span></span>
+                        </summary>
+                        <p class="px-3 py-2 text-sm text-muted">{{ bn(s.people) }} জন গ্রাহক · {{ bn(s.plates) }} প্লেট<template v-if="s.ready_at"> · খাবার তৈরি জানিয়েছেন {{ clockText(s.ready_at) }}</template></p>
                     </details>
                     <template v-else>
-                    <h3 :id="`slot-${s.meal_slot}`" class="font-semibold">{{ s.label }}</h3>
-                    <p class="text-sm text-muted">{{ bn(s.people) }} জন গ্রাহক · {{ bn(s.plates) }} প্লেট</p>
+                    <div class="px-3 py-2.5" :class="mealTone(s.meal_slot).head">
+                        <h3 :id="`slot-${s.meal_slot}`" class="font-bold">{{ s.label }}</h3>
+                        <p class="text-sm">{{ bn(s.people) }} জন গ্রাহক · {{ bn(s.plates) }} প্লেট</p>
+                    </div>
+                    <div class="px-3 pt-2 pb-3">
 
                     <!-- What she is cooking, until 10am -->
                     <MenuSlotForm
@@ -59,6 +66,7 @@
                                 <template v-else>রান্না শেষ হলে চাপুন — এলাকা ম্যানেজার জানবেন।</template>
                             </p>
                         </template>
+                    </div>
                     </div>
                     </template>
                 </article>
@@ -167,6 +175,7 @@ import PushToggle from '@/components/PushToggle.vue';
 import { api, errorMessage } from '@/lib/api';
 import { bn } from '@/lib/bn';
 import { clockText } from '@/lib/format';
+import { mealTone } from '@/lib/mealTone';
 import { ask } from '@/lib/ask';
 import { useAuthStore } from '@/stores/auth';
 import { useRouter } from 'vue-router';
