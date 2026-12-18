@@ -187,6 +187,43 @@ class OfficeDropTest extends TestCase
         $this->assertSame('office_code', $drop->fresh()->confirm_method);
     }
 
+    /** F206 (owner, 18 Dec): no pickup at a cook, and no handover at an office, without the map the first time. */
+    public function test_the_first_visit_takes_the_cooks_and_the_offices_map(): void
+    {
+        config(['dawat.first_visit_pin' => true]);
+        $a = Kitchen::factory()->approved()->create(['area_id' => $this->area->id, 'daily_plates' => 10, 'display_name' => 'রহিমার রান্নাঘর']);
+        $this->employee('আনিস', $a);
+        $this->cookPosts($a);
+        $a->forceFill(['location' => null])->save(); // a cook who never dropped her pin
+        $drop = OfficeDrop::first();
+        $drop->forceFill(['code_hash' => Hash::make('7788')])->save();
+        $this->assertNull($this->office->fresh()->location);
+
+        $this->actingAs($this->shahidar, 'sanctum')->postJson("/api/v1/shahidar/drops/{$drop->id}/pickup", ['kitchen_id' => $a->id])
+            ->assertStatus(422)->assertJsonPath('pin_needed.for', 'kitchen')->assertJsonPath('pin_needed.name', 'গৃহিণী রহিমার রান্নাঘর');
+        $this->assertSame(0, Order::where('status', OrderStatus::PickedUp)->count());
+
+        // A poor reading is refused, so a wrong pin is never saved.
+        $this->postJson("/api/v1/shahidar/drops/{$drop->id}/pickup", ['kitchen_id' => $a->id, 'pin_lat' => 23.78, 'pin_lng' => 90.42, 'pin_accuracy' => 350])
+            ->assertStatus(422)->assertJsonPath('pin_needed.for', 'kitchen');
+        $this->assertNull($a->fresh()->location);
+
+        $this->postJson("/api/v1/shahidar/drops/{$drop->id}/pickup", ['kitchen_id' => $a->id, 'pin_lat' => 23.781234, 'pin_lng' => 90.421234, 'pin_accuracy' => 12])->assertOk();
+        $a->refresh();
+        $this->assertEqualsWithDelta(23.781234, $a->location->lat, 0.000001);
+        $this->assertSame($this->shahidar->id, $a->location_set_by);
+        $this->assertNotNull($a->public_location);
+
+        $this->postJson("/api/v1/shahidar/drops/{$drop->id}/deliver", ['code' => '7788'])
+            ->assertStatus(422)->assertJsonPath('pin_needed.for', 'office')->assertJsonPath('pin_needed.name', 'অফিস ABC সফটওয়্যার');
+        $this->postJson("/api/v1/shahidar/drops/{$drop->id}/deliver", ['code' => '7788', 'pin_lat' => 23.79, 'pin_lng' => 90.41, 'pin_accuracy' => 30])->assertOk();
+        $this->assertEqualsWithDelta(90.41, $this->office->fresh()->location->lng, 0.000001);
+        $this->assertSame($this->shahidar->id, $this->office->fresh()->location_set_by);
+
+        // The map is kept: the next visit asks nothing.
+        $this->assertNotNull($a->fresh()->location);
+    }
+
     public function test_the_contact_scans_the_bag_and_takes_the_drop(): void
     {
         $a = Kitchen::factory()->approved()->create(['area_id' => $this->area->id, 'daily_plates' => 10]);

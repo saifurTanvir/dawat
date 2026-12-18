@@ -133,7 +133,8 @@ class Activity
     private static function name(Model $m): string
     {
         foreach (['name', 'title', 'label', 'phone', 'code'] as $f) {
-            $v = $m->getAttribute($f);
+            // Raw columns only: a model may have a method of the same name (OfficeDrop::label()).
+            $v = $m->getAttributes()[$f] ?? null;
             if (is_string($v) && $v !== '') {
                 return $v;
             }

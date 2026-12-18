@@ -15,6 +15,7 @@ use App\Models\Pairing;
 use App\Models\Post;
 use App\Models\Sticker;
 use App\Models\User;
+use App\Services\Delivery\FirstVisitPin;
 use App\Services\Images\UnreadablePhotoException;
 use App\Services\Kitchens\CookDay;
 use App\Services\Kitchens\CookPickupNotice;
@@ -121,6 +122,7 @@ class ShahidarController extends Controller
     {
         $this->mine($request, $order);
         $data = $request->validate(['sticker' => ['nullable', 'string', 'max:200']]);
+        FirstVisitPin::kitchen($request, $order->kitchen, $request->user()); // F206
 
         $order = $this->delivery->pickup($order, $request->user(), $data['sticker'] ?? null);
         CookPickupNotice::tell($order->kitchen, collect([$order]), $request->user()); // F186
@@ -137,6 +139,7 @@ class ShahidarController extends Controller
             'sticker' => ['nullable', 'string', 'max:200'],
             'cash_received' => ['sometimes', 'boolean'],
         ], ['code.digits' => 'কোড ৪ অঙ্কের।']);
+        FirstVisitPin::customer($request, $order->customer, $request->user()); // F206
 
         $order = $this->delivery->deliverByShahidar($order, $request->user(), $data['code'] ?? null, $data['sticker'] ?? null);
         // F39: weekly/monthly customers pay on their bill, not at the door.

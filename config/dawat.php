@@ -125,4 +125,7 @@ return [
         'region' => 'বাড্ডা',
     ],
 
+    // F206 (owner, 18 Dec): the first pickup at a cook, or handover at a home or office, with no map
+    // yet needs the delivery man's location there. Tests turn it off unless they test it.
+    'first_visit_pin' => (bool) env('DAWAT_FIRST_VISIT_PIN', true),
 ];
