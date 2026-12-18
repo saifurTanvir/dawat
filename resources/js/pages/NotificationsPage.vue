@@ -49,7 +49,7 @@
             <p class="mt-4 text-center text-xs text-muted">শেষ ৬০ দিনের নোটিফিকেশন থাকে।</p>
         </template>
 
-        <PushToggle off-title="এগুলো ফোনেও পেতে চান?" on-text="নতুন নোটিফিকেশন ফোনেও আসবে।" />
+        <PushToggle off-title="এগুলো ফোনেও পেতে চান?" />
     </section>
 </template>
 

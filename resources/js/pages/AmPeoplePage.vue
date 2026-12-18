@@ -46,22 +46,22 @@
                     </div>
                     <p class="mt-2 flex flex-wrap gap-1 text-xs">
                         <span v-for="s in k.today" :key="s.meal_slot" class="rounded-full px-2 py-0.5" :class="s.sent ? 'bg-leaf-soft text-leaf-deep' : 'bg-chili/10 text-chili'">
-                            কাল {{ s.label }}: {{ s.sent ? 'খাবার দিয়েছেন' : 'খাবার দেননি' }}
+                            আগামীকাল {{ s.label }}: {{ s.sent ? 'খাবার-দাম পাঠিয়েছেন' : 'খাবার-দাম পাঠাননি' }}
                         </span>
-                        <span class="rounded-full px-2 py-0.5" :class="k.serving_tomorrow ? 'bg-steel' : 'bg-chili/10 text-chili'">কাল: {{ k.serving_tomorrow ? 'দেবেন' : 'দেবেন না' }}</span>
+                        <span class="rounded-full px-2 py-0.5" :class="k.serving_tomorrow ? 'bg-steel' : 'bg-chili/10 text-chili'">আগামীকাল: {{ k.serving_tomorrow ? 'খাবার দেবেন' : 'খাবার দেবেন না' }}</span>
                     </p>
                     <button type="button" class="mt-3 text-sm font-semibold text-leaf-deep underline" :aria-expanded="openCook === k.id" @click="toggleCook(k)">
-                        {{ openCook === k.id ? 'বন্ধ করুন' : 'এঁর হয়ে কালকের খাবার পাঠান' }}
+                        {{ openCook === k.id ? 'বন্ধ করুন' : 'এঁর হয়ে আগামীকালের খাবার পাঠান' }}
                     </button>
                     <button type="button" class="ml-4 mt-3 text-sm font-semibold text-chili underline" :aria-expanded="override === `k${k.id}`" @click="toggleOverride(`k${k.id}`)">
-                        {{ override === `k${k.id}` ? 'বন্ধ করুন' : 'আজ/কাল বদলান' }}
+                        {{ override === `k${k.id}` ? 'বন্ধ করুন' : 'আজ/আগামীকাল বদলান' }}
                     </button>
                     <DayOverrideForm v-if="override === `k${k.id}`" :endpoint="`/shahidar/kitchens/${k.id}/override`" cook @done="onOverride" />
                     <div v-if="openCook === k.id" class="mt-2 border-t border-rule pt-2">
                         <p v-if="!cookDay" class="text-sm text-muted">লোড হচ্ছে…</p>
                         <template v-else>
-                            <p v-if="!cookDay.tomorrow.serving" class="text-sm text-muted">কাল উনি খাবার দিচ্ছেন না।</p>
-                            <p v-else-if="!cookDay.tomorrow.slots?.length" class="text-sm text-muted">কাল ওনার কোনো গ্রাহক নেই।</p>
+                            <p v-if="!cookDay.tomorrow.serving" class="text-sm text-muted">আগামীকাল উনি খাবার দিচ্ছেন না।</p>
+                            <p v-else-if="!cookDay.tomorrow.slots?.length" class="text-sm text-muted">আগামীকাল ওনার কোনো গ্রাহক নেই।</p>
                             <MenuSlotForm
                                 v-for="s in cookDay.tomorrow.slots || []"
                                 :key="`${k.id}-${s.meal_slot}`"
@@ -70,7 +70,7 @@
                                 :menu-until="cookDay.menu_until"
                                 :endpoint="`/shahidar/kitchens/${k.id}/menu`"
                                 :for-cook="false"
-                                :question="`কাল ${s.label}ে উনি কী রান্না করবেন?`"
+                                :question="`আগামীকাল ${s.label}ে উনি কী রান্না করবেন?`"
                                 :plates-field="s.free > 0 ? { name: 'extra_plates', label: 'আশেপাশের সবার জন্য বাড়তি প্লেট (ইচ্ছা হলে)', min: 0, max: s.free, value: s.extra, hint: `সর্বোচ্চ ${bn(s.free)}টা।` } : null"
                                 @sent="onSent"
                                 @failed="(e) => (error = errorMessage(e))"
@@ -92,7 +92,7 @@
                     </div>
                     <p class="mt-2 flex flex-wrap gap-1 text-xs">
                         <span v-for="m in c.meals" :key="m.meal_slot" class="rounded-full px-2 py-0.5" :class="m.coming ? 'bg-leaf-soft text-leaf-deep' : 'bg-chili/10 text-chili'">
-                            কাল {{ m.label }}: {{ m.coming ? 'নেবেন' : 'নেবেন না' }}
+                            আগামীকাল {{ m.label }}: {{ m.coming ? 'নেবেন' : 'নেবেন না' }}
                         </span>
                     </p>
                     <p v-if="c.tomorrow_note" class="mt-1 text-xs text-chili">{{ c.tomorrow_note }}</p>
@@ -100,7 +100,7 @@
                         <template v-if="c.avoid">খান না: {{ c.avoid }}</template><template v-if="c.avoid && c.prefs"> · </template><template v-if="c.prefs">পছন্দ: {{ c.prefs }}</template>
                     </p>
                     <button type="button" class="mt-3 text-sm font-semibold text-chili underline" :aria-expanded="override === `c${c.id}`" @click="toggleOverride(`c${c.id}`)">
-                        {{ override === `c${c.id}` ? 'বন্ধ করুন' : 'আজ/কাল বদলান' }}
+                        {{ override === `c${c.id}` ? 'বন্ধ করুন' : 'আজ/আগামীকাল বদলান' }}
                     </button>
                     <DayOverrideForm v-if="override === `c${c.id}`" :endpoint="`/shahidar/customers/${c.id}/override`" @done="onOverride" />
                 </li>

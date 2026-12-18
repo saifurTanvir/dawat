@@ -1,11 +1,8 @@
 <template>
-    <!-- F37: one card to turn on free phone notifications for this screen's role. -->
-    <div v-if="state !== 'hidden'" class="mt-4 rounded-xl px-4 py-3" :class="state === 'on' ? 'bg-leaf-soft' : 'bg-turmeric-soft'">
-        <template v-if="state === 'on'">
-            <p class="text-sm"><span aria-hidden="true">🔔</span> এই ফোনে নোটিফিকেশন চালু আছে। {{ onText }}</p>
-            <button type="button" class="mt-1 text-sm text-muted underline" @click="turnOff">বন্ধ করুন</button>
-        </template>
-        <template v-else-if="state === 'denied'">
+    <!-- F37: one card to turn on free phone notifications for this screen's role.
+         F212 (owner, 18 Dec): once they are on, nothing shows. -->
+    <div v-if="state !== 'hidden' && state !== 'on'" class="mt-4 rounded-xl bg-turmeric-soft px-4 py-3">
+        <template v-if="state === 'denied'">
             <p class="text-sm">🔕 নোটিফিকেশনের অনুমতি বন্ধ আছে। ফোনের সেটিংস → অ্যাপ/সাইট → দাওয়াত → Notifications চালু করুন।</p>
         </template>
         <template v-else>
@@ -23,11 +20,10 @@ import { computed, onMounted, ref } from 'vue';
 import { errorMessage } from '@/lib/api';
 import { install } from '@/lib/pwa';
 import { useAuthStore } from '@/stores/auth';
-import { disablePush, enablePush, pushActive, pushPermission, pushSupported } from '@/lib/push';
+import { enablePush, pushActive, pushPermission, pushSupported } from '@/lib/push';
 
 defineProps({
     offTitle: { type: String, default: 'নতুন অর্ডার এলে ফোনে জানুন' },
-    onText: { type: String, default: 'নতুন কিছু এলে ফোনে জানাবে।' },
 });
 
 const active = ref(false);
@@ -58,11 +54,6 @@ async function turnOn() {
         permission.value = pushPermission();
         busy.value = false;
     }
-}
-
-async function turnOff() {
-    await disablePush();
-    active.value = false;
 }
 
 onMounted(async () => {
