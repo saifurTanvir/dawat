@@ -21,9 +21,10 @@ export const MODES = {
         icon: '🍳',
         home: '/cook',
         links: [
-            { to: '/cook', label: 'আজকের কাজ' },
+            { to: '/cook', label: 'এখন' },
             { to: '/cook/money', label: 'টাকার হিসাব' },
             { to: '/cook/paid', label: 'পাওয়া টাকা' },
+            { to: '/cook/today', label: 'আজ' },
         ],
     },
     shahidar: {

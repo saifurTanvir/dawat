@@ -40,8 +40,16 @@ const routes = [
     // Simple cook journey (owner, 3 Dec; staging first). Plates are set by the admin; her
     // address, pin and more numbers are in সেটিংস (F151); the old pages lead here.
     {
+        // F210 (owner, 18 Dec): "এখন" — only the job at hand, so she isn't confused.
         path: '/cook',
         name: 'cook',
+        component: () => import('./pages/CookNowPage.vue'),
+        meta: { requiresAuth: true },
+    },
+    {
+        // F210: the whole day ("আজ"), moved before দাম হিসাব
+        path: '/cook/today',
+        name: 'cook-today',
         component: () => import('./pages/CookTodayPage.vue'),
         meta: { requiresAuth: true },
     },
