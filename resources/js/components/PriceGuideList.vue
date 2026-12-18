@@ -50,6 +50,7 @@ const feeText = computed(() => {
     const parts = [];
     if (f.platform?.value) parts.push(`দাওয়াতের ফি ${f.platform.text}`);
     if (f.delivery?.value) parts.push(`ডেলিভারি খরচ ${f.delivery.text}`);
+    if (f.box?.value) parts.push(`খাবারের বক্সের ভাগ ${f.box.text}`); // F215
     return parts.length ? `"আপনি পাবেন" মানে দাম থেকে ${parts.join(' আর ')} কাটার পরে। গ্রাহক নিজে এসে নিলে কিছু কাটা হয় না।` : '';
 });
 

@@ -34,7 +34,7 @@
             </div>
             <p v-if="share" class="mt-1 rounded-xl bg-leaf-soft p-2.5 text-sm" aria-live="polite">
                 {{ forCook ? 'আপনি পাবেন' : 'গৃহিণী পাবেন' }} <strong>৳{{ bn(share.cook) }}</strong>
-                <span class="text-muted"> (দাওয়াতের অংশ ৳{{ bn(share.fee) }})</span>
+                <span class="text-muted"> (দাওয়াতের অংশ ৳{{ bn(share.fee) }}<template v-if="share.box">, খাবারের বক্স −৳{{ bn(share.box) }}</template>)</span>
             </p>
 
             <!-- Plates: how many for the feed (a public post), or extra on top of her regulars -->
@@ -133,7 +133,7 @@ const share = computed(() => {
     const platform = Math.min(food, cut(props.fees?.platform, food));
     const delivery = Math.min(food - platform, cut(props.fees?.delivery, food));
     const box = Math.min(food - platform - delivery, cut(props.fees?.box, food)); // F215
-    return { cook: Math.round(food - platform - delivery - box) / 100, fee: Math.round(platform + delivery + box) / 100 };
+    return { cook: Math.round(food - platform - delivery - box) / 100, fee: Math.round(platform + delivery) / 100, box: Math.round(box) / 100 };
 });
 
 const platesOk = computed(() => !props.platesField || (Number.isInteger(plates.value) && plates.value >= props.platesField.min && plates.value <= props.platesField.max));
