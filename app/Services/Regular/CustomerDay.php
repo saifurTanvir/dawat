@@ -290,6 +290,8 @@ class CustomerDay
             ->map(fn (Order $o) => [
                 'id' => $o->id,
                 'meal' => $o->meal_slot->label(),
+                // F209: each meal's header has its own colour.
+                'meal_slot' => $o->meal_slot->value,
                 'title' => $o->title,
                 'plates' => $o->plates,
                 'total_paisa' => $o->totalPaisa(),
