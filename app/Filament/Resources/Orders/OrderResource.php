@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Orders;
 use App\Enums\MealSlot;
 use App\Enums\OrderStatus;
 use App\Filament\Actions\ActForCookActions;
+use App\Filament\Actions\OfferActions;
 use App\Filament\Actions\RemovalActions;
 use App\Filament\Resources\Orders\Pages\ManageOrders;
 use App\Filament\Resources\Orders\Pages\ViewOrder;
@@ -97,7 +98,8 @@ class OrderResource extends Resource
                 TextColumn::make('kitchen.display_name')->label('গৃহিণী')->url(fn (Order $record) => Links::kitchen($record->kitchen_id)),
                 TextColumn::make('shahidar.name')->label('এলাকা ম্যানেজার')->url(fn (Order $record) => Links::shahidar($record->shahidar_id)),
                 TextColumn::make('plates')->label('প্লেট'),
-                TextColumn::make('total')->label('মোট')->state(fn (Order $record) => '৳'.number_format($record->totalPaisa() / 100)),
+                TextColumn::make('total')->label('মোট')->state(fn (Order $record) => '৳'.number_format($record->totalPaisa() / 100))
+                    ->description(fn (Order $record) => $record->offer_id ? '🎁 অফার' : null),
                 TextColumn::make('status')->label('অবস্থা')->badge()
                     ->description(fn (Order $record) => $record->cancel_reason ?? $record->failure_reason),
                 TextColumn::make('confirm_method')->label('নিশ্চিত')->placeholder('—')
@@ -121,6 +123,7 @@ class OrderResource extends Resource
                 SelectFilter::make('kitchen_id')->label('গৃহিণী')->relationship('kitchen', 'display_name'),
             ])
             ->recordActions([
+                OfferActions::apply(), // F211
                 self::acceptAction(),
                 self::cancelAction(),
                 ActForCookActions::decline(),
@@ -175,6 +178,12 @@ class OrderResource extends Resource
             Section::make('টাকা')->columns(3)->schema([
                 TextEntry::make('food_paisa')->label('খাবার')->formatStateUsing(fn (int $state) => '৳'.number_format($state / 100)),
                 TextEntry::make('delivery_fee_paisa')->label('ডেলিভারি')->formatStateUsing(fn (int $state) => '৳'.number_format($state / 100)),
+                // F211: the offer on this meal, kept apart from the box's own money.
+                TextEntry::make('offer.name')->label('অফার')->visible(fn (Order $record) => (bool) $record->offer_id)->badge()->color('success'),
+                TextEntry::make('offer_paisa')->label('গ্রাহকের ছাড় (দাওয়াত দেয়)')->visible(fn (Order $record) => (int) $record->offer_paisa !== 0)
+                    ->formatStateUsing(fn (int $state) => '৳'.number_format(abs($state) / 100)),
+                TextEntry::make('cook_offer_paisa')->label('গৃহিণীর ফি ছাড় (দাওয়াত দেয়)')->visible(fn (Order $record) => (int) $record->cook_offer_paisa > 0)
+                    ->formatStateUsing(fn (int $state) => '৳'.number_format($state / 100)),
                 TextEntry::make('total')->label('মোট')->state(fn (Order $record) => '৳'.number_format($record->totalPaisa() / 100))->weight('bold'),
                 TextEntry::make('payment')->label('টাকার অবস্থা')->state(fn (Order $record) => BoxReviews::paymentLabel($record))->placeholder('—'),
                 TextEntry::make('bill.number')->label('বিল')->placeholder('—')->url(fn (Order $record) => Links::bill($record->bill_id)),

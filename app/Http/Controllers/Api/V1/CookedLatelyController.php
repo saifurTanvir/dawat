@@ -34,7 +34,7 @@ class CookedLatelyController extends Controller
                 ->whereHas('post.images')
                 ->latest('delivered_at')
                 ->limit(300)
-                ->get(['id', 'post_id', 'food_paisa', 'delivery_fee_paisa', 'receiver_paisa', 'plates', 'service_date', 'delivered_at']);
+                ->get(['id', 'post_id', 'food_paisa', 'delivery_fee_paisa', 'receiver_paisa', 'offer_paisa', 'plates', 'service_date', 'delivered_at']);
 
             $posts = Post::whereIn('id', $orders->pluck('post_id')->unique())
                 ->with(['images' => fn ($q) => $q->orderBy('sort_order'), 'kitchen.area'])->get()->keyBy('id');
@@ -58,7 +58,7 @@ class CookedLatelyController extends Controller
                         'meal' => $post->meal_slot?->label(),
                         'day' => $this->dayText($date),
                         // What a customer finally paid for one plate: her price and the delivery.
-                        'paid_paisa' => intdiv((int) $box->food_paisa + (int) $box->delivery_fee_paisa, max(1, (int) $box->plates)),
+                        'paid_paisa' => intdiv((int) $box->food_paisa + (int) $box->delivery_fee_paisa + (int) $box->offer_paisa, max(1, (int) $box->plates)),
                         'at' => $box->delivered_at?->toIso8601String(),
                     ];
                 })

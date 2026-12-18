@@ -6,6 +6,7 @@ use App\Enums\MealSlot;
 use App\Enums\OrderStatus;
 use App\Services\Delivery\OfficeTrips;
 use App\Services\Money\CookFees;
+use App\Services\Money\Offers;
 use App\Services\Money\OpsHeadPay;
 use App\Services\Money\ShahidarPay;
 use Illuminate\Database\Eloquent\Builder;
@@ -25,8 +26,13 @@ class Order extends Model
     protected static function booted(): void
     {
         static::saving(function (Order $order) {
-            if (! $order->exists || $order->isDirty(['food_paisa', 'plates', 'payment_method', 'receive', 'kitchen_id'])) {
+            // F211: an offer on the meal is worked out against the cook's full fee and the real delivery fare.
+            $cookFees = ! $order->exists || $order->isDirty(['food_paisa', 'plates', 'payment_method', 'receive', 'kitchen_id', 'offer_id']);
+            if ($cookFees) {
                 app(CookFees::class)->stamp($order);
+            }
+            if ($cookFees || $order->isDirty('delivery_fee_paisa')) {
+                Offers::stamp($order, $cookFees && ! $order->cook_settlement_id && $order->kitchen_id);
             }
             // Owner, 3 Dec: the area manager's earning is fixed on the box as it is delivered.
             if ($order->isDirty('status') && $order->status === OrderStatus::Delivered) {
@@ -175,17 +181,22 @@ class Order extends Model
         return $this->hasOne(Sticker::class);
     }
 
+    public function offer(): BelongsTo
+    {
+        return $this->belongsTo(Offer::class);
+    }
+
     public function scopeOpen(Builder $query): Builder
     {
         return $query->whereIn('status', [OrderStatus::Asking, OrderStatus::Booked, OrderStatus::PickedUp]);
     }
 
     /** F182: what a box costs in SQL — food, delivery and the receiver's share (signed). */
-    public const TOTAL_SQL = 'food_paisa + delivery_fee_paisa + receiver_paisa';
+    public const TOTAL_SQL = 'food_paisa + delivery_fee_paisa + receiver_paisa + offer_paisa'; // F211: + the delivery offer
 
     public function totalPaisa(): int
     {
-        return $this->food_paisa + $this->delivery_fee_paisa + (int) $this->receiver_paisa;
+        return $this->food_paisa + $this->delivery_fee_paisa + (int) $this->receiver_paisa + (int) $this->offer_paisa;
     }
 
     /** The box code people say on the phone and write on a box: ০৮-৩৭. */

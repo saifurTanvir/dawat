@@ -4,6 +4,7 @@ namespace App\Filament\Support;
 
 use App\Enums\MealSlot;
 use App\Enums\OrderStatus;
+use App\Filament\Actions\OfferActions;
 use App\Models\Order;
 use App\Services\Reviews\BoxReviews;
 use Filament\Forms\Components\DatePicker;
@@ -79,12 +80,14 @@ final class OrderHistoryTable
                     'প্লেট' => fn (Order $o) => $o->plates,
                     'খাবারের দাম' => fn (Order $o) => intdiv($o->food_paisa, 100),
                     'ডেলিভারি' => fn (Order $o) => intdiv($o->delivery_fee_paisa, 100),
+                    'অফারের ছাড়' => fn (Order $o) => intdiv(-$o->offer_paisa, 100), // F211
                     'অবস্থা' => fn (Order $o) => $o->status->label(),
                     'কারণ' => fn (Order $o) => $o->cancel_reason ?? $o->failure_reason,
                     'টাকা' => fn (Order $o) => BoxReviews::paymentLabel($o),
                     'রিভিউ' => fn (Order $o) => $o->review?->stars,
                 ], ['customer.user', 'buyer', 'kitchen', 'shahidar', 'bill', 'review']),
             ])
+            ->recordActions([OfferActions::apply()]) // F211
             ->paginated([25, 50, 100]);
     }
 }

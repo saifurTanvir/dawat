@@ -83,7 +83,7 @@ class Settlements
     {
         // F186: a box's cash is with the rider until the Operation Head says she got it, then with her.
         $orders = Order::whereNotNull('paid_at')->where('payment_method', 'cash')->whereNull('shahidar_settlement_id')
-            ->with('handover')->get(['id', 'collected_by', 'handover_id', 'food_paisa', 'delivery_fee_paisa', 'receiver_paisa']);
+            ->with('handover')->get(['id', 'collected_by', 'handover_id', 'food_paisa', 'delivery_fee_paisa', 'receiver_paisa', 'offer_paisa']);
         $rows = $orders->groupBy(fn (Order $o) => CashHandovers::holderOf($o));
         $paid = $this->cookPayoutsQuery()->selectRaw('cash_from_shahidar_id, SUM(amount_paisa) AS paid')
             ->groupBy('cash_from_shahidar_id')->pluck('paid', 'cash_from_shahidar_id');

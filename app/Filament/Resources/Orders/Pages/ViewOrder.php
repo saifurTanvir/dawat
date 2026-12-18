@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Orders\Pages;
 
 use App\Filament\Actions\ActForCookActions;
+use App\Filament\Actions\OfferActions;
 use App\Filament\Actions\RemovalActions;
 use App\Filament\Resources\Orders\OrderResource;
 use Filament\Resources\Pages\ViewRecord;
@@ -20,6 +21,7 @@ class ViewOrder extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            OfferActions::apply(), // F211
             OrderResource::acceptAction(),
             OrderResource::cancelAction(),
             ActForCookActions::decline(),

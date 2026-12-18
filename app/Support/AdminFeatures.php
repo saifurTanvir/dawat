@@ -41,6 +41,7 @@ use App\Filament\Resources\Kitchens\KitchenResource;
 use App\Filament\Resources\MealDishes\MealDishResource;
 use App\Filament\Resources\MealIngredients\MealIngredientResource;
 use App\Filament\Resources\MessengerThreads\MessengerThreadResource;
+use App\Filament\Resources\Offers\OfferResource;
 use App\Filament\Resources\Orders\OrderResource;
 use App\Filament\Resources\Posts\PostResource;
 use App\Filament\Resources\PriceGuides\PriceGuideResource;
@@ -108,7 +109,7 @@ final class AdminFeatures
      * A test checks that every other menu sits in PARTS.
      */
     public const ADMIN_ONLY = [AreaResource::class, StaffResource::class, StaffRoleResource::class, ContactInfoPage::class,
-        ActivityLogResource::class, StaffActivityPage::class]; // F201
+        ActivityLogResource::class, StaffActivityPage::class, OfferResource::class]; // F201; F211 offers: admins only
 
     /** Panel page/resource/widget class => feature key. */
     public const PARTS = [
