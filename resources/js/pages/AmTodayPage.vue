@@ -10,34 +10,12 @@
             <p v-if="message" class="mb-3 rounded-xl bg-leaf-soft p-3 text-sm" role="status">{{ message }}</p>
             <p v-if="error" class="error-text mb-3" role="alert">{{ error }}</p>
 
-            <!-- Stickers: one tap for every box still without one; afterwards just a small link -->
-            <button v-if="freshStickers" type="button" class="btn-primary mb-4" :disabled="busy === 'print'" @click="printStickers">
-                🖨️ {{ busy === 'print' ? 'তৈরি হচ্ছে…' : `এখনকার সব বক্সের স্টিকার প্রিন্ট করুন (${bn(freshStickers)}টা)` }}
-            </button>
-            <p v-else-if="printed.length" class="mb-4 text-sm">
-                🖨️ স্টিকার প্রিন্ট হয়েছে ·
-                <a :href="printed[0].url" target="_blank" rel="noopener" class="font-semibold text-leaf underline">আবার প্রিন্ট করুন</a>
-            </p>
-
+            <!-- F212 (owner, 18 Dec): no sticker printing and no "tomorrow's dish not in" list here — that is done from "আমার মানুষ". -->
             <!-- Owner, 8 Dec: box stock lives on its own tab ("বক্সের হিসাব", a red count there), not here. -->
-
-            <!-- Cooks who have not said what they cook -->
-            <div v-if="waiting.length" class="mb-4 rounded-[var(--radius-plate)] border-2 border-chili bg-plate p-4" role="alert">
-                <p class="font-semibold text-chili">{{ bn(waiting.length) }}টা বেলার কালকের খাবার এখনো আসেনি ({{ day.waiting_until }}-এর মধ্যে দিতে হবে)</p>
-                <ul class="mt-2 space-y-2">
-                    <li v-for="w in waiting" :key="w.key" class="flex items-center justify-between gap-2">
-                        <span class="text-sm"><strong>{{ w.kitchen }}</strong> · {{ w.meal_slot_label }}</span>
-                        <span class="flex shrink-0 gap-2">
-                            <a :href="`tel:${w.kitchen_phone}`" class="rounded-lg border-2 border-leaf px-3 py-1 text-sm font-semibold text-leaf">কল</a>
-                            <RouterLink :to="`/shahidar/people?cook=${w.kitchen_id}`" class="rounded-lg bg-leaf px-3 py-1 text-sm font-semibold text-white">এঁর হয়ে পাঠান</RouterLink>
-                        </span>
-                    </li>
-                </ul>
-            </div>
 
             <!-- F171: every box of today cleared — tomorrow is what's at hand -->
             <p v-if="(count('lunch') || count('dinner')) && ['lunch', 'dinner'].every((s) => !count(s) || isDone(s))" class="mb-3 rounded-[var(--radius-plate)] bg-leaf-soft p-4 font-semibold text-leaf-deep" role="status">
-                ✅ আজকের সব বক্সের কাজ শেষ। এখন কালকের দিকে নজর দিন।
+                ✅ আজকের সব বক্সের কাজ শেষ। এখন আগামীকালের দিকে নজর দিন।
             </p>
 
             <!-- Which meal -->
@@ -185,7 +163,6 @@ const day = ref(null);
 const error = ref('');
 const message = ref('');
 const busy = ref(null);
-const printed = ref([]);
 const lowBoxes = ref(0);
 const codes = reactive({});
 const cash = reactive({});
@@ -221,18 +198,6 @@ const homesOrdered = computed(() => {
     return [...homes.value].sort((a, b) => rank(a) - rank(b));
 });
 const onDemandLeft = computed(() => homes.value.filter((o) => o.kind === 'oneoff' && o.status !== 'delivered').length);
-const freshStickers = computed(() => (day.value?.orders ?? []).filter((o) => ['booked', 'picked_up'].includes(o.status) && !o.sticker).length);
-
-// One line per cook and meal still to send — only until 10am; after that it goes out by itself.
-// F171: tomorrow's dishes still to come (the server lists them from 3pm until the menu deadline).
-const waiting = computed(() => {
-    const seen = new Map();
-    for (const w of day.value?.waiting ?? []) {
-        const key = `${w.kitchen_id}-${w.meal_slot}`;
-        if (!seen.has(key)) seen.set(key, { ...w, key });
-    }
-    return [...seen.values()];
-});
 
 async function load() {
     const { data } = await api.get('/shahidar/today');
@@ -274,30 +239,9 @@ async function fail(o) {
     if (reason) act(o, 'fail', { reason });
 }
 
-async function printStickers() {
-    error.value = '';
-    busy.value = 'print';
-    // Opened now, filled after the reply — a tab opened later is blocked as a popup.
-    const tab = window.open('', '_blank');
-    try {
-        const { data } = await api.post('/shahidar/stickers/print');
-        printed.value = data.data.printed;
-        if (tab) tab.location = data.data.url;
-        else window.location.assign(data.data.url);
-        message.value = data.message;
-        await load();
-    } catch (e) {
-        tab?.close();
-        error.value = errorMessage(e);
-    } finally {
-        busy.value = null;
-    }
-}
-
 onMounted(async () => {
     try {
         await load();
-        printed.value = (await api.get('/shahidar/stickers/printed')).data.data;
         lowBoxes.value = (await api.get('/shahidar/boxes')).data.data.low_count;
     } catch (e) {
         error.value = errorMessage(e);

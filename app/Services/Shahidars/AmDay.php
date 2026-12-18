@@ -154,7 +154,7 @@ class AmDay
         })->sortBy('name')->values();
 
         return [
-            'tomorrow_label' => 'কাল '.CookDay::dayName($tomorrow),
+            'tomorrow_label' => 'আগামীকাল '.CookDay::dayName($tomorrow),
             'tomorrow' => collect(CookDay::SLOTS)->map(fn (MealSlot $s) => [
                 'label' => $s->label(),
                 'boxes' => $customers->sum(fn (array $c) => collect($c['meals'])->where('meal_slot', $s->value)->where('coming', true)->count()),
