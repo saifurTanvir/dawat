@@ -14,7 +14,7 @@
                 <span class="shrink-0 rounded-full px-2 py-0.5 text-xs" :class="o.status === 'delivered' ? 'bg-leaf-soft text-leaf-deep' : ['cancelled', 'failed'].includes(o.status) ? 'bg-steel' : 'bg-turmeric-soft'">{{ o.status_label }}</span>
             </div>
             <p class="mt-0.5 text-base">{{ o.title || 'খাবার' }}</p>
-            <p class="text-muted">{{ o.kitchen }} · {{ o.kind }} · বক্স {{ o.code }} · {{ bn(o.plates) }} প্লেট · {{ taka(o.total_paisa) }}</p>
+            <p class="text-muted">{{ o.kitchen }} · {{ o.kind }} · বক্স {{ o.code }} · {{ bn(o.plates) }} প্লেট · <PriceTag :total="o.total_paisa" :full="o.full_paisa" :off="o.offer_paisa" inline /></p>
             <p v-if="o.reason" class="mt-1 text-muted">কারণ: {{ o.reason }}</p>
             <p v-if="o.delivered_at" class="mt-1">পৌঁছেছে {{ clockText(o.delivered_at) }}<template v-if="o.delivered_by"> · {{ o.delivered_by }}</template></p>
             <p v-if="o.payment" class="mt-0.5" :class="o.payment === 'বাকি' ? 'font-semibold text-chili' : 'text-muted'">টাকা: {{ o.payment }}</p>
@@ -44,6 +44,7 @@
 </template>
 
 <script setup>
+import PriceTag from '@/components/PriceTag.vue';
 import { onMounted, reactive, ref } from 'vue';
 import StarPicker from '@/components/StarPicker.vue';
 import { api, errorMessage } from '@/lib/api';

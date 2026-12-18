@@ -361,13 +361,13 @@ class ShahidarController extends Controller
             'meal_slot_label' => $o->meal_slot->label(),
             'title' => $o->title,
             'plates' => $o->plates,
-            'total_paisa' => $o->totalPaisa(),
+            ...$o->priceTag(), // F217: with the offer, if any
             'status' => $o->status->value,
             'status_label' => $o->cancelled_by === 'cook' ? 'আজ রান্না নেই' : $o->status->label(),
             'cancel_reason' => $o->cancel_reason,
             'ask_until' => $o->ask_until?->toIso8601String(),
             // F121: in the customer's price (delivery inside), like their limit.
-            'price_paisa' => intdiv($o->totalPaisa(), max(1, (int) $o->plates)), // F180: the box's own delivery
+            'price_paisa' => intdiv($o->totalPaisa(), max(1, (int) $o->plates)), // F180: the box's own delivery; F217-ok: per plate against their limit, the box's offer is in priceTag above
             'max_price_paisa' => $o->customer?->max_price_paisa,
             // F29: one-off feed orders are marked "একবারের".
             'kind' => $o->kind,

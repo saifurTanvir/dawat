@@ -72,6 +72,7 @@ class AmDay
                 'meal' => $o->meal_slot->label(),
                 'customer' => $o->recipient()?->name ?: 'গ্রাহক',
                 'amount_paisa' => $o->totalPaisa(),
+                'full_paisa' => $o->totalPaisa() + $o->offerOffPaisa(), 'offer_paisa' => $o->offerOffPaisa(), // F217
             ])->values(),
             'paid_cooks' => $paidCooks->map(fn (Settlement $s) => [
                 'id' => $s->id,

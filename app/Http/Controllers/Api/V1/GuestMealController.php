@@ -72,7 +72,7 @@ class GuestMealController extends Controller
                 'status_label' => GuestMeal::STATUS[$g->status],
                 'handled_note' => $g->handled_note,
                 'order_code' => $g->order?->code(),
-                'total_paisa' => $g->order?->totalPaisa(),
+                ...($g->order?->priceTag() ?? ['total_paisa' => null, 'full_paisa' => null, 'offer_paisa' => 0]), // F217
                 'can_cancel' => $g->isOpen(),
             ])->values()->all();
     }

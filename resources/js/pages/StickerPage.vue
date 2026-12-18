@@ -7,7 +7,7 @@
         <div v-else-if="info?.order" class="mt-4 rounded-[var(--radius-plate)] bg-plate p-5">
             <p class="text-sm text-muted">বক্স {{ info.order.code }} · {{ info.order.meal_slot_label }}</p>
             <p class="mt-1 text-lg font-semibold">{{ info.order.title || info.order.kitchen }}</p>
-            <p class="text-muted">{{ info.order.kitchen }} · {{ bn(info.order.plates) }} প্লেট · {{ taka(info.order.total_paisa) }}</p>
+            <p class="text-muted">{{ info.order.kitchen }} · {{ bn(info.order.plates) }} প্লেট · <PriceTag :total="info.order.total_paisa" :full="info.order.full_paisa" :off="info.order.offer_paisa" inline /></p>
             <p class="mt-3 font-semibold">{{ done ? 'পৌঁছেছে' : info.order.status_label }}</p>
 
             <button v-if="info.order.can_confirm && !done" type="button" class="btn-primary mt-4" :disabled="busy" @click="confirm">খাবার পেয়েছি</button>
@@ -57,6 +57,7 @@
 </template>
 
 <script setup>
+import PriceTag from '@/components/PriceTag.vue';
 import { onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { api, errorMessage } from '@/lib/api';

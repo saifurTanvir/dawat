@@ -58,7 +58,7 @@
                 <h2 class="font-semibold">আজকের খাবার</h2>
                 <div v-for="o in booking.today" :key="o.id" class="mt-3 border-t border-rule pt-3 first:border-0 first:pt-0">
                     <p class="font-semibold">{{ o.meal_slot_label }}<template v-if="o.title"> · {{ o.title }}</template></p>
-                    <p class="text-sm text-muted">বক্স {{ o.code }} · {{ bn(o.plates) }} প্লেট · {{ taka(o.total_paisa) }} · {{ o.status_label }}</p>
+                    <p class="text-sm text-muted">বক্স {{ o.code }} · {{ bn(o.plates) }} প্লেট · <PriceTag :total="o.total_paisa" :full="o.full_paisa" :off="o.offer_paisa" inline /> · {{ o.status_label }}</p>
                     <!-- F79: where the box sits at the office -->
                     <p v-if="o.spot" class="mt-1 inline-block rounded-lg border-2 border-leaf px-3 py-1 font-semibold text-leaf">অফিসে আপনার বক্স: {{ o.spot }}</p>
                     <BoxSteps :order="o" />
@@ -247,6 +247,7 @@
 </template>
 
 <script setup>
+import PriceTag from '@/components/PriceTag.vue';
 import AreaPicker from '@/components/AreaPicker.vue';
 import { ask } from '@/lib/ask';
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';

@@ -47,7 +47,7 @@
                     <p class="font-semibold">{{ g.when }} · {{ bn(g.plates) }} প্লেট</p>
                     <span class="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold" :class="tone(g.status)">{{ g.status_label }}</span>
                 </div>
-                <p v-if="g.order_code" class="mt-1 text-sm">বক্স {{ g.order_code }} · {{ taka(g.total_paisa) }}, নগদে দেবেন</p>
+                <p v-if="g.order_code" class="mt-1 text-sm">বক্স {{ g.order_code }} · <PriceTag :total="g.total_paisa" :full="g.full_paisa" :off="g.offer_paisa" inline />, নগদে দেবেন</p>
                 <p v-if="g.handled_note" class="mt-1 text-sm">{{ g.handled_note }}</p>
                 <button v-if="g.can_cancel" type="button" class="mt-1 text-sm text-chili underline" :disabled="busy" @click="cancel(g)">লাগবে না</button>
             </li>
@@ -57,6 +57,7 @@
 </template>
 
 <script setup>
+import PriceTag from '@/components/PriceTag.vue';
 import { reactive, ref } from 'vue';
 import { api, errorMessage } from '@/lib/api';
 import { bn } from '@/lib/bn';

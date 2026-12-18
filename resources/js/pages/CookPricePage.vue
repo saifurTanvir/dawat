@@ -5,6 +5,7 @@
         <h1 id="price-title" class="font-serif text-xl font-bold">দাম হিসাব</h1>
         <p class="text-sm text-muted">প্লেটে যা দেবেন বেছে নিন — বাজারদরে খরচ কত, কত দাম রাখলে ভালো, আর আপনার হাতে কত থাকবে, দেখে নিন।</p>
 
+        <div v-if="catalog?.offers?.length" class="mt-3"><p v-for="t in catalog.offers" :key="t" class="mb-3 rounded-xl border-2 border-leaf bg-leaf-soft p-3 text-sm font-semibold text-leaf-deep">🎁 অফার · {{ t }}</p><p class="-mt-2 mb-3 text-xs text-muted">অফারের দিনগুলোতে দাওয়াতের ফি নিচের হিসাবের চেয়ে কম কাটা হবে, তাই হাতে বেশি থাকবে।</p></div>
         <p v-if="error" class="error-text" role="alert">{{ error }}</p>
         <p v-if="loading" class="mt-6 text-muted">লোড হচ্ছে…</p>
 

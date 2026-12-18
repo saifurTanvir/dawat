@@ -45,6 +45,7 @@ class Sales
                     'open' => $group->whereIn('status', [OrderStatus::Booked, OrderStatus::Asking, OrderStatus::PickedUp])->count(),
                     'gross_paisa' => $gross,
                     'platform_fee_paisa' => $fee,
+                    'cook_offer_paisa' => (int) $viaDawat->sum('cook_offer_paisa'), // F217: fee let off by an offer
                     'delivery_cut_paisa' => $cut,
                     'earned_paisa' => $gross - $fee - $cut,
                     'cash_to_cook_paisa' => (int) $cooked->where('payment_method', 'cash_to_cook')->sum('food_paisa'),
@@ -63,6 +64,7 @@ class Sales
                 'plates' => (int) $rows->sum(fn ($r) => $r['regular_plates'] + $r['feed_plates']),
                 'gross_paisa' => (int) $rows->sum('gross_paisa'),
                 'platform_fee_paisa' => (int) $rows->sum('platform_fee_paisa'),
+                'cook_offer_paisa' => (int) $rows->sum('cook_offer_paisa'), // F217
                 'delivery_cut_paisa' => (int) $rows->sum('delivery_cut_paisa'),
                 // F56: the rules in force now, for the "how is this worked out" line.
                 'fees' => app(CookFees::class)->forApp($kitchen),

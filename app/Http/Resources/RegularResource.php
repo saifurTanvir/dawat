@@ -52,7 +52,7 @@ class RegularResource extends JsonResource
                 'meal_food' => $o->meal_slot->food(),
                 'title' => $o->title,
                 'plates' => $o->plates,
-                'total_paisa' => $o->totalPaisa(),
+                ...$o->priceTag(), // F217: with the offer, if any
                 'status' => $o->status->value,
                 'status_label' => $o->cancelled_by === 'cook' ? 'আজ রান্না নেই' : $o->status->label(),
                 'can_skip' => in_array($o->status, [OrderStatus::Booked, OrderStatus::Asking], true),

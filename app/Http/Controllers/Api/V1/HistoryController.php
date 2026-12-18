@@ -58,7 +58,7 @@ class HistoryController extends Controller
             'title' => $o->title,
             'kitchen' => $o->kitchen->display_name,
             'plates' => $o->plates,
-            'total_paisa' => $o->totalPaisa(),
+            ...$o->priceTag(), // F217: with the offer, if any
             'kind' => $o->isOneOff() ? 'ফিড থেকে' : 'নিয়মিত',
             'status' => $o->status->value,
             'status_label' => $o->cancelled_by === 'cook' ? 'আজ রান্না নেই' : $o->status->label(),

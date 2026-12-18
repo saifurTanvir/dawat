@@ -28,7 +28,7 @@
                             <p class="text-xs text-muted">পেয়েছেন {{ dayText(r.received_at) }}</p>
                             <button v-if="r.can_undo" type="button" class="mt-1 text-sm text-chili underline" @click="undo(r)">ভুল করে চেপেছি — ফেরান</button>
                         </div>
-                        <p class="shrink-0 font-bold">{{ r.amount }}</p>
+                        <p class="shrink-0 text-right font-bold"><PriceTag :total="r.amount_paisa" :full="r.amount_paisa - r.cook_offer_paisa" :off="r.cook_offer_paisa" :label="`দাওয়াতের ফি ${taka(r.cook_offer_paisa)} মাফ`" /></p>
                     </li>
                 </ul>
             </section>
@@ -37,6 +37,7 @@
 </template>
 
 <script setup>
+import PriceTag from '@/components/PriceTag.vue';
 import { onMounted, reactive, ref } from 'vue';
 import CookTabs from '@/components/CookTabs.vue';
 import { api, errorMessage } from '@/lib/api';

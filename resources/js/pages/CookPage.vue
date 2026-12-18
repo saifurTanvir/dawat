@@ -89,11 +89,12 @@
                     <ul v-if="slot.orders.length" class="mt-1 space-y-0.5 text-sm text-muted">
                         <li v-for="o in slot.orders" :key="o.code">
                             বক্স {{ o.code }} · {{ o.name }} · {{ bn(o.plates) }} প্লেট · {{ o.status_label }}
+                            <template v-if="o.can_hand"> · নেবেন <PriceTag :total="o.total_paisa" :full="o.full_paisa" :off="o.offer_paisa" inline /></template>
                             <span v-if="o.note" class="mt-0.5 block rounded-lg bg-turmeric-soft px-2 py-1 text-ink">ক্রেতা লিখেছেন: “{{ o.note }}”</span>
                             <span v-if="o.kind === 'oneoff'" class="ml-1 rounded-full bg-turmeric-soft px-2 text-xs text-ink">{{ o.receive === 'self' ? 'নিজে নেবেন' : 'একবারের' }}</span>
                             <span class="mt-0.5 flex flex-wrap gap-x-3">
                                 <a v-if="o.phone" :href="`tel:${o.phone}`" class="font-semibold text-leaf">ক্রেতাকে ফোন</a>
-                                <button v-if="o.can_hand" type="button" class="font-semibold text-leaf" :disabled="busy" @click="orderAct(o, 'handed', `${taka(o.total_paisa)} পেয়ে খাবার দিয়েছেন?`)">দিয়েছি</button>
+                                <button v-if="o.can_hand" type="button" class="font-semibold text-leaf" :disabled="busy" @click="orderAct(o, 'handed', `${taka(o.total_paisa)}${o.offer_paisa ? ` (অফারে ${taka(o.offer_paisa)} ছাড়)` : ''} পেয়ে খাবার দিয়েছেন?`)">দিয়েছি</button>
                                 <button v-if="o.can_decline" type="button" class="font-semibold text-chili" :disabled="busy" @click="orderAct(o, 'decline', 'এই অর্ডার দিতে পারছেন না? ক্রেতাকে জানানো হবে।')">দিতে পারছি না</button>
                             </span>
                         </li>
@@ -200,6 +201,7 @@
 </template>
 
 <script setup>
+import PriceTag from '@/components/PriceTag.vue';
 import { ask } from '@/lib/ask';
 import { LAUNCH_NOTICE } from '@/lib/contact';
 import { computed, onMounted, ref } from 'vue';

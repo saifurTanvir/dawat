@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\My;
 
 use App\Http\Controllers\Controller;
 use App\Services\Money\MealCalculator;
+use App\Services\Money\Offers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -13,7 +14,10 @@ class MealCalculatorController extends Controller
     /** GET /api/v1/my/meal-calculator */
     public function index(Request $request, MealCalculator $calc): JsonResponse
     {
-        return response()->json(['data' => $calc->catalog($request->user()->kitchen)]);
+        $kitchen = $request->user()->kitchen;
+
+        // F217: her running offers, so the page says her fee is let off on those days.
+        return response()->json(['data' => $calc->catalog($kitchen) + ['offers' => $kitchen ? Offers::cookBanners($kitchen) : []]]);
     }
 
     /** POST /api/v1/my/meal-calculator/quote */

@@ -105,7 +105,7 @@
                 </div>
                 <label v-if="drop.cash_paisa" class="mt-2 flex items-center gap-2 text-sm">
                     <input v-model="cash" type="checkbox" class="size-5 accent-leaf" />
-                    {{ taka(drop.cash_paisa) }} নগদ পেয়েছি
+                    {{ taka(drop.cash_paisa) }} নগদ পেয়েছি<span v-if="drop.cash_offer_paisa" class="text-xs font-semibold text-leaf-deep"> (🎁 অফারে {{ taka(drop.cash_offer_paisa) }} ছাড় বাদ দিয়ে)</span>
                 </label>
                 <button type="button" class="mt-2 text-sm font-semibold text-leaf" :disabled="busy" @click="deliver('')">কোড ছাড়া বুঝিয়ে দিয়েছি</button>
                 <p class="mt-1 text-xs text-muted">দায়িত্বপ্রাপ্ত লোক নিজে ব্যাগের QR স্ক্যান করেও বুঝে নিতে পারেন।</p>

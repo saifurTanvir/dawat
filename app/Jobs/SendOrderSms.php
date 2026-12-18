@@ -50,7 +50,8 @@ class SendOrderSms implements ShouldQueue
                 'slot' => $order->meal_slot->label(),
                 'title' => $order->title ?? '',
                 'plates' => Order::banglaDigits($order->plates),
-                'total' => Order::banglaDigits(intdiv($order->totalPaisa(), 100)),
+                // F217: the customer hears about an offer: "১৫০ (অফারে ৳১০০ ছাড়)"
+                'total' => Order::banglaDigits(intdiv($order->totalPaisa(), 100)).($this->to !== 'cook' && $order->offerOffPaisa() > 0 ? ' (অফারে ৳'.Order::banglaDigits(intdiv($order->offerOffPaisa(), 100)).' ছাড়)' : ''),
                 'box' => $order->code(),
                 'kitchen' => $order->kitchen->display_name,
                 // F121: the customer's price per plate, delivery inside (a held box has no delivery yet).

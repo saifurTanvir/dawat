@@ -33,6 +33,7 @@ class CustomerLedger
         return [
             'rows' => $rows->values(),
             'total_paisa' => (int) $rows->sum('amount_paisa'),
+            'offer_paisa' => (int) $rows->sum('offer_paisa'), // F217: the offers in this total
             'ready' => $rows->where('can_confirm', true)->count(),
         ];
     }
@@ -49,6 +50,7 @@ class CustomerLedger
                 'month' => $ym,
                 'label' => CookLedger::monthLabel($ym),
                 'total_paisa' => (int) $rs->sum('amount_paisa'),
+                'offer_paisa' => (int) $rs->sum('offer_paisa'), // F217
                 'rows' => $rs->values(),
             ])->values();
 
@@ -105,6 +107,9 @@ class CustomerLedger
             'plates' => (int) $o->plates,
             'amount_paisa' => $amount,
             'amount' => BnDate::taka($amount),
+            // F217: an offer shows as the old price struck through
+            'full_paisa' => $amount + $o->offerOffPaisa(),
+            'offer_paisa' => $o->offerOffPaisa(),
             'can_confirm' => $o->paid_at !== null && $o->customer_paid_at === null,
             'can_undo' => $o->customer_paid_at !== null && $o->customer_paid_at->gt(now()->subMinutes(self::UNDO_MINUTES)),
         ];

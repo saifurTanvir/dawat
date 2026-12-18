@@ -12,6 +12,7 @@
         </div>
 
         <template v-else-if="day">
+            <p v-for="t in day.offers || []" :key="t" class="mb-3 rounded-xl border-2 border-leaf bg-leaf-soft p-3 text-sm font-semibold text-leaf-deep">🎁 অফার · {{ t }}</p>
             <p v-if="message" class="mb-4 rounded-xl bg-leaf-soft p-3 text-sm" role="status">{{ message }}</p>
             <p v-if="error" class="error-text mb-4" role="alert">{{ error }}</p>
 
@@ -37,6 +38,7 @@
                     <template v-else>
                     <div class="px-3 py-2.5" :class="mealTone(s.meal_slot).head">
                         <h3 :id="`slot-${s.meal_slot}`" class="font-bold">{{ s.label }}</h3>
+                        <p v-if="s.cook_offer" class="text-sm font-semibold text-leaf-deep">🎁 অফার: {{ s.cook_offer }}<template v-if="s.cook_offer_paisa"> (+{{ taka(s.cook_offer_paisa) }})</template></p>
                         <p class="text-sm">{{ bn(s.people) }} জন গ্রাহক · {{ bn(s.plates) }} প্লেট</p>
                     </div>
                     <div class="px-3 pt-2 pb-3">
@@ -102,6 +104,7 @@
 
                 <!-- F162 (owner, 7 Dec): tomorrow's dish and price, the day before -->
                 <article v-for="s in day.tomorrow.serving ? day.tomorrow.slots || [] : []" :key="`t-${s.meal_slot}`" class="mt-4 border-t border-rule pt-4">
+                    <p v-if="s.cook_offer" class="mb-2 text-sm font-semibold text-leaf-deep">🎁 আগামীকাল {{ s.label }}: {{ s.cook_offer }}</p>
                     <MenuSlotForm
                         :slot="s"
                         :fees="day.fees"
@@ -176,6 +179,7 @@ import { api, errorMessage } from '@/lib/api';
 import { bn } from '@/lib/bn';
 import { clockText } from '@/lib/format';
 import { mealTone } from '@/lib/mealTone';
+import { taka } from '@/lib/format';
 import { ask } from '@/lib/ask';
 import { useAuthStore } from '@/stores/auth';
 import { useRouter } from 'vue-router';
