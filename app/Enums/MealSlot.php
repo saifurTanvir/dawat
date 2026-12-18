@@ -15,42 +15,42 @@ enum MealSlot: string implements HasLabel
     public function label(): string
     {
         return match ($this) {
-            self::Breakfast => 'সকালের নাস্তা',
+            self::Breakfast => 'সকালের নাশতা',
             self::Lunch => 'দুপুর',
-            self::Snack => 'বিকেলের নাস্তা',
+            self::Snack => 'বিকেলের নাশতা',
             self::Dinner => 'রাত',
         };
     }
 
-    /** "রাতের খাবার", "সকালের নাস্তা": for running text (not "রাত-এর খাবার"). */
+    /** "রাতের খাবার", "সকালের নাশতা": for running text (not "রাত-এর খাবার"). */
     public function food(): string
     {
         return match ($this) {
-            self::Breakfast => 'সকালের নাস্তা',
+            self::Breakfast => 'সকালের নাশতা',
             self::Lunch => 'দুপুরের খাবার',
-            self::Snack => 'বিকেলের নাস্তা',
+            self::Snack => 'বিকেলের নাশতা',
             self::Dinner => 'রাতের খাবার',
         };
     }
 
-    /** "রাতের", "দুপুরের", "সকালের নাস্তার": "of this meal". */
+    /** "রাতের", "দুপুরের", "সকালের নাশতার": "of this meal". */
     public function of(): string
     {
         return match ($this) {
-            self::Breakfast => 'সকালের নাস্তার',
+            self::Breakfast => 'সকালের নাশতার',
             self::Lunch => 'দুপুরের',
-            self::Snack => 'বিকেলের নাস্তার',
+            self::Snack => 'বিকেলের নাশতার',
             self::Dinner => 'রাতের',
         };
     }
 
-    /** "রাতে", "দুপুরে", "সকালের নাস্তায়": "at this meal". */
+    /** "রাতে", "দুপুরে", "সকালের নাশতায়": "at this meal". */
     public function at(): string
     {
         return match ($this) {
-            self::Breakfast => 'সকালের নাস্তায়',
+            self::Breakfast => 'সকালের নাশতায়',
             self::Lunch => 'দুপুরে',
-            self::Snack => 'বিকেলের নাস্তায়',
+            self::Snack => 'বিকেলের নাশতায়',
             self::Dinner => 'রাতে',
         };
     }

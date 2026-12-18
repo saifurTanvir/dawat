@@ -29,7 +29,7 @@ export default defineConfig({
             manifestFilename: 'manifest.webmanifest',
             includeAssets: [],
             manifest: {
-                name: 'দাওয়াত — পাড়ার ঘরের খাবার',
+                name: 'দাওয়াত — ঘরের রান্না, আপনার পাড়ায়',
                 short_name: 'দাওয়াত',
                 description: 'আশেপাশের গৃহিণীদের আজকের রান্না, কাছেরটা আগে।',
                 lang: 'bn',

@@ -4,7 +4,7 @@
         <p v-if="busy" class="text-muted">ঢোকানো হচ্ছে…</p>
         <template v-else-if="error">
             <p class="error-text" role="alert">{{ error }}</p>
-            <RouterLink :to="{ name: 'login' }" class="btn-primary mt-6">মোবাইল নম্বর দিয়ে ঢুকুন</RouterLink>
+            <RouterLink :to="{ name: 'login' }" class="btn-primary mt-6">মোবাইল নম্বর দিয়ে লগইন করুন</RouterLink>
         </template>
     </section>
 </template>

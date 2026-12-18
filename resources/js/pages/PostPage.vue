@@ -66,7 +66,7 @@
                         </button>
                     </form>
                     <RouterLink v-else :to="{ name: 'login', query: { next: route.fullPath } }" class="btn-quiet -ml-4 mt-3">
-                        কমেন্ট করতে মোবাইল নম্বর দিয়ে ঢুকুন
+                        কমেন্ট করতে মোবাইল নম্বর দিয়ে লগইন করুন
                     </RouterLink>
                 </template>
             </section>

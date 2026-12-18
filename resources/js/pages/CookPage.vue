@@ -11,7 +11,7 @@
         <!-- F168: applied without an SMS code -->
         <div v-else-if="applied" class="mt-4 rounded-[var(--radius-plate)] border-2 border-leaf bg-plate p-5" role="status">
             <p class="text-lg font-semibold text-leaf-deep">✅ {{ applied }}</p>
-            <p class="mt-2 text-sm text-muted">অনুমোদনের পর অ্যাপে আপনার রান্নাঘর দেখতে ওপরের "ঢুকুন" চেপে এই নম্বর দিয়ে ঢুকবেন — তখন একবার SMS-এ কোড আসবে।</p>
+            <p class="mt-2 text-sm text-muted">অনুমোদনের পর অ্যাপে আপনার রান্নাঘর দেখতে ওপরের "লগইন করুন" চেপে এই নম্বর দিয়ে লগইন করবেন — তখন একবার SMS-এ কোড আসবে।</p>
             <RouterLink to="/" class="btn-quiet -ml-4 mt-2">হোমে ফিরুন</RouterLink>
         </div>
 

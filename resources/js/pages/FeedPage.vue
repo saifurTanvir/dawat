@@ -35,15 +35,15 @@
 
         <!-- First visit: choose how to find food -->
         <div v-if="!feed.mode || choosing" class="mt-6 rounded-[var(--radius-plate)] bg-plate p-5">
-            <p class="font-semibold">কোথাকার খাবার দেখবেন?</p>
+            <p class="font-semibold">কোন এলাকার খাবার দেখতে চান?</p>
             <button ref="locateButton" type="button" class="btn-primary mt-4" :disabled="locating" @click="useMyLocation">
-                {{ locating ? 'লোকেশন খোঁজা হচ্ছে…' : 'আমার কাছের খাবার দেখুন' }}
+                {{ locating ? 'লোকেশন খোঁজা হচ্ছে…' : 'আমার আশপাশের খাবার দেখুন' }}
             </button>
-            <p class="mt-2 text-sm text-muted">আপনার লোকেশন শুধু দূরত্ব হিসাব করতে লাগে, কোথাও সংরক্ষণ হয় না।</p>
+            <p class="mt-2 text-sm text-muted">কাছের খাবারের দূরত্ব জানতে আপনার লোকেশন ব্যবহার করা হয়। এটি সংরক্ষণ করা হয় না।</p>
             <p v-if="locateError" class="error-text" role="alert">{{ locateError }}</p>
 
-            <label for="area" class="mt-6 mb-2 block font-semibold">অথবা এলাকা বেছে নিন</label>
-            <AreaPicker id="area" :model-value="feed.areaSlug ?? null" :areas="areas" value-key="slug" placeholder="এলাকা" @update:model-value="pickArea" />
+            <label for="area" class="mt-6 mb-2 block font-semibold">অথবা নিজেই এলাকা বেছে নিন</label>
+            <AreaPicker id="area" :model-value="feed.areaSlug ?? null" :areas="areas" value-key="slug" placeholder="এলাকা বেছে নিন" @update:model-value="pickArea" />
         </div>
 
         <template v-else>
@@ -115,12 +115,12 @@
         <div v-if="showInstallCard" class="mt-10 flex items-center gap-3 rounded-[var(--radius-plate)] bg-leaf-soft p-4">
             <img src="/icons/icon-192.png" alt="" width="48" height="48" class="size-12 rounded-xl" />
             <div class="flex-1">
-                <p class="font-semibold">দাওয়াত অ্যাপ ফোনে রাখুন</p>
-                <p class="text-sm text-muted">হোম স্ক্রিন থেকে এক চাপে খুলবে।</p>
+                <p class="font-semibold">ফোনে দাওয়াত অ্যাপ রাখুন</p>
+                <p class="text-sm text-muted">ফোনের হোম স্ক্রিন থেকে এক ট্যাপেই দাওয়াত খুলুন।</p>
             </div>
-            <button v-if="install.canPrompt" type="button" class="btn-primary w-auto px-4" @click="promptInstall">ইনস্টল</button>
+            <button v-if="install.canPrompt" type="button" class="btn-primary w-auto px-4" @click="promptInstall">ইনস্টল করুন</button>
             <RouterLink v-else to="/app" class="btn-primary w-auto px-4">কীভাবে</RouterLink>
-            <button type="button" class="-mr-2 grid size-10 place-items-center text-muted" aria-label="আর দেখাবেন না" @click="hideInstallCard">✕</button>
+            <button type="button" class="-mr-2 grid size-10 place-items-center text-muted" aria-label="বন্ধ করুন" @click="hideInstallCard">✕</button>
         </div>
 
         <CookedLately />
@@ -142,7 +142,7 @@
         <footer class="mt-10 border-t border-rule pt-6 text-sm text-muted">
             <template v-if="areas.length">
                 <!-- Owner, 8 Dec: where Dawat runs is said once, here — the list, then what to do if yours is not on it. -->
-                <p id="where-live" class="scroll-mt-20 font-semibold text-ink">দাওয়াত কোথায় চালু</p>
+                <p id="where-live" class="scroll-mt-20 font-semibold text-ink">যেসব এলাকায় দাওয়াত চালু আছে</p>
                 <template v-if="servingAreas.length">
                     <ul class="mt-1 flex flex-wrap gap-x-4 gap-y-1">
                         <li v-for="a in servingAreas" :key="a.slug">
@@ -152,7 +152,7 @@
                 </template>
                 <p class="mt-2">{{ LAUNCH_TAIL }}</p>
                 <details class="mt-3">
-                    <summary class="cursor-pointer">যেসব এলাকায় শিগগিরই আসছি ({{ bn(soonAreas.length) }}টা)</summary>
+                    <summary class="cursor-pointer">শিগগিরই চালু হবে যেসব এলাকায় ({{ bn(soonAreas.length) }}টি)</summary>
                     <ul class="mt-2 flex flex-wrap gap-x-4 gap-y-1">
                         <li v-for="a in soonAreas" :key="a.slug">
                             <a :href="`/area/${a.slug}`" class="text-leaf underline-offset-2 hover:underline">{{ a.name }}</a>
@@ -162,15 +162,15 @@
             </template>
             <ul class="mt-5 flex flex-wrap gap-x-4 gap-y-1">
                 <li v-if="!install.standalone"><RouterLink to="/app" class="text-leaf underline-offset-2 hover:underline">📲 অ্যাপ ইনস্টল করুন</RouterLink></li>
-                <li><a href="/lunch" class="text-leaf underline-offset-2 hover:underline">প্রতিদিনের লাঞ্চ</a></li>
-                <li><a href="/rannaghor" class="text-leaf underline-offset-2 hover:underline">গৃহিণীদের জন্য</a></li>
+                <li><a href="/lunch" class="text-leaf underline-offset-2 hover:underline">প্রতিদিনের দুপুরের খাবার</a></li>
+                <li><a href="/rannaghor" class="text-leaf underline-offset-2 hover:underline">রান্না করে আয় করুন</a></li>
                 <li><RouterLink to="/join/area-manager" class="text-leaf underline-offset-2 hover:underline">এলাকা ম্যানেজার হতে চাই</RouterLink></li>
                 <li><a href="/about" class="text-leaf underline-offset-2 hover:underline">দাওয়াত সম্পর্কে</a></li>
                 <li><a :href="CONTACT.facebook" class="text-leaf underline-offset-2 hover:underline" rel="noopener">ফেসবুক গ্রুপ</a></li>
             </ul>
             <!-- F33: the same contact as the join popup, for anyone who closed it. -->
             <p class="mt-5">
-                যোগ দিতে বা জানতে: <a :href="`tel:${CONTACT.phoneIntl}`" class="font-semibold text-ink">{{ bn(CONTACT.phone) }}</a>
+                যোগ দিতে বা আরও জানতে যোগাযোগ করুন: <a :href="`tel:${CONTACT.phoneIntl}`" class="font-semibold text-ink">{{ bn(CONTACT.phone) }}</a>
                 · <a :href="CONTACT.whatsapp" target="_blank" rel="noopener" class="text-leaf underline-offset-2 hover:underline">হোয়াটসঅ্যাপ</a>
                 · <a :href="`mailto:${CONTACT.email}`" class="text-leaf underline-offset-2 hover:underline">{{ CONTACT.email }}</a>
             </p>
@@ -222,9 +222,9 @@ const radiusOptions = [
 ];
 const mealOptions = [
     { value: '', label: 'সব বেলা' },
-    { value: 'breakfast', label: 'সকালের নাস্তা' },
+    { value: 'breakfast', label: 'সকালের নাশতা' },
     { value: 'lunch', label: 'দুপুর' },
-    { value: 'snack', label: 'বিকেলের নাস্তা' },
+    { value: 'snack', label: 'বিকেলের নাশতা' },
     { value: 'dinner', label: 'রাত' },
 ];
 
@@ -265,7 +265,7 @@ const whereCenter = computed(() => (feed.mode === 'location' ? feed.position : a
 const placeLabel = computed(() => {
     if (feed.mode === 'location') return nearArea.value ? `আপনার আশেপাশে (${nearArea.value}), কাছেরটা আগে` : 'আপনার আশেপাশে, কাছেরটা আগে';
     if (feed.mode === 'area') return `${placeOf(areaName.value || 'এলাকা')} আশেপাশে, কাছেরটা আগে`;
-    return 'আশেপাশের গৃহিণীদের আজকের রান্না';
+    return 'আপনার আশপাশে আজ কী রান্না হয়েছে, দেখে নিন।';
 });
 
 const widerRadius = computed(() => {

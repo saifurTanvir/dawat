@@ -192,7 +192,7 @@ const readyNote = ref('');
 const offFor = ref(null);
 const offReason = ref('');
 const menuForm = ref(null);
-const slotLabels = { breakfast: 'সকালের নাস্তা', lunch: 'দুপুর', snack: 'বিকেলের নাস্তা', dinner: 'রাত' };
+const slotLabels = { breakfast: 'সকালের নাশতা', lunch: 'দুপুর', snack: 'বিকেলের নাশতা', dinner: 'রাত' };
 const days = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহস্পতি', 'শুক্র', 'শনি'];
 
 async function load() {

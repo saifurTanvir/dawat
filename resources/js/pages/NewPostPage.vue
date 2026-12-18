@@ -206,9 +206,9 @@ const steps = ['ছবি', 'খাবার ও দাম', 'বৈশিষ্
 const maxPhotos = 4;
 const hourOptions = [1, 2, 3, 4, 6];
 const mealSlots = [
-    { value: 'breakfast', label: 'সকালের নাস্তা' },
+    { value: 'breakfast', label: 'সকালের নাশতা' },
     { value: 'lunch', label: 'দুপুর' },
-    { value: 'snack', label: 'বিকেলের নাস্তা' },
+    { value: 'snack', label: 'বিকেলের নাশতা' },
     { value: 'dinner', label: 'রাত' },
 ];
 const tagTypes = [

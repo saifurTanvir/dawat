@@ -37,9 +37,9 @@ class PeopleImporter
     ];
 
     private const MEAL_WORDS = [
-        'breakfast' => ['সকাল', 'সকালের নাস্তা', 'নাস্তা', 'breakfast', 'morning'],
+        'breakfast' => ['সকাল', 'সকালের নাস্তা', 'নাস্তা', 'সকালের নাশতা', 'নাশতা', 'breakfast', 'morning'],
         'lunch' => ['দুপুর', 'দুপুরের খাবার', 'লাঞ্চ', 'lunch', 'noon'],
-        'snack' => ['বিকেল', 'বিকাল', 'বিকেলের নাস্তা', 'snack', 'evening'],
+        'snack' => ['বিকেল', 'বিকাল', 'বিকেলের নাস্তা', 'বিকেলের নাশতা', 'snack', 'evening'],
         'dinner' => ['রাত', 'রাতের খাবার', 'ডিনার', 'dinner', 'night'],
     ];
 
