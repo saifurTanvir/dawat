@@ -24,6 +24,8 @@ Schedule::command('orders:expire-asks')->everyMinute()->withoutOverlapping();
 
 // F39: weekly bills on Saturday, monthly on the 1st, early morning in Dhaka.
 Schedule::command('bills:issue')->dailyAt('07:10')->timezone('Asia/Dhaka')->withoutOverlapping();
+// F221 (owner, 18 Dec): the day's account closes at 10pm; Saturday also the week, the last night also the month.
+Schedule::command('money:close')->dailyAt('22:00')->timezone('Asia/Dhaka')->withoutOverlapping();
 
 // F43: cooks' daily menus post themselves at their time.
 Schedule::command('posts:daily-menus')->everyMinute()->withoutOverlapping();

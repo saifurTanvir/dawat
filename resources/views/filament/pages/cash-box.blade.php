@@ -4,7 +4,7 @@
     <style>.dawat-cash th, .dawat-cash td { padding: 6px 10px 6px 0; text-align: left; } .dawat-cash .r { text-align: right; } .dawat-cash tbody tr { border-top: 1px solid rgb(229 231 235); } .dawat-cash .muted { color: rgb(107 114 128); }</style>
     {{-- F220 (owner, 18 Dec): Dawat's own cash and bKash. --}}
     <div class="flex flex-wrap gap-2">
-        @foreach (['today' => 'আজ', 'week' => 'এই সপ্তাহ (শনি থেকে)', 'month' => 'এই মাস'] as $key => $label)
+        @foreach (['today' => 'আজ', 'week' => 'এই সপ্তাহ (রবি থেকে)', 'month' => 'এই মাস'] as $key => $label)
             <x-filament::button :color="$period === $key ? 'primary' : 'gray'" size="sm" wire:click="$set('period', '{{ $key }}')">{{ $label }}</x-filament::button>
         @endforeach
     </div>
