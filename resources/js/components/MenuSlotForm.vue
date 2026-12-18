@@ -132,7 +132,8 @@ const share = computed(() => {
     const food = taka * 100;
     const platform = Math.min(food, cut(props.fees?.platform, food));
     const delivery = Math.min(food - platform, cut(props.fees?.delivery, food));
-    return { cook: Math.round(food - platform - delivery) / 100, fee: Math.round(platform + delivery) / 100 };
+    const box = Math.min(food - platform - delivery, cut(props.fees?.box, food)); // F215
+    return { cook: Math.round(food - platform - delivery - box) / 100, fee: Math.round(platform + delivery + box) / 100 };
 });
 
 const platesOk = computed(() => !props.platesField || (Number.isInteger(plates.value) && plates.value >= props.platesField.min && plates.value <= props.platesField.max));

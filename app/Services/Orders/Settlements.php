@@ -51,7 +51,7 @@ class Settlements
     {
         // Self-pickup boxes were paid to the cook directly (F29).
         $rows = Order::whereIn('status', self::COOKED)->whereNull('cook_settlement_id')->where('payment_method', '!=', 'cash_to_cook')
-            ->selectRaw('kitchen_id, COUNT(*) AS n, SUM(food_paisa) AS gross, SUM(platform_fee_paisa) AS fee, SUM(cook_delivery_paisa) AS cut, MIN(service_date) AS d0, MAX(service_date) AS d1')
+            ->selectRaw('kitchen_id, COUNT(*) AS n, SUM(food_paisa) AS gross, SUM(platform_fee_paisa) AS fee, SUM(cook_delivery_paisa) AS cut, SUM(box_cook_paisa) AS box, MIN(service_date) AS d0, MAX(service_date) AS d1')
             ->groupBy('kitchen_id')->get();
         $kitchens = Kitchen::whereIn('id', $rows->pluck('kitchen_id'))->with('user')->get()->keyBy('id');
 
@@ -66,7 +66,8 @@ class Settlements
                 'gross' => $gross,
                 'commission' => $commission,
                 'delivery' => $delivery,
-                'payable' => $gross - $commission - $delivery,
+                'box' => (int) $r->box,
+                'payable' => $gross - $commission - $delivery - (int) $r->box,
                 'from' => (string) $r->d0,
                 'to' => (string) $r->d1,
             ];
@@ -125,7 +126,7 @@ class Settlements
 
         return [
             'orders' => $orders->count(),
-            'payable' => (int) $orders->sum('food_paisa') - (int) $orders->sum('platform_fee_paisa') - (int) $orders->sum('cook_delivery_paisa'),
+            'payable' => (int) $orders->sum('food_paisa') - (int) $orders->sum('platform_fee_paisa') - (int) $orders->sum('cook_delivery_paisa') - (int) $orders->sum('box_cook_paisa'),
             'from' => $orders->min('service_date')?->toDateString(),
             'to' => $orders->max('service_date')?->toDateString(),
         ];
@@ -163,6 +164,7 @@ class Settlements
             $gross = (int) $orders->sum('food_paisa');
             $commission = (int) $orders->sum('platform_fee_paisa');
             $delivery = (int) $orders->sum('cook_delivery_paisa');
+            $box = (int) $orders->sum('box_cook_paisa'); // F215
 
             $settlement = Settlement::create([
                 'kind' => 'cook',
@@ -171,7 +173,8 @@ class Settlements
                 'gross_paisa' => $gross,
                 'commission_paisa' => $commission,
                 'delivery_paisa' => $delivery,
-                'amount_paisa' => $gross - $commission - $delivery,
+                'box_paisa' => $box,
+                'amount_paisa' => $gross - $commission - $delivery - $box,
                 'from_date' => $orders->min('service_date'),
                 'to_date' => $orders->max('service_date'),
                 'note' => $note,

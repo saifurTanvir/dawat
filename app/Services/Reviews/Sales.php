@@ -30,7 +30,7 @@ class Sales
                 $gross = (int) $viaDawat->sum('food_paisa');
                 // F56: fees fixed on each box.
                 $fee = (int) $viaDawat->sum('platform_fee_paisa');
-                $cut = (int) $viaDawat->sum('cook_delivery_paisa');
+                $cut = (int) $viaDawat->sum('cook_delivery_paisa') + (int) $viaDawat->sum('box_cook_paisa'); // F215: her box share with the delivery cut
 
                 return [
                     'date' => $first->service_date->toDateString(),

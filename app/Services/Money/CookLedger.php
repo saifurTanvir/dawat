@@ -89,6 +89,7 @@ class CookLedger
             $food = (int) $order->food_paisa;
             $fee = (int) $order->platform_fee_paisa;
             $delivery = (int) $order->cook_delivery_paisa;
+            $box = (int) $order->box_cook_paisa; // F215
             $s = Settlement::create([
                 'kind' => 'cook',
                 'kitchen_id' => $kitchen->id,
@@ -96,7 +97,8 @@ class CookLedger
                 'gross_paisa' => $food,
                 'commission_paisa' => $fee,
                 'delivery_paisa' => $delivery,
-                'amount_paisa' => $food - $fee - $delivery,
+                'box_paisa' => $box,
+                'amount_paisa' => $food - $fee - $delivery - $box,
                 'from_date' => $order->service_date,
                 'to_date' => $order->service_date,
                 'note' => self::NOTE,
@@ -165,7 +167,7 @@ class CookLedger
     private function line(Order $o): array
     {
         $date = Carbon::parse($o->service_date)->toDateString();
-        $amount = (int) $o->food_paisa - (int) $o->platform_fee_paisa - (int) $o->cook_delivery_paisa;
+        $amount = (int) $o->food_paisa - (int) $o->platform_fee_paisa - (int) $o->cook_delivery_paisa - (int) $o->box_cook_paisa;
         $paid = $o->cook_settlement_id ? $o->cookSettlement : null;
 
         return [
@@ -176,7 +178,7 @@ class CookLedger
             'dish' => $o->post?->title ?: 'ঘরের খাবার',
             'plates' => (int) $o->plates,
             'price_paisa' => (int) $o->food_paisa,
-            'fee_paisa' => (int) $o->platform_fee_paisa + (int) $o->cook_delivery_paisa,
+            'fee_paisa' => (int) $o->platform_fee_paisa + (int) $o->cook_delivery_paisa + (int) $o->box_cook_paisa,
             'amount_paisa' => $amount,
             'amount' => BnDate::taka($amount),
             // Already paid by an area manager / the team and waiting for her "পেয়েছি".

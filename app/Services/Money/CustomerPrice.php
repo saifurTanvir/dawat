@@ -31,7 +31,7 @@ final class CustomerPrice
     /** What a customer pays for one delivered plate at this cook's price. */
     public static function plate(int $cookPaisa, ?Area $area): int
     {
-        return $cookPaisa + self::delivery($area);
+        return $cookPaisa + self::delivery($area) + BoxCost::customerPerPlate(); // F215
     }
 
     /**
@@ -44,7 +44,7 @@ final class CustomerPrice
     {
         $trip = $customer->company_id ? app(OfficeTrips::class)->forecast($customer, $date, $slot) : null;
 
-        return ['paisa' => $cookPaisa + ($trip ?? self::deliveryFor($customer)), 'estimate' => $trip !== null];
+        return ['paisa' => $cookPaisa + ($trip ?? self::deliveryFor($customer)) + BoxCost::customerPerPlate(), 'estimate' => $trip !== null];
     }
 
     /**
@@ -72,7 +72,7 @@ final class CustomerPrice
     /** F180: the highest cook price within this customer's "most per plate". */
     public static function cookCeilingFor(?int $maxPaisa, Customer $customer, ?Kitchen $kitchen = null): ?int
     {
-        return $maxPaisa === null ? null : $maxPaisa - self::deliveryFor($customer, $kitchen);
+        return $maxPaisa === null ? null : $maxPaisa - self::deliveryFor($customer, $kitchen) - BoxCost::customerPerPlate();
     }
 
     /**
@@ -81,7 +81,7 @@ final class CustomerPrice
      */
     public static function post(Post $post, ?GeoPoint $door = null, bool $exact = false): int
     {
-        return (int) $post->price_paisa + app(HomeTrips::class)->fee($post->kitchen, $door, 1, $exact);
+        return (int) $post->price_paisa + app(HomeTrips::class)->fee($post->kitchen, $door, 1, $exact) + BoxCost::customerPerPlate();
     }
 
     /**
@@ -90,6 +90,6 @@ final class CustomerPrice
      */
     public static function cookCeiling(?int $maxPaisa, ?Area $area): ?int
     {
-        return $maxPaisa === null ? null : $maxPaisa - self::delivery($area);
+        return $maxPaisa === null ? null : $maxPaisa - self::delivery($area) - BoxCost::customerPerPlate();
     }
 }
