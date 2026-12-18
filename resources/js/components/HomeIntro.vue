@@ -2,32 +2,32 @@
     <!-- F52, compact: a visitor who already picked a place gets the same three ways in, then their food. -->
     <section v-if="compact" aria-labelledby="home-title" class="pt-1">
         <h1 id="home-title" class="font-serif text-xl leading-snug font-bold text-leaf-deep">
-            পাড়ার গৃহিণীদের ঘরের রান্না — খান, রোজ নিন, বা রেঁধে আয় করুন
+            পাড়ার ঘরোয়া খাবার খান, রান্না করে আয় করুন
         </h1>
         <nav aria-label="শুরু করুন" class="mt-3 grid grid-cols-2 gap-2">
             <RouterLink to="/regular" :class="[TILE, 'ring-2 ring-turmeric']">
                 <span :class="[ICON, 'bg-leaf-soft text-leaf']"><svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2" /></svg></span>
-                রোজ দুপুরের লাঞ্চ নিন
+                প্রতিদিনের দুপুরের খাবার বুক করুন
             </RouterLink>
             <RouterLink v-if="auth.isSignedIn" to="/cook" :class="[TILE, 'ring-2 ring-turmeric']">
                 <span :class="[ICON, 'bg-turmeric-soft text-leaf-deep']"><svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13h16a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6Z" /><path d="M12 9V6M8 9V7M16 9V7M2 13h20" /></svg></span>
-                রান্না করে আয় করুন
+                ঘরের রান্না বিক্রি করুন
             </RouterLink>
             <a v-else href="/rannaghor" :class="[TILE, 'ring-2 ring-turmeric']">
                 <span :class="[ICON, 'bg-turmeric-soft text-leaf-deep']"><svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13h16a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6Z" /><path d="M12 9V6M8 9V7M16 9V7M2 13h20" /></svg></span>
-                রান্না করে আয় করুন
+                ঘরের রান্না বিক্রি করুন
             </a>
             <a href="#feed-title" :class="TILE" @click.prevent="$emit('find-food')">
                 <span :class="[ICON, 'bg-leaf-soft text-leaf']"><svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="4" /></svg></span>
-                আজকের খাবার কিনুন
+                আজকের খাবার অর্ডার করুন
             </a>
             <RouterLink to="/join/area-manager" :class="TILE">
                 <span :class="[ICON, 'bg-turmeric-soft text-leaf-deep']"><svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="16.5" r="3.5" /><circle cx="18.5" cy="16.5" r="3.5" /><path d="M5.5 16.5L9 9h6l3.5 7.5M9 9l3 7.5h-6.5M14 5h2.5L15 9" /></svg></span>
-                <span>এলাকা ম্যানেজার হয়ে আয় করুন<span class="block text-xs font-normal text-muted">মাসে {{ incomeShort }}</span></span>
+                <span>এলাকা ম্যানেজার হিসেবে কাজ করুন<span class="block text-xs font-normal text-muted">মাসে {{ incomeShort }}</span></span>
             </RouterLink>
         </nav>
         <details class="mt-2 text-[0.9375rem]">
-            <summary class="cursor-pointer py-2 font-semibold text-leaf">কীভাবে চলে?</summary>
+            <summary class="cursor-pointer py-2 font-semibold text-leaf">দাওয়াত কীভাবে কাজ করে?</summary>
             <ol class="mt-1 space-y-2 leading-relaxed">
                 <li v-for="(step, i) in steps" :key="i" class="flex gap-2.5">
                     <span class="grid size-7 shrink-0 place-items-center rounded-full bg-leaf-soft font-bold">{{ bn(i + 1) }}</span>
@@ -40,11 +40,11 @@
     <!-- F52: the first screen for a new visitor: what Dawat is, and three ways in. -->
     <section v-else aria-labelledby="home-title" class="pt-1">
         <h1 id="home-title" class="font-serif text-[1.625rem] leading-snug font-bold text-leaf-deep">
-            পাড়ার গৃহিণীদের ঘরের রান্না — খান, রোজ নিন, বা রেঁধে আয় করুন
+            পাড়ার ঘরোয়া খাবার খান, রান্না করে আয় করুন
         </h1>
         <p class="mt-2 text-muted">
-            আপনি কী করতে এসেছেন?
-            <a v-if="servingNames" href="#where-live" class="font-semibold text-leaf underline-offset-2 hover:underline">কোন কোন এলাকায় চালু ↓</a>
+            আপনি কী করতে চান?
+            <a v-if="servingNames" href="#where-live" class="font-semibold text-leaf underline-offset-2 hover:underline">কোন কোন এলাকায় সেবা পাবেন? ↓</a>
         </p>
 
         <nav aria-label="শুরু করুন" class="mt-4 space-y-2.5">
@@ -54,8 +54,8 @@
                     <svg viewBox="0 0 24 24" class="size-9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2" /></svg>
                 </span>
                 <span class="flex-1">
-                    <strong class="block text-[1.0625rem]">রোজ দুপুরের লাঞ্চ নিন</strong>
-                    <span class="block text-sm text-muted">একবার বুক করুন, রোজ নিজে থেকে আসবে। টাকা সপ্তাহে বা মাসে।</span>
+                    <strong class="block text-[1.0625rem]">প্রতিদিনের দুপুরের খাবার বুক করুন</strong>
+                    <span class="block text-sm text-muted">একবার বুক করলেই প্রতিদিন খাবার পাবেন। টাকা দিন খাবার হাতে পেয়ে, বা চাইলে সপ্তাহে/মাসে একবারে।</span>
                 </span>
                 <Chevron />
             </RouterLink>
@@ -65,8 +65,8 @@
                     <svg viewBox="0 0 24 24" class="size-9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13h16a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6Z" /><path d="M12 9V6M8 9V7M16 9V7M2 13h20" /></svg>
                 </span>
                 <span class="flex-1">
-                    <strong class="block text-[1.0625rem]">রান্না করে আয় করুন</strong>
-                    <span class="block text-sm text-muted">গৃহিণীদের জন্য — পরিবারের রান্না থেকে কয়েক প্লেট বিক্রি</span>
+                    <strong class="block text-[1.0625rem]">ঘরের রান্না বিক্রি করুন</strong>
+                    <span class="block text-sm text-muted">পরিবারের জন্য রান্নার পাশাপাশি একটু বেশি রান্না করে পাড়ায় বিক্রি করুন।</span>
                 </span>
                 <Chevron />
             </component>
@@ -77,7 +77,7 @@
                     <svg viewBox="0 0 24 24" class="size-9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="4" /></svg>
                 </span>
                 <span class="flex-1">
-                    <strong class="block text-[1.0625rem]">আজকের খাবার কিনুন</strong>
+                    <strong class="block text-[1.0625rem]">আজকের খাবার অর্ডার করুন</strong>
                     <span class="block text-sm text-muted">{{ todayLine }}</span>
                 </span>
                 <Chevron />
@@ -89,9 +89,9 @@
                     <svg viewBox="0 0 24 24" class="size-9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="16.5" r="3.5" /><circle cx="18.5" cy="16.5" r="3.5" /><path d="M5.5 16.5L9 9h6l3.5 7.5M9 9l3 7.5h-6.5M14 5h2.5L15 9" /></svg>
                 </span>
                 <span class="flex-1">
-                    <strong class="block text-[1.0625rem]">এলাকা ম্যানেজার হয়ে আয় করুন</strong>
-                    <span class="block font-semibold text-leaf">মাসে {{ incomeText }} পর্যন্ত আয়ের সুযোগ</span>
-                    <span class="block text-sm text-muted">নিজের পাড়ায় খাবার পৌঁছে দিন · পুরুষ-মহিলা সবাই</span>
+                    <strong class="block text-[1.0625rem]">এলাকা ম্যানেজার হিসেবে কাজ করুন</strong>
+                    <span class="block font-semibold text-leaf">মাসে {{ incomeText }} আয়ের সুযোগ</span>
+                    <span class="block text-sm text-muted">নিজের এলাকায় খাবার সংগ্রহ করে পৌঁছে দিন। নারী-পুরুষ সবাই আবেদন করতে পারবেন।</span>
                 </span>
                 <Chevron />
             </RouterLink>
@@ -102,13 +102,13 @@
         </ul>
 
         <div v-if="samples.length" class="mt-6">
-            <h2 class="text-lg font-bold">{{ hasToday ? 'আজ যা রান্না হয়েছে' : 'সম্প্রতি যা রান্না হয়েছে' }}</h2>
+            <h2 class="text-lg font-bold">{{ hasToday ? 'আজ যা রান্না হয়েছে' : 'সাম্প্রতিক ঘরোয়া খাবার' }}</h2>
             <ul class="-mx-4 mt-2 flex gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
                 <li v-for="(s, i) in samples" :key="i" class="w-40 shrink-0 overflow-hidden rounded-2xl bg-plate">
                     <component :is="s.id ? RouterLink : 'div'" v-bind="s.id ? { to: `/p/${s.id}` } : {}" class="block">
                         <img :src="s.image_url" :alt="s.title" class="h-24 w-full bg-leaf-soft object-cover" @error="broken.add(s.image_url)" loading="lazy" decoding="async" />
                         <div class="px-2.5 py-2">
-                            <p class="truncate text-sm font-bold">{{ s.title }}</p>
+                            <p class="truncate text-sm font-bold">{{ tidy(s.title) }}</p>
                             <p class="truncate text-xs text-muted">
                                 {{ taka(s.price_paisa) }}<template v-if="s.area"> · {{ s.area }}</template>
                             </p>
@@ -120,7 +120,7 @@
         </div>
 
         <div class="mt-7">
-            <h2 class="text-lg font-bold">কীভাবে চলে</h2>
+            <h2 class="text-lg font-bold">দাওয়াত কীভাবে কাজ করে?</h2>
             <ol class="mt-2 space-y-2.5 text-[0.9375rem] leading-relaxed">
                 <li v-for="(step, i) in steps" :key="i" class="flex gap-2.5">
                     <span class="grid size-7 shrink-0 place-items-center rounded-full bg-leaf-soft font-bold">{{ bn(i + 1) }}</span>
@@ -172,7 +172,7 @@ const doorPhoto = computed(() => samples.value[0]?.image_url ?? null);
 const todayLine = computed(() => {
     const t = summary.value?.today;
     if (t?.count) return `আশেপাশে আজ ${bn(t.count)}টা রান্না, ${taka(t.min_price_paisa)} থেকে`;
-    return 'আশেপাশের গৃহিণীদের আজকের রান্না দেখুন';
+    return 'আপনার আশপাশে আজ কী রান্না হয়েছে, দেখে পছন্দের খাবার অর্ডার করুন।';
 });
 
 // F53: the shahidar offer, in taka a month (config dawat.shahidar.income).
@@ -185,16 +185,19 @@ const trust = computed(() => {
     const s = summary.value;
     if (!s) return [];
     const out = [];
-    if (s.kitchens) out.push(`${bn(s.kitchens)} জন যাচাই করা গৃহিণী`);
-    if (s.rating?.avg && s.rating.count >= 3) out.push(`★ ${bn(s.rating.avg)} গড় রেটিং`);
-    out.push('টাকা খাবার হাতে পেয়ে');
+    if (s.kitchens) out.push(`${fmt(s.kitchens)} জন যাচাইকৃত গৃহিণী`);
+    if (s.rating?.avg && s.rating.count >= 3) out.push(`★ গড় রেটিং ${bn(s.rating.avg)}`);
+    out.push('খাবার হাতে পেয়ে টাকা দিন');
     return out;
 });
 
+// UI copy master (owner, 18 Dec): "ভাত ,ডাল" shows as "ভাত, ডাল".
+const tidy = (t) => (t ?? '').replace(/\s*,\s*/g, ', ').trim();
+
 const steps = [
-    'পাড়ার গৃহিণী রান্না পোস্ট দেন — দাওয়াত প্রত্যেক রান্নাঘর নিজে দেখে অনুমোদন দেয়।',
-    'আপনি আজকের খাবার থেকে "নিতে চাই" চাপেন, বা রোজকার লাঞ্চ বুক করেন।',
-    'এলাকা ম্যানেজার (খাবার নেওয়া ও পৌঁছানো) খাবার বাসায় বা অফিসে পৌঁছে দেন।',
+    'পাড়ার গৃহিণীরা তাঁদের রান্না করা খাবারের তথ্য দেন। দাওয়াত টিম প্রতিটি রান্নাঘর যাচাই করে অনুমোদন দেয়।',
+    'আজকের খাবার থেকে পছন্দেরটায় "নিতে চাই" চেপে অর্ডার করুন, অথবা সপ্তাহ বা মাসের জন্য নিয়মিত খাবার বুক করুন।',
+    'এলাকা ম্যানেজার আপনার খাবার সংগ্রহ করে বাসা বা অফিসে পৌঁছে দেবেন।',
 ];
 
 onMounted(async () => {

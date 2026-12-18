@@ -19,9 +19,9 @@ final class ShahidarApplicationOptions
     ];
 
     public const VEHICLE = [
-        'none' => 'কিছু নেই, হেঁটে করব',
+        'none' => 'হেঁটে',
         'bicycle' => 'সাইকেল',
-        'ebike' => 'ইলেকট্রিক সাইকেল/বাইক',
+        'ebike' => 'ইলেকট্রিক সাইকেল বা বাইক',
         'motorbike' => 'মোটরসাইকেল',
         'scooter' => 'স্কুটি',
     ];

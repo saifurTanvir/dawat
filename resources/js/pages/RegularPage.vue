@@ -1,6 +1,6 @@
 <template>
     <section class="pt-4" aria-labelledby="regular-title">
-        <h1 id="regular-title" class="font-serif text-2xl font-bold">প্রতিদিন ঘরের খাবার</h1>
+        <h1 id="regular-title" class="font-serif text-2xl font-bold">{{ booking ? 'নিয়মিত ঘরোয়া খাবার' : 'নিয়মিত ঘরোয়া খাবার বুক করুন' }}</h1>
         <template v-if="auth.isSignedIn">
             <PushToggle off-title="বক্স বুক হলে বা দাম জিজ্ঞেস করলে ফোনে জানুন" />
             <ContactHours />
@@ -11,7 +11,7 @@
         <!-- F168: applied without an SMS code -->
         <div v-else-if="applied" class="mt-4 rounded-[var(--radius-plate)] border-2 border-leaf bg-plate p-5" role="status">
             <p class="text-lg font-semibold text-leaf-deep">✅ {{ applied }}</p>
-            <p class="mt-2 text-sm text-muted">পরে অ্যাপে আপনার খাবার দেখতে ওপরের "ঢুকুন" চেপে এই নম্বর দিয়ে ঢুকবেন — তখন একবার SMS-এ কোড আসবে।</p>
+            <p class="mt-2 text-sm text-muted">পরে অ্যাপে আপনার খাবার দেখতে ওপরের "লগইন করুন" চেপে এই নম্বর দিয়ে লগইন করবেন — তখন একবার SMS-এ কোড আসবে।</p>
             <RouterLink to="/" class="btn-quiet -ml-4 mt-2">হোমে ফিরুন</RouterLink>
         </div>
 
@@ -115,12 +115,12 @@
         <!-- Ask / change -->
         <form v-else class="mt-4 space-y-5" novalidate @submit.prevent="save">
             <p v-if="!booking" class="text-muted">
-                আপনার এলাকার একজন গৃহিণী প্রতিদিন রান্না করবেন, আর একজন এলাকা ম্যানেজার বাসায় পৌঁছে দেবেন। দাম দেবেন খাবার হাতে পেয়ে।
+                আপনার এলাকার গৃহিণীর রান্না করা খাবার পৌঁছে দেবেন দাওয়াতের এলাকা ম্যানেজার। খাবার হাতে পেয়ে টাকা দিন, বা চাইলে সপ্তাহে/মাসে একবারে।
             </p>
 
             <div>
                 <label for="r-name" class="mb-1 block font-semibold">আপনার নাম</label>
-                <input id="r-name" v-model="form.name" class="field" type="text" maxlength="60" autocomplete="name" />
+                <input id="r-name" v-model="form.name" class="field" type="text" maxlength="60" autocomplete="name" placeholder="আপনার নাম লিখুন" />
                 <p v-if="err('name')" class="error-text">{{ err('name') }}</p>
             </div>
 
@@ -128,27 +128,27 @@
             <div v-if="!auth.isSignedIn">
                 <label for="r-phone" class="mb-1 block font-semibold">মোবাইল নম্বর</label>
                 <input id="r-phone" v-model.trim="form.phone" class="field" type="tel" inputmode="tel" maxlength="14" autocomplete="tel" placeholder="01XXXXXXXXX" />
-                <p class="mt-1 text-sm text-muted">দাওয়াত টিম এই নম্বরে ফোন করে সব ঠিক করবে।</p>
+                <p class="mt-1 text-sm text-muted">আপনার খাবারের বুকিং নিয়ে কথা বলতে দাওয়াত টিম এই নম্বরে ফোন করবে।</p>
                 <p v-if="err('phone')" class="error-text">{{ err('phone') }}</p>
             </div>
 
             <div>
-                <label for="r-area" class="mb-1 block font-semibold">এলাকা</label>
-                <AreaPicker id="r-area" v-model="form.area_id" :areas="areas" placeholder="বেছে নিন" />
+                <label for="r-area" class="mb-1 block font-semibold">ডেলিভারির এলাকা</label>
+                <AreaPicker id="r-area" v-model="form.area_id" :areas="areas" placeholder="এলাকা বেছে নিন" />
                 <p v-if="err('area_id')" class="error-text">{{ err('area_id') }}</p>
             </div>
 
             <div>
                 <label for="r-address" class="mb-1 block font-semibold">ডেলিভারির ঠিকানা</label>
-                <textarea id="r-address" v-model="form.address" class="field min-h-20" rows="2" maxlength="255" placeholder="বাসা, রোড, ফ্ল্যাট, চেনার মতো কিছু"></textarea>
-                <p class="mt-1 text-sm text-muted">শুধু দাওয়াত টিম আর আপনার এলাকা ম্যানেজার দেখবেন।</p>
+                <textarea id="r-address" v-model="form.address" class="field min-h-20" rows="2" maxlength="255" placeholder="বাসা/অফিস নম্বর, রোড, ফ্ল্যাট ও কাছের পরিচিত স্থান"></textarea>
+                <p class="mt-1 text-sm text-muted">আপনার ঠিকানা শুধু দাওয়াত টিম ও আপনার এলাকার ম্যানেজার দেখতে পাবেন।</p>
                 <p v-if="err('address')" class="error-text">{{ err('address') }}</p>
             </div>
 
             <!-- F55: an optional home pin, so Dawat can find the nearest free cook. -->
             <details class="rounded-xl border border-rule bg-plate p-4" :open="pinOpen" @toggle="pinOpen = $event.target.open">
                 <summary class="cursor-pointer font-semibold">
-                    ম্যাপে বাসা দেখান (ইচ্ছা হলে)
+                    ম্যাপে ডেলিভারির স্থান দেখান (ঐচ্ছিক)
                     <span v-if="booking?.has_location && !point" class="ml-1 text-sm font-normal text-leaf">· দেওয়া আছে</span>
                     <span v-else-if="point" class="ml-1 text-sm font-normal text-leaf">· পিন দেওয়া হয়েছে</span>
                 </summary>
@@ -158,7 +158,7 @@
             </details>
 
             <fieldset>
-                <legend class="mb-2 font-semibold">কোন বেলা</legend>
+                <legend class="mb-2 font-semibold">কোন বেলার খাবার চান?</legend>
                 <div class="flex flex-wrap gap-2">
                     <ChoiceChip
                         v-for="slot in mealSlots"
@@ -174,23 +174,23 @@
             </fieldset>
 
             <div>
-                <span id="r-plates" class="mb-1 block font-semibold">প্রতি বেলায় কয় প্লেট</span>
+                <span id="r-plates" class="mb-1 block font-semibold">প্রতি বেলায় কত প্লেট লাগবে?</span>
                 <div class="flex w-44 items-center rounded-xl border border-rule bg-plate" role="group" aria-labelledby="r-plates">
-                    <button type="button" class="size-12 text-2xl text-leaf disabled:text-rule" :disabled="form.plates <= 1" aria-label="এক প্লেট কম" @click="form.plates--">−</button>
+                    <button type="button" class="size-12 text-2xl text-leaf disabled:text-rule" :disabled="form.plates <= 1" aria-label="প্লেট কমান" @click="form.plates--">−</button>
                     <output class="flex-1 text-center text-lg font-semibold" aria-live="polite">{{ bn(form.plates) }}</output>
-                    <button type="button" class="size-12 text-2xl text-leaf disabled:text-rule" :disabled="form.plates >= 10" aria-label="এক প্লেট বেশি" @click="form.plates++">+</button>
+                    <button type="button" class="size-12 text-2xl text-leaf disabled:text-rule" :disabled="form.plates >= 10" aria-label="প্লেট বাড়ান" @click="form.plates++">+</button>
                 </div>
             </div>
 
             <div>
-                <label for="r-max" class="mb-1 block font-semibold">প্রতি প্লেট সর্বোচ্চ দাম (ইচ্ছা হলে)</label>
-                <input id="r-max" v-model.number="form.max_price_taka" class="field w-44" type="number" inputmode="numeric" min="20" max="2000" placeholder="যেমন ১৮০" />
-                <p class="mt-1 text-sm text-muted">কোনো দিন দাম এর বেশি হলে নিজে থেকে বুক হবে না, আগে আপনাকে জিজ্ঞেস করা হবে।</p>
+                <label for="r-max" class="mb-1 block font-semibold">প্রতি প্লেটের সর্বোচ্চ বাজেট (ঐচ্ছিক)</label>
+                <input id="r-max" v-model.number="form.max_price_taka" class="field w-44" type="number" inputmode="numeric" min="20" max="2000" placeholder="যেমন: ১৮০" />
+                <p class="mt-1 text-sm text-muted">কোনো দিন খাবারের দাম আপনার বাজেটের চেয়ে বেশি হলে আগে আপনার অনুমতি নেওয়া হবে। অনুমতি ছাড়া বুকিং হবে না।</p>
                 <p v-if="err('max_price_taka')" class="error-text">{{ err('max_price_taka') }}</p>
             </div>
 
             <fieldset>
-                <legend class="mb-2 font-semibold">কোন দিন</legend>
+                <legend class="mb-2 font-semibold">সপ্তাহের কোন দিনগুলোতে খাবার চান?</legend>
                 <div class="flex flex-wrap gap-2">
                     <ChoiceChip
                         v-for="(day, i) in weekdays"
@@ -204,14 +204,14 @@
                 </div>
                 <!-- F153: say in words what the chosen days mean, so a tap's effect is clear. -->
                 <p class="mt-2 text-sm font-semibold" :class="form.weekdays.length ? 'text-leaf-deep' : 'text-muted'" aria-live="polite">{{ daysSummary }}</p>
-                <button v-if="form.weekdays.length < 7" type="button" class="mt-1 text-sm font-semibold text-leaf underline" @click="form.weekdays = [0, 1, 2, 3, 4, 5, 6]">সব দিন বাছুন</button>
-                <p class="mt-2 text-sm text-muted">কোনো দিন লাগবে না হলে আগে থেকে এলাকা ম্যানেজারকে জানাবেন, ওই দিনের জন্য বন্ধ থাকবে।</p>
+                <button v-if="form.weekdays.length < 7" type="button" class="mt-1 text-sm font-semibold text-leaf underline" @click="form.weekdays = [0, 1, 2, 3, 4, 5, 6]">সব দিন বেছে নিন</button>
+                <p class="mt-2 text-sm text-muted">কোনো দিন খাবার না লাগলে আগে থেকেই এলাকা ম্যানেজারকে জানিয়ে দিন। সেদিনের খাবার বন্ধ রাখা হবে।</p>
                 <p v-if="err('weekdays')" class="error-text">{{ err('weekdays') }}</p>
             </fieldset>
 
             <div>
-                <label for="r-note" class="mb-1 block font-semibold">খাবার নিয়ে কিছু (ইচ্ছা হলে)</label>
-                <textarea id="r-note" v-model="form.note" class="field min-h-20" rows="2" maxlength="300" placeholder="যেমন: ঝাল কম, ডায়াবেটিস আছে"></textarea>
+                <label for="r-note" class="mb-1 block font-semibold">খাবার নিয়ে বিশেষ পছন্দ বা নির্দেশনা (ঐচ্ছিক)</label>
+                <textarea id="r-note" v-model="form.note" class="field min-h-20" rows="2" maxlength="300" placeholder="যেমন: ঝাল কম, চিনি ছাড়া, কোনো খাবারে অ্যালার্জি"></textarea>
             </div>
 
             <p v-if="error" class="error-text" role="alert">{{ error }}</p>
@@ -219,7 +219,7 @@
             <div class="flex gap-3">
                 <button v-if="booking" type="button" class="btn-quiet flex-1 border border-rule" :disabled="busy" @click="editing = false">বাতিল</button>
                 <button type="submit" class="btn-primary flex-[2]" :disabled="busy">
-                    {{ busy ? 'পাঠানো হচ্ছে…' : booking ? 'বদল সংরক্ষণ করুন' : 'অনুরোধ পাঠান' }}
+                    {{ busy ? 'পাঠানো হচ্ছে…' : booking ? 'বদল সংরক্ষণ করুন' : 'খাবারের বুকিং অনুরোধ পাঠান' }}
                 </button>
             </div>
         </form>
@@ -266,15 +266,15 @@ import { useAuthStore } from '@/stores/auth';
 const auth = useAuthStore();
 const router = useRouter();
 const mealSlots = [
-    { value: 'breakfast', label: 'সকালের নাস্তা' },
-    { value: 'lunch', label: 'দুপুর' },
-    { value: 'snack', label: 'বিকেলের নাস্তা' },
-    { value: 'dinner', label: 'রাত' },
+    { value: 'breakfast', label: 'সকালের নাশতা' },
+    { value: 'lunch', label: 'দুপুরের খাবার' },
+    { value: 'snack', label: 'বিকেলের নাশতা' },
+    { value: 'dinner', label: 'রাতের খাবার' },
 ];
 const weekdays = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহস্পতি', 'শুক্র', 'শনি'];
 const daysSummary = computed(() => {
     const picked = [...form.weekdays].sort((x, y) => x - y).map((i) => `${weekdays[i]}বার`);
-    if (!picked.length) return 'কোনো দিন বাছাই হয়নি — যে যে দিন খাবার লাগবে, সেই দিনগুলোতে চাপ দিন।';
+    if (!picked.length) return 'যেসব দিন খাবার চান, সেসব দিন বেছে নিন।';
     if (picked.length === 7) return 'আপনি প্রতিদিন খাবার পাবেন।';
     const list = picked.length === 1 ? picked[0] : `${picked.slice(0, -1).join(', ')} আর ${picked.at(-1)}`;
     return `আপনি ${list} খাবার পাবেন।`;
@@ -353,7 +353,7 @@ const form = reactive({ phone: '', name: '', area_id: null, address: '', note: '
 
 const statusMessage = computed(() => ({
     waiting: 'দাওয়াত টিম আপনার এলাকার একজন গৃহিণী আর এলাকা ম্যানেজার ঠিক করে ফোন দেবে।',
-    active: 'বুকিংয়ের দিনগুলোতে খাবার নিজে থেকেই আসবে। দাম দেবেন খাবার হাতে পেয়ে।',
+    active: 'বুকিংয়ের দিনগুলোতে খাবার নিজে থেকেই আসবে।',
     stopped: 'নিয়মিত খাবার এখন বন্ধ আছে।',
 })[booking.value?.status] ?? '');
 

@@ -85,7 +85,7 @@ import { bn } from '@/lib/bn';
 // F56: what comes off her price, from GET /kitchen
 defineProps({ fees: { type: Object, default: null } });
 
-const slots = { breakfast: 'সকালের নাস্তা', lunch: 'দুপুর', snack: 'বিকেলের নাস্তা', dinner: 'রাত' };
+const slots = { breakfast: 'সকালের নাশতা', lunch: 'দুপুর', snack: 'বিকেলের নাশতা', dinner: 'রাত' };
 const days = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহস্পতি', 'শুক্র', 'শনি'];
 const menus = ref([]);
 const form = ref(null);

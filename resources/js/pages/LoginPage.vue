@@ -1,16 +1,16 @@
 <template>
     <section class="pt-6" aria-labelledby="login-title">
         <h1 id="login-title" class="font-serif text-2xl font-bold">
-            {{ step === 'phone' ? 'মোবাইল নম্বর দিয়ে ঢুকুন' : 'SMS-এর কোডটি দিন' }}
+            {{ step === 'phone' ? 'মোবাইল নম্বর দিয়ে লগইন করুন' : 'SMS-এর কোডটি দিন' }}
         </h1>
         <!-- Came from "নিতে চাই": say what they are booking, so the order does not seem lost -->
         <p v-if="ordering" class="mt-3 rounded-xl bg-turmeric-soft p-3">
             <template v-if="ordering.title"><strong>{{ ordering.kitchen }}-এর “{{ ordering.title }}”</strong> বুক করতে আপনার মোবাইল নম্বর দিন।</template>
             <template v-else>খাবারটা বুক করতে আপনার মোবাইল নম্বর দিন।</template>
-            ঢোকার পর সোজা অর্ডারের পাতায় ফিরে যাবেন।
+            লগইন করার পর সোজা অর্ডারের পাতায় ফিরে যাবেন।
         </p>
         <p class="mt-1 text-muted">
-            <template v-if="step === 'phone'">পাসওয়ার্ড লাগবে না। নতুন হলে নম্বর দিলেই অ্যাকাউন্ট খুলে যাবে।</template>
+            <template v-if="step === 'phone'">পাসওয়ার্ডের প্রয়োজন নেই। প্রথমবার হলে আপনার মোবাইল নম্বর দিয়েই অ্যাকাউন্ট তৈরি হবে।</template>
             <template v-else>{{ phoneShown }} নম্বরে আগে থেকেই অ্যাকাউন্ট আছে। ঢুকতে {{ bn(codeLength) }} অঙ্কের কোডটি দিন, যা এইমাত্র SMS-এ গেছে।</template>
         </p>
 
@@ -23,7 +23,7 @@
                 type="tel"
                 inputmode="tel"
                 autocomplete="tel"
-                placeholder="017XXXXXXXX"
+                placeholder="01XXXXXXXXX"
                 :aria-invalid="Boolean(error)"
                 aria-describedby="phone-error"
                 required
@@ -54,7 +54,7 @@
             </p>
             <p v-if="error" id="code-error" class="error-text" role="alert">{{ error }}</p>
             <button type="submit" class="btn-primary mt-5" :disabled="busy || code.length < codeLength">
-                {{ busy ? 'যাচাই হচ্ছে…' : 'ঢুকুন' }}
+                {{ busy ? 'যাচাই হচ্ছে…' : 'লগইন করুন' }}
             </button>
 
             <div class="mt-4 flex items-center justify-between">

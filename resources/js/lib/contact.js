@@ -13,12 +13,12 @@ const FALLBACK = {
 /** F192: the admin keeps these in the panel ("যোগাযোগের তথ্য"); the page brings them in window.DAWAT_CONTACT. */
 export const CONTACT = { ...FALLBACK, ...((typeof window !== 'undefined' && window.DAWAT_CONTACT) || {}) };
 
-export const LAUNCH_TAIL = 'অন্য এলাকায় ধাপে ধাপে আসছি; গৃহিণী বা গ্রাহক হিসেবে এখনই নাম দিয়ে রাখতে পারেন, আপনার এলাকায় চালু হলে আমরাই যোগাযোগ করব।';
+export const LAUNCH_TAIL = 'আপনার এলাকা তালিকায় নেই? গৃহিণী বা গ্রাহক হিসেবে এখনই নাম নিবন্ধন করে রাখুন। আপনার এলাকায় সেবা চালু হলে আমরা যোগাযোগ করব।';
 
 /** Where Dawat runs, from the areas ticked in admin (F111); same text as Area::launchNotice(). */
 export function launchNotice(areas = []) {
     const names = areas.filter((a) => a.serving).map((a) => a.name);
-    const head = names.length ? `দাওয়াত এখন চালু: ${names.length > 1 ? `${names.slice(0, -1).join(', ')} আর ${names.at(-1)}` : names[0]}।` : 'দাওয়াত এখন ঢাকার কয়েকটা এলাকায় চালু।';
+    const head = names.length ? `দাওয়াত এখন যেসব এলাকায় চালু আছে: ${names.length > 1 ? `${names.slice(0, -1).join(', ')} ও ${names.at(-1)}` : names[0]}।` : 'দাওয়াত এখন ঢাকার কয়েকটা এলাকায় চালু।';
     return `${head} ${LAUNCH_TAIL}`;
 }
 

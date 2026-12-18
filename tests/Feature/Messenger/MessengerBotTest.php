@@ -557,7 +557,7 @@ class MessengerBotTest extends TestCase
         $forced = Queue::pushed(AnswerMessenger::class, fn (AnswerMessenger $j) => $j->force)->pluck('threadId');
         $this->assertContains(MessengerThread::where('psid', 'H3')->value('id'), $forced);
         $this->assertNotContains(MessengerThread::where('psid', 'H4')->value('id'), $forced);
-        $this->assertStringContainsString('সন্ধ্যার নাস্তারও নিয়মিত গ্রাহক', BotFact::promptText());
+        $this->assertStringContainsString('সন্ধ্যার নাশতারও নিয়মিত গ্রাহক', BotFact::promptText());
     }
 
     public function test_the_job_waits_and_retries_while_the_ai_stays_busy_and_only_then_greets(): void

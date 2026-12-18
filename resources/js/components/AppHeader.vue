@@ -4,14 +4,14 @@
         <RouterLink to="/" class="flex min-w-0 shrink-0 items-center" :class="auth.isSignedIn ? 'gap-2 max-[419px]:gap-1' : 'gap-2'" aria-label="দাওয়াত — হোম">
             <img src="/brand/mark.png" alt="" width="63" height="32" class="w-auto shrink-0 self-center" :class="auth.isSignedIn ? 'h-8 max-[419px]:h-7 max-[359px]:h-5' : 'h-8'" />
             <img src="/brand/wordmark.png" alt="দাওয়াত" width="100" height="32" class="w-auto shrink-0 self-center" :class="auth.isSignedIn ? 'h-8 max-[419px]:h-7 max-[359px]:h-5' : 'h-8'" />
-            <span v-if="!auth.isSignedIn" class="hidden text-sm text-muted min-[440px]:inline">পাড়ার ঘরের খাবার</span>
+            <span v-if="!auth.isSignedIn" class="hidden text-sm text-muted min-[440px]:inline">ঘরের রান্না, আপনার পাড়ায়</span>
         </RouterLink>
 
         <!-- F48: which role the app is used as, and switching -->
         <ModeMenu v-if="auth.isSignedIn" />
         <NotificationBell v-if="auth.isSignedIn" />
         <RouterLink v-if="!auth.isSignedIn && route.name !== 'login'" to="/login" class="btn-quiet -mr-4 min-h-10">
-            ঢুকুন
+            লগইন করুন
         </RouterLink>
         <button v-else-if="auth.isSignedIn" type="button" class="btn-quiet -mr-4 min-h-10 w-auto shrink-0 whitespace-nowrap px-3 max-[419px]:-mr-2 max-[419px]:px-2" aria-label="বের হন" title="বের হন" @click="logout">
             <span class="max-[419px]:hidden">বের হন</span>

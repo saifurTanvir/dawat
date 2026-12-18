@@ -19,9 +19,9 @@ class LaunchNoticeTest extends TestCase
         Area::factory()->create(['name' => 'মধ্য বাড্ডা', 'for_customers' => true, 'sort_order' => 1]);
         Area::factory()->create(['name' => 'গুলশান', 'for_customers' => true, 'sort_order' => 2]);
         $notice = Area::launchNotice();
-        $this->assertStringStartsWith('দাওয়াত এখন চালু: মধ্য বাড্ডা আর গুলশান।', $notice);
+        $this->assertStringStartsWith('দাওয়াত এখন যেসব এলাকায় চালু আছে: মধ্য বাড্ডা ও গুলশান।', $notice);
         $this->assertStringNotContainsString('শুধু বাড্ডায়', $notice);
 
-        $this->get('/rannaghor')->assertOk()->assertSee('দাওয়াত এখন চালু: মধ্য বাড্ডা আর গুলশান')->assertDontSee('SMS-এ কোড আসে');
+        $this->get('/rannaghor')->assertOk()->assertSee('দাওয়াত এখন যেসব এলাকায় চালু আছে: মধ্য বাড্ডা ও গুলশান')->assertDontSee('SMS-এ কোড আসে');
     }
 }

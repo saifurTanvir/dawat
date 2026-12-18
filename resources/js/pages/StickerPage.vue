@@ -27,7 +27,7 @@
         <div v-else-if="info?.state === 'office'" class="mt-4 rounded-[var(--radius-plate)] bg-plate p-5">
             <p>এটা দাওয়াতের একটা অফিসের খাবারের ব্যাগ।</p>
             <p v-if="!auth.isSignedIn" class="mt-3 text-muted">আপনি অফিসের দায়িত্বপ্রাপ্ত লোক হলে নিজের নম্বর দিয়ে ঢুকে আবার স্ক্যান করুন।</p>
-            <RouterLink v-if="!auth.isSignedIn" :to="{ name: 'login', query: { next: route.fullPath } }" class="btn-primary mt-4">ঢুকুন</RouterLink>
+            <RouterLink v-if="!auth.isSignedIn" :to="{ name: 'login', query: { next: route.fullPath } }" class="btn-primary mt-4">লগইন করুন</RouterLink>
         </div>
         <!-- F67: whoever holds the box confirms with the SMS code; nothing about the box is shown first -->
         <div v-else-if="info?.can_confirm_with_code" class="mt-4 rounded-[var(--radius-plate)] bg-plate p-5">
@@ -43,13 +43,13 @@
             <p v-if="message" class="mt-3 rounded-lg bg-leaf-soft p-3" role="status">{{ message }}</p>
             <template v-if="!auth.isSignedIn">
                 <p class="mt-4 text-sm text-muted">দাওয়াতে নিজের নম্বরে ঢোকা থাকলে কোড ছাড়াই স্ক্যান করে নিশ্চিত করা যায়।</p>
-                <RouterLink :to="{ name: 'login', query: { next: route.fullPath } }" class="btn-quiet -ml-4 mt-1">নিজের নম্বর দিয়ে ঢুকুন</RouterLink>
+                <RouterLink :to="{ name: 'login', query: { next: route.fullPath } }" class="btn-quiet -ml-4 mt-1">নিজের নম্বর দিয়ে লগইন করুন</RouterLink>
             </template>
         </div>
         <div v-else class="mt-4 rounded-[var(--radius-plate)] bg-plate p-5">
             <p>{{ info?.state === 'blank' ? 'এই স্টিকারটা এখনো কোনো বক্সে লাগানো হয়নি।' : 'এটা দাওয়াতের একজন নিয়মিত গ্রাহকের খাবারের বক্স।' }}</p>
             <p v-if="!auth.isSignedIn" class="mt-3 text-muted">বক্সটা আপনার হলে নিজের নম্বর দিয়ে ঢুকে আবার স্ক্যান করুন।</p>
-            <RouterLink v-if="!auth.isSignedIn" :to="{ name: 'login', query: { next: route.fullPath } }" class="btn-primary mt-4">ঢুকুন</RouterLink>
+            <RouterLink v-if="!auth.isSignedIn" :to="{ name: 'login', query: { next: route.fullPath } }" class="btn-primary mt-4">লগইন করুন</RouterLink>
             <RouterLink v-else to="/" class="btn-quiet -ml-4 mt-2">আজকের খাবার দেখুন</RouterLink>
         </div>
         <p v-if="error" class="error-text mt-4" role="alert">{{ error }}</p>

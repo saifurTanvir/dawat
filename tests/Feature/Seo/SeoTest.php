@@ -84,7 +84,7 @@ class SeoTest extends TestCase
 
     public function test_service_pages_render_with_the_contact_number(): void
     {
-        foreach (['/lunch' => 'প্রতিদিন দুপুরে ঘরের রান্না', '/rannaghor' => 'বাসার রান্না থেকে আয় করুন', '/about' => 'প্রশ্ন ও উত্তর'] as $path => $text) {
+        foreach (['/lunch' => 'প্রতিদিন দুপুরে ঘরের রান্না', '/rannaghor' => 'ঘরের রান্না বিক্রি করে আয় করুন', '/about' => 'প্রশ্ন ও উত্তর'] as $path => $text) {
             $this->get($path)
                 ->assertOk()
                 ->assertSee($text)
