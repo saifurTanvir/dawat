@@ -121,6 +121,25 @@ class DeliveryTest extends TestCase
             ->assertOk()->assertJsonPath('data.status', 'delivered')->assertJsonPath('data.confirm_method', 'shahidar_code');
     }
 
+    /** F206: the first handover at a customer's home with no pin takes the delivery man's location there. */
+    public function test_the_first_home_handover_takes_the_customers_map(): void
+    {
+        config(['dawat.first_visit_pin' => true]);
+        $order = $this->order();
+        $order->forceFill(['delivery_code_hash' => Hash::make('4821')])->save();
+        $this->customer->forceFill(['location' => null])->save();
+        $this->asShahidar()->postJson("/api/v1/shahidar/orders/{$order->id}/pickup")->assertOk(); // the cook's map is there already
+
+        $this->asShahidar()->postJson("/api/v1/shahidar/orders/{$order->id}/deliver", ['code' => '4821'])
+            ->assertStatus(422)->assertJsonPath('pin_needed.for', 'customer');
+        $this->assertSame('picked_up', $order->fresh()->status->value);
+
+        $this->asShahidar()->postJson("/api/v1/shahidar/orders/{$order->id}/deliver", ['code' => '4821', 'pin_lat' => 23.7801, 'pin_lng' => 90.4255, 'pin_accuracy' => 18])
+            ->assertOk()->assertJsonPath('data.status', 'delivered');
+        $this->assertEqualsWithDelta(23.7801, $this->customer->fresh()->location->lat, 0.000001);
+        $this->assertSame($this->shahidar->id, $this->customer->fresh()->location_set_by);
+    }
+
     public function test_deliver_by_tap_is_marked_for_checking(): void
     {
         $order = $this->order();

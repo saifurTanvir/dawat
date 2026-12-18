@@ -9,6 +9,7 @@ use App\Models\OfficeDrop;
 use App\Models\Order;
 use App\Models\RoundStop;
 use App\Models\User;
+use App\Services\Delivery\FirstVisitPin;
 use App\Services\Delivery\OfficeReceivers;
 use App\Services\Push\Push;
 use App\Services\Regular\OfficeDrops;
@@ -29,7 +30,9 @@ class ShahidarDropController extends Controller
     {
         $this->mine($request, $drop);
         $data = $request->validate(['kitchen_id' => ['required', 'integer'], 'sticker' => ['nullable', 'string', 'max:200']]);
-        $n = $this->drops->pickup($drop, Kitchen::findOrFail($data['kitchen_id']), $request->user(), $data['sticker'] ?? null);
+        $kitchen = Kitchen::findOrFail($data['kitchen_id']);
+        FirstVisitPin::kitchen($request, $kitchen, $request->user()); // F206
+        $n = $this->drops->pickup($drop, $kitchen, $request->user(), $data['sticker'] ?? null);
 
         return $this->done($request, $drop, "{$n}টা বক্স পিকআপ হয়েছে।");
     }
@@ -39,6 +42,7 @@ class ShahidarDropController extends Controller
     {
         $this->mine($request, $drop);
         $data = $request->validate(['code' => ['nullable', 'digits:4'], 'cash_received' => ['sometimes', 'boolean']], ['code.digits' => 'কোড ৪ অঙ্কের।']);
+        FirstVisitPin::office($request, $drop->company, $request->user()); // F206
         $n = $this->drops->deliver($drop, $request->user(), $data['code'] ?? null, $request->boolean('cash_received'));
 
         return $this->done($request, $drop, "অফিসে {$n}টা বক্স বুঝিয়ে দেওয়া হয়েছে।");
