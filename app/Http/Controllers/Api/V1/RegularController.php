@@ -11,6 +11,7 @@ use App\Http\Resources\RegularResource;
 use App\Models\Bill;
 use App\Models\Customer;
 use App\Models\CustomerPause;
+use App\Models\Kitchen;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\Meta\MetaEvents;
@@ -18,6 +19,7 @@ use App\Services\Money\CustomerPrice;
 use App\Services\Orders\Billing;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Regular\TodayMenu;
+use App\Support\BnDate;
 use App\Support\Geo\GeoPoint;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -49,6 +51,9 @@ class RegularController extends Controller
         return response()->json(['data' => [
             'billing' => $customer->billing,
             'billing_label' => Customer::BILLING_LABELS[$customer->billing] ?? '',
+            // F219: their bill day and when the next bill comes
+            'pay_day_label' => $customer->payDayLabel(),
+            'next_bill' => ($d = $customer->nextBillDay()) ? BnDate::day($d).' ('.Kitchen::WEEKDAYS[$d->dayOfWeek].')' : null,
             'unbilled_paisa' => $billing->unbilledTotal($customer),
             'unbilled_boxes' => $unbilled->count(),
             'bills' => $customer->bills()->where('status', '!=', 'void')->limit(12)->get()->map(fn (Bill $b) => [

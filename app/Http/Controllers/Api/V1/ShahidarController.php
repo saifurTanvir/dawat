@@ -7,6 +7,7 @@ use App\Enums\MealSlot;
 use App\Enums\OrderStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Post\PostForCookRequest;
+use App\Models\Bill;
 use App\Models\CookMenu;
 use App\Models\Kitchen;
 use App\Models\MealChoice;
@@ -21,6 +22,7 @@ use App\Services\Kitchens\CookDay;
 use App\Services\Kitchens\CookPickupNotice;
 use App\Services\Money\CookFees;
 use App\Services\Money\DoorPayouts;
+use App\Services\Orders\Billing;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Orders\BoxLabels;
 use App\Services\Orders\Delivery;
@@ -32,6 +34,7 @@ use App\Services\Regular\OfficeDrops;
 use App\Services\Regular\OfficeRounds;
 use App\Services\Regular\TodayMenu;
 use App\Services\Settings\Cutoffs;
+use App\Support\BnDate;
 use App\Support\ContactHours;
 use App\Support\DhakaTime;
 use Illuminate\Http\JsonResponse;
@@ -99,6 +102,8 @@ class ShahidarController extends Controller
             'orders' => $orders->map(fn (Order $o) => $this->row($o))->values(),
             'waiting' => $waiting,
             'waiting_until' => Cutoffs::clock('menu_until'),
+            // F219: weekly/monthly bills of my customers whose day is today — the only day he takes them
+            'bills' => $this->billsToday($me),
             // F171: which meal is at hand; finished meals fold to one line.
             'meals' => $meals,
             'focus' => MealPhase::focus($meals),
@@ -308,6 +313,33 @@ class ShahidarController extends Controller
      * F44: today's posts from the cooks this shahidar works with, and where
      * their plates went (with names: shahidars may know who).
      */
+    /** F219: bills he takes today (their customer's bill day). */
+    private function billsToday(User $me): array
+    {
+        $customerIds = Pairing::open()->where('shahidar_id', $me->id)->pluck('customer_id');
+
+        return Bill::whereIn('customer_id', $customerIds)->whereIn('status', ['open', 'partial'])
+            ->whereDate('collect_on', now(DhakaTime::TZ)->toDateString())->with('customer.user')->get()
+            ->map(fn (Bill $b) => [
+                'id' => $b->id,
+                'number' => $b->number,
+                'customer' => $b->customer?->user?->name ?: 'গ্রাহক',
+                'phone' => $b->customer?->user?->phone,
+                'address' => $b->customer?->address,
+                'due_paisa' => $b->duePaisa(),
+                'period' => BnDate::day($b->period_from).' – '.BnDate::day($b->period_to),
+                'pay_label' => $b->customer?->payDayLabel(),
+            ])->values()->all();
+    }
+
+    /** POST /api/v1/shahidar/bills/{bill}/collected — F219: the whole bill in cash, on its day. */
+    public function billCollected(Request $request, Bill $bill, Billing $billing): JsonResponse
+    {
+        $billing->collectByShahidar($bill, $request->user());
+
+        return response()->json(['message' => 'বিলের '.BnDate::taka((int) $bill->fresh()->total_paisa).' নেওয়া লেখা হলো — দাওয়াতে জমা দেবেন।']);
+    }
+
     private function todayPosts(User $me, Collection $kitchenIds): array
     {
         $split = app(PlateSplit::class);

@@ -9,6 +9,7 @@ use App\Services\Orders\BookingPlanner;
 use App\Services\Regular\OfficeDrops;
 use App\Support\DhakaTime;
 use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Database\Factories\CustomerFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -21,7 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 /** A regular customer (F25) with a standing booking (F26). */
 /** F55: `location` is the home pin, for admins only; set it directly, never mass-assign. */
 #[Hidden(['location'])]
-#[Fillable(['user_id', 'area_id', 'company_id', 'address', 'note', 'status', 'meal_slots', 'plates', 'max_price_paisa', 'weekdays', 'weekdays_next', 'weekdays_next_from', 'food_avoid', 'food_prefs', 'source', 'billing', 'is_receiver'])]
+#[Fillable(['user_id', 'area_id', 'company_id', 'address', 'note', 'status', 'meal_slots', 'plates', 'max_price_paisa', 'weekdays', 'weekdays_next', 'weekdays_next_from', 'food_avoid', 'food_prefs', 'source', 'billing', 'pay_weekday', 'pay_monthday', 'is_receiver'])]
 class Customer extends Model
 {
     /** @use HasFactory<CustomerFactory> */
@@ -54,12 +55,60 @@ class Customer extends Model
             'weekdays_next_from' => 'date',
             'plates' => 'integer',
             'max_price_paisa' => 'integer',
+            'pay_weekday' => 'integer',
+            'pay_monthday' => 'integer',
             'location' => AsGeoPoint::class,
         ];
     }
 
     /** F39: how this customer pays. */
     public const BILLING_LABELS = ['each' => 'প্রতিবার নগদ', 'weekly' => 'সাপ্তাহিক বিল', 'monthly' => 'মাসিক বিল'];
+
+    /** F219: a weekly customer pays on this weekday (Carbon dayOfWeek, Sunday 0) — Saturday unless set. */
+    public function payWeekday(): int
+    {
+        return $this->pay_weekday ?? 6;
+    }
+
+    /** F219: a monthly customer pays on this day of the month (1–28) — the 1st unless set. */
+    public function payMonthday(): int
+    {
+        return min(28, max(1, (int) ($this->pay_monthday ?? 1)));
+    }
+
+    /** F219: is this (Dhaka) day their bill day? */
+    public function billDayOn(CarbonInterface $day): bool
+    {
+        return match ($this->billing) {
+            'weekly' => $day->dayOfWeek === $this->payWeekday(),
+            'monthly' => $day->day === $this->payMonthday(),
+            default => false,
+        };
+    }
+
+    /** F219: their next bill day from (and including) $from. */
+    public function nextBillDay(?CarbonInterface $from = null): ?\Illuminate\Support\Carbon
+    {
+        if (! $this->paysByBill()) {
+            return null;
+        }
+        $d = \Illuminate\Support\Carbon::parse(($from ?? now('Asia/Dhaka'))->toDateString(), 'Asia/Dhaka');
+        for ($i = 0; $i < 32 && ! $this->billDayOn($d); $i++) {
+            $d->addDay();
+        }
+
+        return $d;
+    }
+
+    /** F219: "প্রতি শনিবার" / "প্রতি মাসের ১ তারিখ" / "প্রতিবার নগদ" */
+    public function payDayLabel(): string
+    {
+        return match ($this->billing) {
+            'weekly' => 'প্রতি '.Kitchen::WEEKDAYS[$this->payWeekday()],
+            'monthly' => 'প্রতি মাসের '.Order::banglaDigits($this->payMonthday()).' তারিখ',
+            default => 'প্রতিবার নগদ',
+        };
+    }
 
     public function paysByBill(): bool
     {

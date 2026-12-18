@@ -23,6 +23,8 @@ class Bill extends Model
             'period_from' => 'date',
             'period_to' => 'date',
             'due_on' => 'date',
+            'collect_on' => 'date', // F219: the day the delivery man may take it
+            'overdue_raised_at' => 'datetime',
             'paid_at' => 'datetime',
             'orders_count' => 'integer',
             'food_paisa' => 'integer',

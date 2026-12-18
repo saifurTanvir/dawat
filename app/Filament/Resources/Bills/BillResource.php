@@ -136,6 +136,22 @@ class BillResource extends Resource
             });
     }
 
+    /** F219: an unpaid bill past its day goes back to the delivery man for tomorrow. */
+    public static function collectTomorrowAction(): Action
+    {
+        return Action::make('collectTomorrow')
+            ->label('আবার নিতে পাঠান')
+            ->icon(Heroicon::OutlinedArrowPath)
+            ->color('warning')
+            ->visible(fn (Bill $record) => in_array($record->status, ['open', 'partial'], true) && $record->collect_on?->lt(now('Asia/Dhaka')->startOfDay()))
+            ->requiresConfirmation()
+            ->modalDescription('কাল এলাকা ম্যানেজারের "আজকের কাজ"-এ এই বিলের টাকা নেওয়ার বোতাম আসবে, শুধু কালকের জন্য।')
+            ->action(function (Bill $record) {
+                app(Billing::class)->collectTomorrow($record);
+                Notification::make()->title('কাল এলাকা ম্যানেজার বিলের টাকা নিতে পারবেন')->success()->send();
+            });
+    }
+
     public static function whatsappAction(): Action
     {
         return Action::make('whatsapp')
@@ -210,6 +226,9 @@ class BillResource extends Resource
                 TextColumn::make('due')->label('বাকি')->state(fn (Bill $record) => self::taka($record->duePaisa()))->weight('semibold'),
                 TextColumn::make('status')->label('অবস্থা')->badge()
                     ->formatStateUsing(fn (string $state) => Bill::STATUS_LABELS[$state] ?? $state)->color(fn (string $state) => self::statusColor($state)),
+                // F219: the day the delivery man takes it (past and unpaid = overdue)
+                TextColumn::make('collect_on')->label('টাকা নেওয়ার দিন')->date('j M')->sortable()
+                    ->color(fn (Bill $record) => in_array($record->status, ['open', 'partial'], true) && $record->collect_on?->lt(now('Asia/Dhaka')->startOfDay()) ? 'danger' : null),
                 TextColumn::make('created_at')->label('তৈরি')->since()->sortable(),
             ])
             ->filters([
@@ -219,6 +238,7 @@ class BillResource extends Resource
             ->recordActions([
                 ViewAction::make(),
                 self::payAction(),
+                self::collectTomorrowAction(), // F219
                 self::whatsappAction(),
             ]);
     }

@@ -18,6 +18,7 @@ use App\Services\Push\Push;
 use App\Support\BnDate;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -121,13 +122,22 @@ class Money extends Page
             ->color('primary')
             ->requiresConfirmation()
             ->modalDescription('এই গৃহিণীর এখন পর্যন্ত সব পাওনা পরিশোধ হিসেবে লেখা হবে।')
-            ->schema([TextInput::make('note')->label('কীভাবে দিলেন (নগদ/বিকাশ, নোট)')->maxLength(200)])
+            // F219: cash or bKash — cash comes out of Dawat's cash box
+            ->schema(function (array $arguments) {
+                $early = Kitchen::find($arguments['kitchen'] ?? 0)?->paidOn(now('Asia/Dhaka')) === false;
+
+                return [
+                    Select::make('method')->label('কীভাবে দিলেন')->options(['cash' => 'নগদ', 'bkash' => 'বিকাশ'])->default('cash')->required()->native(false),
+                    TextInput::make('note')->label($early ? 'আজ ওঁর টাকার দিন নয় — কেন আগে দিচ্ছেন?' : 'নোট (ইচ্ছা হলে)')->required($early)->maxLength(200),
+                ];
+            })
             ->action(function (array $arguments, array $data) {
                 $kitchen = Kitchen::findOrFail($arguments['kitchen']);
                 $s = app(Settlements::class)->payCook($kitchen, auth()->user(), $data['note'] ?? null);
+                $s->forceFill(['method' => $data['method'] ?? 'cash'])->save();
                 // F186: she hears it at once, and sees it under "পাওয়া টাকা".
                 Push::toUser($kitchen->user_id, 'দাওয়াত আপনাকে '.BnDate::taka((int) $s->amount_paisa).' দিয়েছে 💰',
-                    filled($data['note'] ?? null) ? 'কীভাবে: '.$data['note'] : 'আপনার এখন পর্যন্ত পাওনা পরিশোধ হলো।', '/cook/paid', 'cook-paid-'.$s->id);
+                    (($data['method'] ?? 'cash') === 'bkash' ? 'বিকাশে' : 'নগদে').(filled($data['note'] ?? null) ? ' · '.$data['note'] : '').' — আপনার এখন পর্যন্ত পাওনা পরিশোধ হলো।', '/cook/paid', 'cook-paid-'.$s->id);
                 Notification::make()->title('পরিশোধ লেখা হয়েছে — গৃহিণী খবর পেয়েছেন')->success()->send();
             });
     }

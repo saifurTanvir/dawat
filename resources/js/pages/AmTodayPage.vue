@@ -13,6 +13,22 @@
             <!-- F212 (owner, 18 Dec): no sticker printing and no "tomorrow's dish not in" list here — that is done from "আমার মানুষ". -->
             <!-- Owner, 8 Dec: box stock lives on its own tab ("বক্সের হিসাব", a red count there), not here. -->
 
+            <!-- F219 (owner, 18 Dec): a weekly/monthly customer's bill is taken only on their bill day -->
+            <section v-if="day.bills?.length" class="mb-4 rounded-[var(--radius-plate)] border-2 border-turmeric bg-plate p-4" aria-labelledby="bills-h">
+                <h2 id="bills-h" class="font-semibold">🧾 আজ বিলের টাকা নিন ({{ bn(day.bills.length) }})</h2>
+                <p class="text-xs text-muted">আজ এঁদের বিলের দিন। আজ না পেলে কাল থেকে আর দেখাবে না — দাওয়াত টিম ফোন করবে।</p>
+                <ul class="mt-2 divide-y divide-rule">
+                    <li v-for="b in day.bills" :key="b.id" class="py-3">
+                        <p class="font-semibold">{{ b.customer }} <span class="font-normal text-muted">· {{ b.period }}</span></p>
+                        <p v-if="b.address" class="text-sm text-muted">{{ b.address }}</p>
+                        <div class="mt-2 flex flex-wrap gap-2">
+                            <button type="button" class="btn-primary flex-1" :disabled="busy === `bill-${b.id}`" @click="billPaid(b)">বিলের {{ taka(b.due_paisa) }} পেয়েছি</button>
+                            <a v-if="b.phone" :href="`tel:${b.phone}`" class="btn-quiet border-2 border-leaf">কল</a>
+                        </div>
+                    </li>
+                </ul>
+            </section>
+
             <!-- F171: every box of today cleared — tomorrow is what's at hand -->
             <p v-if="(count('lunch') || count('dinner')) && ['lunch', 'dinner'].every((s) => !count(s) || isDone(s))" class="mb-3 rounded-[var(--radius-plate)] bg-leaf-soft p-4 font-semibold text-leaf-deep" role="status">
                 ✅ আজকের সব বক্সের কাজ শেষ। এখন আগামীকালের দিকে নজর দিন।
@@ -133,7 +149,8 @@
                 <!-- 3. Done: money still to take? -->
                 <template v-else-if="o.status === 'delivered' && !o.pays_by_bill && !o.paid">
                     <button type="button" class="btn-quiet mt-3 w-full border-2 border-leaf font-semibold text-leaf-deep" :disabled="busy === o.id" @click="paid(o)">
-                        ✔ টাকা পেয়েছি · <PriceTag :total="o.total_paisa" :full="o.full_paisa" :off="o.offer_paisa" inline />
+                        <!-- F219: one block, so the label never splits from the price -->
+                        <span class="block">✔ টাকা পেয়েছি · <PriceTag :total="o.total_paisa" :full="o.full_paisa" :off="o.offer_paisa" inline /></span>
                     </button>
                 </template>
             </article>
@@ -228,6 +245,21 @@ async function deliver(o, withoutCode = false) {
     const code = withoutCode ? '' : (codes[o.id] || '').trim();
     if (!code && !(await ask('কোড ছাড়া দিলে এই বক্সের দায়িত্ব আপনার — কোনো ঝামেলা হলে আপনাকে জিজ্ঞেস করা হবে। দিয়ে দিয়েছেন?', { yes: 'হ্যাঁ, কোড ছাড়া দিয়েছি', no: 'ফিরে যাই', danger: true }))) return;
     await act(o, 'deliver', { ...(code ? { code } : {}), cash_received: !!cash[o.id] });
+}
+
+async function billPaid(b) {
+    if (!(await ask(`${b.customer}-এর কাছ থেকে বিলের পুরো ${taka(b.due_paisa)} নগদে পেয়েছেন?`, { yes: 'হ্যাঁ, পেয়েছি' }))) return;
+    busy.value = `bill-${b.id}`;
+    error.value = '';
+    try {
+        const { data } = await api.post(`/shahidar/bills/${b.id}/collected`);
+        message.value = data.message;
+        await load();
+    } catch (e) {
+        error.value = errorMessage(e);
+    } finally {
+        busy.value = null;
+    }
 }
 
 async function paid(o) {

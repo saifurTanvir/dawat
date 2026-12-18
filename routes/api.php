@@ -223,6 +223,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::post('/kitchens/{kitchen}/override', [ShahidarHomeController::class, 'overrideKitchen'])->middleware('throttle:comments')->name('kitchens.override'); // F176
             Route::post('/customers/{customer}/override', [ShahidarHomeController::class, 'overrideCustomer'])->middleware('throttle:comments')->name('customers.override');
             Route::post('/orders/{order}/pickup', [ShahidarController::class, 'pickup'])->name('orders.pickup');
+            Route::post('/bills/{bill}/collected', [ShahidarController::class, 'billCollected'])->middleware('throttle:comments')->name('bills.collected'); // F219
             // F79: named stickers printed before leaving (before {code}, so "printed" isn't read as a code)
             Route::post('/stickers/print', [ShahidarController::class, 'printStickers'])->middleware('throttle:comments')->name('stickers.print');
             Route::get('/stickers/printed', [ShahidarController::class, 'printedStickers'])->name('stickers.printed');

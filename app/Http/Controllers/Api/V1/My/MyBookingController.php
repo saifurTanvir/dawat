@@ -220,16 +220,21 @@ class MyBookingController extends Controller
         return response()->json(['data' => self::payRow($kitchen, $money)]);
     }
 
-    /** PUT /api/v1/my/pay-schedule {pay_cycle: daily|weekly, pay_weekday?: 0–6} */
+    /** PUT /api/v1/my/pay-schedule {pay_cycle: daily|weekly|monthly, pay_weekday?: 0–6, pay_monthday?: 1–28} */
     public function savePaySchedule(Request $request, Settlements $money): JsonResponse
     {
         $kitchen = $request->user()->kitchen;
         abort_unless($kitchen, 404);
         $data = $request->validate([
-            'pay_cycle' => ['required', Rule::in(['daily', 'weekly'])],
+            'pay_cycle' => ['required', Rule::in(['daily', 'weekly', 'monthly'])], // F219: + monthly
             'pay_weekday' => ['required_if:pay_cycle,weekly', 'nullable', 'integer', 'between:0,6'],
-        ], ['pay_weekday.required_if' => 'কোন বারে টাকা নেবেন বেছে নিন।']);
-        $kitchen->forceFill(['pay_cycle' => $data['pay_cycle'], 'pay_weekday' => $data['pay_cycle'] === 'weekly' ? $data['pay_weekday'] : null])->save();
+            'pay_monthday' => ['required_if:pay_cycle,monthly', 'nullable', 'integer', 'between:1,28'],
+        ], ['pay_weekday.required_if' => 'কোন বারে টাকা নেবেন বেছে নিন।', 'pay_monthday.required_if' => 'মাসের কোন তারিখে টাকা নেবেন বেছে নিন।']);
+        $kitchen->forceFill([
+            'pay_cycle' => $data['pay_cycle'],
+            'pay_weekday' => $data['pay_cycle'] === 'weekly' ? $data['pay_weekday'] : null,
+            'pay_monthday' => $data['pay_cycle'] === 'monthly' ? $data['pay_monthday'] : null,
+        ])->save();
 
         return response()->json(['data' => self::payRow($kitchen, $money), 'message' => 'রাখা হলো: টাকা নেবেন '.$kitchen->payLabel().'।']);
     }
@@ -239,6 +244,7 @@ class MyBookingController extends Controller
         return [
             'pay_cycle' => $kitchen->pay_cycle,
             'pay_weekday' => $kitchen->pay_weekday,
+            'pay_monthday' => $kitchen->pay_monthday,
             'label' => $kitchen->payLabel(),
             'weekdays' => Kitchen::WEEKDAYS,
             'due_paisa' => $money->dueFor($kitchen)['payable'],

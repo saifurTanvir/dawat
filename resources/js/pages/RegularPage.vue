@@ -229,7 +229,9 @@
         <!-- F39: what is owed, and the weekly/monthly bills -->
         <section v-if="bills && (bills.unbilled_paisa || bills.bills.length)" class="mt-6 rounded-[var(--radius-plate)] bg-plate p-5" aria-labelledby="bills-title">
             <h2 id="bills-title" class="text-lg font-semibold">বিল ও বাকি</h2>
-            <p class="text-sm text-muted">টাকা দেওয়ার নিয়ম: {{ bills.billing_label }}</p>
+            <p class="text-sm text-muted">টাকা দেওয়ার নিয়ম: {{ bills.billing === 'each' ? bills.billing_label : `${bills.billing_label}, ${bills.pay_day_label}` }}</p>
+            <!-- F219: when the next bill comes; the delivery man takes it that day -->
+            <p v-if="bills.next_bill" class="mt-1 text-sm font-semibold">পরের বিল: {{ bills.next_bill }} — সেদিন এলাকা ম্যানেজার বিলের টাকা নেবেন।</p>
             <p v-if="bills.unbilled_paisa" class="mt-2">
                 এখনো বিল হয়নি: <strong>{{ taka(bills.unbilled_paisa) }}</strong> ({{ bn(bills.unbilled_boxes) }}টা বক্স)
             </p>
