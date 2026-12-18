@@ -11,7 +11,14 @@
         <template v-else-if="due">
             <p v-if="pay && !pay.today" class="mt-3 rounded-xl bg-turmeric-soft p-3 text-sm">আপনি টাকা নেন <strong>{{ pay.label }}</strong>। পরের টাকা: <strong>{{ pay.next }}</strong>। সেদিন দাওয়াত টাকা দিলে এখানে "পেয়েছি" চাপবেন।</p>
             <div class="mt-3"><p v-for="t in offers" :key="t" class="mb-3 rounded-xl border-2 border-leaf bg-leaf-soft p-3 text-sm font-semibold text-leaf-deep">🎁 অফার · {{ t }}</p></div>
-            <p v-if="!due.rows.length" class="mt-6 rounded-[var(--radius-plate)] bg-plate p-5 text-muted">সব টাকা বুঝে পেয়েছেন — কিছু বাকি নেই। 🎉</p>
+            <!-- F222: a box's money changed after she was paid — the difference comes with her next money -->
+            <ul v-if="due.adjustments?.length" class="mt-4 space-y-2">
+                <li v-for="a in due.adjustments" :key="`adj-${a.id}`" class="flex items-start justify-between gap-3 rounded-[var(--radius-plate)] border-2 border-dashed border-rule bg-plate p-3 text-sm">
+                    <span><span class="font-semibold">সমন্বয়</span> · {{ a.date }}<br /><span class="text-muted">{{ a.reason }}</span></span>
+                    <span class="shrink-0 font-bold" :class="a.amount_paisa < 0 ? 'text-chili' : 'text-leaf-deep'">{{ a.amount_paisa < 0 ? '− ' : '+ ' }}{{ taka(Math.abs(a.amount_paisa)) }}</span>
+                </li>
+            </ul>
+            <p v-if="!due.rows.length && !due.adjustments?.length" class="mt-6 rounded-[var(--radius-plate)] bg-plate p-5 text-muted">সব টাকা বুঝে পেয়েছেন — কিছু বাকি নেই। 🎉</p>
 
             <ul v-else class="mt-4 space-y-3">
                 <li v-for="r in due.rows" :key="r.order_id" class="rounded-[var(--radius-plate)] bg-plate p-4">

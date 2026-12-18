@@ -47,6 +47,21 @@ class Activity
         return $user !== null && ($user->isTeam() || $user->hasRole(Roles::SHAHIDAR));
     }
 
+    /** F222: why the current change is made (the money control page asks); goes on every line written meanwhile. */
+    public static ?string $reason = null;
+
+    /** Run $fn with a reason on every change it makes. */
+    public static function because(?string $reason, callable $fn): mixed
+    {
+        $was = self::$reason;
+        self::$reason = filled($reason) ? mb_substr((string) $reason, 0, 255) : null;
+        try {
+            return $fn();
+        } finally {
+            self::$reason = $was;
+        }
+    }
+
     public static function write(string $event, ?User $user, array $extra = []): void
     {
         if (self::$off) {
@@ -63,6 +78,7 @@ class Activity
                 'channel' => $request ? ($request->is('admin*') || $request->is('livewire*') ? 'admin' : ($request->is('api/*') ? 'app' : 'web')) : 'system',
                 'ip' => $request?->ip(),
                 'device' => $request ? self::device((string) $request->userAgent()) : null,
+                'reason' => self::$reason,
             ] + array_diff_key($extra, ['who' => 1]));
         } catch (Throwable $e) {
             report($e);

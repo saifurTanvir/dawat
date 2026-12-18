@@ -78,7 +78,7 @@ class StaffRolesTest extends TestCase
         $this->get(AreaResource::getUrl())->assertForbidden();
         $this->get(StaffResource::getUrl())->assertForbidden();
         $this->get(StaffRoleResource::getUrl())->assertForbidden();
-        $this->get('/admin/money')->assertForbidden();
+        $this->get('/admin/taka/money')->assertForbidden();
 
         $this->assertTrue(AdminFeatures::allows(FollowUps::class));
         $this->assertFalse(DawatStats::canView());
@@ -102,7 +102,7 @@ class StaffRolesTest extends TestCase
 
         $this->get(CallRequestResource::getUrl())->assertOk();
         $this->get(KitchenResource::getUrl())->assertOk();
-        $this->get('/admin/money')->assertForbidden();
+        $this->get('/admin/taka/money')->assertForbidden();
         $this->get(StaffResource::getUrl())->assertForbidden();
     }
 

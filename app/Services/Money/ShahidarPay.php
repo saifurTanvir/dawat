@@ -4,6 +4,7 @@ namespace App\Services\Money;
 
 use App\Enums\OrderStatus;
 use App\Models\AppSetting;
+use App\Models\MoneyAdjustment;
 use App\Models\Order;
 use App\Models\Settlement;
 use App\Models\User;
@@ -87,27 +88,32 @@ class ShahidarPay
     }
 
     /** The admin pays him everything he is owed. */
-    public function pay(User $shahidar, User $by, ?string $note = null): Settlement
+    /** @param  list<int>|null  $onlyOrderIds  F222: just these boxes (the money control page) */
+    public function pay(User $shahidar, User $by, ?string $note = null, ?array $onlyOrderIds = null): Settlement
     {
-        return DB::transaction(function () use ($shahidar, $by, $note) {
+        return DB::transaction(function () use ($shahidar, $by, $note, $onlyOrderIds) {
             $orders = Order::where('shahidar_id', $shahidar->id)->where('status', OrderStatus::Delivered)
-                ->where('shahidar_fee_paisa', '>', 0)->whereNull('shahidar_pay_settlement_id')->lockForUpdate()->get();
-            if ($orders->isEmpty()) {
+                ->where('shahidar_fee_paisa', '>', 0)->whereNull('shahidar_pay_settlement_id')
+                ->when($onlyOrderIds !== null, fn ($q) => $q->whereIn('id', $onlyOrderIds))->lockForUpdate()->get();
+            // F222: differences from boxes changed after he was paid come with this pay
+            $adjust = MoneyAdjustment::open()->where('party', 'rider')->where('party_id', $shahidar->id)->lockForUpdate()->get();
+            if ($orders->isEmpty() && $adjust->isEmpty()) {
                 throw ValidationException::withMessages(['shahidar' => 'এই এলাকা ম্যানেজারের পাওনা আয় নেই।']);
             }
-            $amount = (int) $orders->sum('shahidar_fee_paisa');
+            $amount = (int) $orders->sum('shahidar_fee_paisa') + (int) $adjust->sum('amount_paisa');
             $s = Settlement::create([
                 'kind' => 'shahidar_pay',
                 'shahidar_id' => $shahidar->id,
                 'orders_count' => $orders->count(),
                 'gross_paisa' => $amount,
                 'amount_paisa' => $amount,
-                'from_date' => $orders->min('service_date'),
-                'to_date' => $orders->max('service_date'),
+                'from_date' => $orders->min('service_date') ?? now('Asia/Dhaka')->toDateString(),
+                'to_date' => $orders->max('service_date') ?? now('Asia/Dhaka')->toDateString(),
                 'note' => $note ? mb_substr($note, 0, 200) : null,
                 'settled_by' => $by->id,
             ]);
             Order::whereIn('id', $orders->pluck('id'))->update(['shahidar_pay_settlement_id' => $s->id]);
+            MoneyAdjustment::whereIn('id', $adjust->pluck('id'))->update(['settlement_id' => $s->id, 'settled_at' => now()]);
 
             return $s;
         });

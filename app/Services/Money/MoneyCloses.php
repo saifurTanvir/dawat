@@ -45,7 +45,7 @@ final class MoneyCloses
         if ($notify) {
             $label = MoneyClose::KINDS[$kind].' হিসাব বন্ধ: '.($kind === 'day' ? BnDate::day($from) : BnDate::day($from).' – '.BnDate::day($to));
             $body = $r['totals']['mismatches'] ? Order::banglaDigits($r['totals']['mismatches']).'টা অমিল — খুলে দেখুন' : 'সব মিলেছে। লাভ '.BnDate::taka($r['totals']['profit']);
-            User::role(Roles::ADMIN)->get()->each(fn (User $u) => Push::toUser($u, $label, $body, '/admin/reconcile', 'close-'.$close->id));
+            User::role(Roles::ADMIN)->get()->each(fn (User $u) => Push::toUser($u, $label, $body, '/admin/taka/reconcile', 'close-'.$close->id));
         }
 
         return $close;

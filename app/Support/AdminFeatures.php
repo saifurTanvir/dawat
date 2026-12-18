@@ -16,6 +16,8 @@ use App\Filament\Pages\FacebookMenuPage;
 use App\Filament\Pages\ImportPeople;
 use App\Filament\Pages\MealCalculatorPage;
 use App\Filament\Pages\Money;
+use App\Filament\Pages\MoneyControlPage;
+use App\Filament\Pages\MoneyHistoryPage;
 use App\Filament\Pages\OfferCandidates;
 use App\Filament\Pages\OpsCashPage;
 use App\Filament\Pages\OpsHeadIncomePage;
@@ -152,6 +154,8 @@ final class AdminFeatures
         Money::class => 'money',
         CashBoxPage::class => 'money', // F220
         ReconcilePage::class => 'money', // F221
+        MoneyControlPage::class => 'money', // F222
+        MoneyHistoryPage::class => 'money', // F222
         BillResource::class => 'money',
         CookFeesPage::class => 'money',
         AreaManagerBoxesPage::class => 'money',

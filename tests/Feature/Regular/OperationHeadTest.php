@@ -101,7 +101,7 @@ class OperationHeadTest extends TestCase
         $this->actingAs($this->head, 'web');
         $this->get(DispatchPage::getUrl())->assertOk()->assertSee('GP House');
         $this->get(OpsHeadIncomePage::getUrl())->assertOk();
-        $this->get('/admin/money')->assertForbidden();
+        $this->get('/admin/taka/money')->assertForbidden();
     }
 
     public function test_she_sets_the_rider_of_an_office_trip_and_it_becomes_hers(): void

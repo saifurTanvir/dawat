@@ -4,6 +4,7 @@ namespace App\Services\Money;
 
 use App\Enums\OrderStatus;
 use App\Models\Kitchen;
+use App\Models\MoneyAdjustment;
 use App\Models\Order;
 use App\Models\Settlement;
 use App\Models\User;
@@ -45,7 +46,11 @@ class CookLedger
                 ->orWhereIn('cook_settlement_id', Settlement::where('kitchen_id', $kitchen->id)->whereNull('cook_confirmed_at')->select('id')))
             ->get()->map(fn (Order $o) => $this->line($o));
 
-        return ['rows' => $rows->values(), 'total_paisa' => (int) $rows->sum('amount_paisa'), 'cook_offer_paisa' => (int) $rows->sum('cook_offer_paisa')];
+        // F222: differences from boxes changed after she was paid — they come with her next money
+        $adjust = MoneyAdjustment::open()->where('party', 'kitchen')->where('party_id', $kitchen->id)->get()
+            ->map(fn ($a) => ['id' => $a->id, 'amount_paisa' => (int) $a->amount_paisa, 'reason' => $a->reason, 'date' => BnDate::day($a->created_at)])->values();
+
+        return ['rows' => $rows->values(), 'adjustments' => $adjust, 'total_paisa' => (int) $rows->sum('amount_paisa') + (int) $adjust->sum('amount_paisa'), 'cook_offer_paisa' => (int) $rows->sum('cook_offer_paisa')];
     }
 
     /** What she was paid for, newest month first. */

@@ -5,6 +5,7 @@ namespace App\Services\Orders;
 use App\Enums\OrderStatus;
 use App\Models\CashHandover;
 use App\Models\Kitchen;
+use App\Models\MoneyAdjustment;
 use App\Models\Order;
 use App\Models\Settlement;
 use App\Models\User;
@@ -53,9 +54,14 @@ class Settlements
         $rows = Order::whereIn('status', self::COOKED)->whereNull('cook_settlement_id')->where('payment_method', '!=', 'cash_to_cook')
             ->selectRaw('kitchen_id, COUNT(*) AS n, SUM(food_paisa) AS gross, SUM(platform_fee_paisa) AS fee, SUM(cook_delivery_paisa) AS cut, SUM(box_cook_paisa) AS box, MIN(service_date) AS d0, MAX(service_date) AS d1')
             ->groupBy('kitchen_id')->get();
+        // F222: open adjustments (a box changed after she was paid) count too
+        $adj = MoneyAdjustment::open()->where('party', 'kitchen')->selectRaw('party_id, SUM(amount_paisa) AS amt')->groupBy('party_id')->pluck('amt', 'party_id');
+        foreach ($adj->keys()->diff($rows->pluck('kitchen_id')) as $kid) {
+            $rows->push((object) ['kitchen_id' => $kid, 'n' => 0, 'gross' => 0, 'fee' => 0, 'cut' => 0, 'box' => 0, 'd0' => '', 'd1' => '']);
+        }
         $kitchens = Kitchen::whereIn('id', $rows->pluck('kitchen_id'))->with('user')->get()->keyBy('id');
 
-        return $rows->map(function ($r) use ($kitchens) {
+        return $rows->filter(fn ($r) => isset($kitchens[$r->kitchen_id]))->map(function ($r) use ($kitchens, $adj) {
             $gross = (int) $r->gross;
             $commission = (int) $r->fee;
             $delivery = (int) $r->cut;
@@ -67,7 +73,8 @@ class Settlements
                 'commission' => $commission,
                 'delivery' => $delivery,
                 'box' => (int) $r->box,
-                'payable' => $gross - $commission - $delivery - (int) $r->box,
+                'adjust' => (int) ($adj[$r->kitchen_id] ?? 0),
+                'payable' => $gross - $commission - $delivery - (int) $r->box + (int) ($adj[$r->kitchen_id] ?? 0),
                 'from' => (string) $r->d0,
                 'to' => (string) $r->d1,
             ];
@@ -153,12 +160,19 @@ class Settlements
     }
 
     /** @param  User|null  $fromCashOf  F110: an area manager paid her at the door from the cash he holds */
-    public function payCook(Kitchen $kitchen, User $by, ?string $note = null, ?User $fromCashOf = null): Settlement
+    /**
+     * @param  User|null  $fromCashOf  F110: an area manager paid her at the door from the cash he holds
+     * @param  list<int>|null  $onlyOrderIds  F222: just these boxes (the money control page)
+     */
+    public function payCook(Kitchen $kitchen, User $by, ?string $note = null, ?User $fromCashOf = null, ?array $onlyOrderIds = null): Settlement
     {
-        return DB::transaction(function () use ($kitchen, $by, $note, $fromCashOf) {
+        return DB::transaction(function () use ($kitchen, $by, $note, $fromCashOf, $onlyOrderIds) {
             $orders = Order::where('kitchen_id', $kitchen->id)->whereIn('status', self::COOKED)
-                ->whereNull('cook_settlement_id')->where('payment_method', '!=', 'cash_to_cook')->lockForUpdate()->get();
-            if ($orders->isEmpty()) {
+                ->whereNull('cook_settlement_id')->where('payment_method', '!=', 'cash_to_cook')
+                ->when($onlyOrderIds !== null, fn ($q) => $q->whereIn('id', $onlyOrderIds))->lockForUpdate()->get();
+            // F222: differences left from boxes changed after she was paid come with this payout
+            $adjust = MoneyAdjustment::open()->where('party', 'kitchen')->where('party_id', $kitchen->id)->lockForUpdate()->get();
+            if ($orders->isEmpty() && $adjust->isEmpty()) {
                 throw ValidationException::withMessages(['kitchen' => 'এই গৃহিণীর পাওনা কিছু নেই।']);
             }
             $gross = (int) $orders->sum('food_paisa');
@@ -174,14 +188,15 @@ class Settlements
                 'commission_paisa' => $commission,
                 'delivery_paisa' => $delivery,
                 'box_paisa' => $box,
-                'amount_paisa' => $gross - $commission - $delivery - $box,
-                'from_date' => $orders->min('service_date'),
-                'to_date' => $orders->max('service_date'),
-                'note' => $note,
+                'amount_paisa' => $gross - $commission - $delivery - $box + (int) $adjust->sum('amount_paisa'),
+                'from_date' => $orders->min('service_date') ?? now('Asia/Dhaka')->toDateString(),
+                'to_date' => $orders->max('service_date') ?? now('Asia/Dhaka')->toDateString(),
+                'note' => $adjust->isNotEmpty() ? mb_substr(trim(($note ? $note.' · ' : '').'সমন্বয় '.BnDate::taka((int) $adjust->sum('amount_paisa'))), 0, 200) : $note,
                 'settled_by' => $by->id,
                 'cash_from_shahidar_id' => $fromCashOf?->id,
             ]);
             Order::whereIn('id', $orders->pluck('id'))->update(['cook_settlement_id' => $settlement->id]);
+            MoneyAdjustment::whereIn('id', $adjust->pluck('id'))->update(['settlement_id' => $settlement->id, 'settled_at' => now()]);
 
             return $settlement;
         });

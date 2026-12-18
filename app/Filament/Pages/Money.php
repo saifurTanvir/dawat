@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Clusters\MoneyCluster;
 use App\Filament\Support\FeatureGate;
 use App\Models\AppSetting;
 use App\Models\Kitchen;
@@ -16,14 +17,13 @@ use App\Services\Orders\Billing;
 use App\Services\Orders\Settlements;
 use App\Services\Push\Push;
 use App\Support\BnDate;
+use App\Support\MoneyProof;
 use BackedEnum;
 use Filament\Actions\Action;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
-use UnitEnum;
 
 /** F28: who holds cash, whom Dawat owes, who still has to pay. */
 class Money extends Page
@@ -37,13 +37,13 @@ class Money extends Page
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBanknotes;
 
     // Owner, 8 Dec: up top with customers and cooks
-    protected static string|UnitEnum|null $navigationGroup = 'প্রধান';
+    protected static ?string $cluster = MoneyCluster::class; // F222
 
     protected static ?string $navigationLabel = 'টাকার হিসাব';
 
     protected static ?string $title = 'টাকার হিসাব';
 
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 2;
 
     protected function getViewData(): array
     {
@@ -80,13 +80,11 @@ class Money extends Page
             ->requiresConfirmation()
             ->modalDescription('এনার কাছে জমা সব নগদ টাকা দাওয়াত বুঝে পেল (অপারেশন হেডের হলে রাইডারদের কাছ থেকে উনি যা বুঝে নিয়েছেন)।')
             // F220: cash or bKash — it goes into Dawat's cash box
-            ->schema([
-                Select::make('method')->label('কীভাবে পেলেন')->options(['cash' => 'নগদ', 'bkash' => 'বিকাশ'])->default('cash')->required()->native(false),
-                TextInput::make('note')->label('নোট (ইচ্ছা হলে)')->maxLength(200),
-            ])
+            // F222: channel, transaction number, receipt photos
+            ->schema([...MoneyProof::fields(), TextInput::make('note')->label('নোট (ইচ্ছা হলে)')->maxLength(200)])
             ->action(function (array $arguments, array $data) {
                 $s = app(Settlements::class)->receiveFromShahidar(User::findOrFail($arguments['shahidar']), auth()->user(), $data['note'] ?? null);
-                $s->forceFill(['method' => $data['method'] ?? 'cash'])->save();
+                MoneyProof::save($s, $data);
                 Notification::make()->title('জমা নেওয়া হয়েছে')->success()->send();
             });
     }
@@ -113,9 +111,9 @@ class Money extends Page
             ->color('primary')
             ->requiresConfirmation()
             ->modalDescription('এই এলাকা ম্যানেজারের এখন পর্যন্ত সব আয় দেওয়া হিসেবে লেখা হবে। উনি অ্যাপে "আমার আয়"-এ দেখবেন।')
-            ->schema([TextInput::make('note')->label('কীভাবে দিলেন (নগদ/বিকাশ, নোট)')->maxLength(200)])
+            ->schema([...MoneyProof::fields(), TextInput::make('note')->label('নোট (ইচ্ছা হলে)')->maxLength(200)]) // F222
             ->action(function (array $arguments, array $data) {
-                app(ShahidarPay::class)->pay(User::findOrFail($arguments['shahidar']), auth()->user(), $data['note'] ?? null);
+                MoneyProof::save(app(ShahidarPay::class)->pay(User::findOrFail($arguments['shahidar']), auth()->user(), $data['note'] ?? null), $data);
                 Notification::make()->title('আয় দেওয়া লেখা হয়েছে')->success()->send();
             });
     }
@@ -132,17 +130,17 @@ class Money extends Page
                 $early = Kitchen::find($arguments['kitchen'] ?? 0)?->paidOn(now('Asia/Dhaka')) === false;
 
                 return [
-                    Select::make('method')->label('কীভাবে দিলেন')->options(['cash' => 'নগদ', 'bkash' => 'বিকাশ'])->default('cash')->required()->native(false),
+                    ...MoneyProof::fields(), // F222
                     TextInput::make('note')->label($early ? 'আজ ওঁর টাকার দিন নয় — কেন আগে দিচ্ছেন?' : 'নোট (ইচ্ছা হলে)')->required($early)->maxLength(200),
                 ];
             })
             ->action(function (array $arguments, array $data) {
                 $kitchen = Kitchen::findOrFail($arguments['kitchen']);
                 $s = app(Settlements::class)->payCook($kitchen, auth()->user(), $data['note'] ?? null);
-                $s->forceFill(['method' => $data['method'] ?? 'cash'])->save();
+                MoneyProof::save($s, $data);
                 // F186: she hears it at once, and sees it under "পাওয়া টাকা".
                 Push::toUser($kitchen->user_id, 'দাওয়াত আপনাকে '.BnDate::taka((int) $s->amount_paisa).' দিয়েছে 💰',
-                    (($data['method'] ?? 'cash') === 'bkash' ? 'বিকাশে' : 'নগদে').(filled($data['note'] ?? null) ? ' · '.$data['note'] : '').' — আপনার এখন পর্যন্ত পাওনা পরিশোধ হলো।', '/cook/paid', 'cook-paid-'.$s->id);
+                    MoneyProof::label($data['method'] ?? 'cash').(filled($data['trx_ref'] ?? null) ? ' ('.$data['trx_ref'].')' : '').(filled($data['note'] ?? null) ? ' · '.$data['note'] : '').' — আপনার এখন পর্যন্ত পাওনা পরিশোধ হলো।', '/cook/paid', 'cook-paid-'.$s->id);
                 Notification::make()->title('পরিশোধ লেখা হয়েছে — গৃহিণী খবর পেয়েছেন')->success()->send();
             });
     }

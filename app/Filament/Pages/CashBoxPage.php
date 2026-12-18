@@ -2,9 +2,11 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Clusters\MoneyCluster;
 use App\Filament\Support\FeatureGate;
 use App\Models\CashEntry;
 use App\Services\Money\DawatCash;
+use App\Support\MoneyProof;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
@@ -14,7 +16,6 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Carbon;
-use UnitEnum;
 
 /**
  * F220 (owner, 18 Dec): "দাওয়াতের ক্যাশবাক্স" — Dawat's own cash and bKash: what came in, what went
@@ -30,13 +31,13 @@ class CashBoxPage extends Page
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedWallet;
 
-    protected static string|UnitEnum|null $navigationGroup = 'প্রধান';
+    protected static ?string $cluster = MoneyCluster::class; // F222
 
     protected static ?string $navigationLabel = 'দাওয়াতের ক্যাশবাক্স';
 
     protected static ?string $title = 'দাওয়াতের ক্যাশবাক্স';
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 3;
 
     public string $period = 'today';
 
@@ -74,15 +75,18 @@ class CashBoxPage extends Page
             ->schema(array_values(array_filter([
                 DatePicker::make('on')->label('তারিখ')->default(now('Asia/Dhaka')->toDateString())->required()->native(false),
                 $kind === 'expense' ? Select::make('category')->label('কিসের খরচ')->options(CashEntry::EXPENSES)->required()->native(false) : null,
-                Select::make('method')->label('নগদ না বিকাশ')->options(CashEntry::METHODS)->default('cash')->required()->native(false),
+                ...($kind === 'count' ? [Select::make('method')->label('কোন চ্যানেল')->options(MoneyProof::CHANNELS)->default('cash')->required()->native(false)] : MoneyProof::fields()), // F222
                 TextInput::make('taka')->label($kind === 'count' ? 'গুনে কত পেলেন (৳)' : 'টাকা (৳)')->numeric()->minValue(0)->maxValue(10000000)->required(),
                 TextInput::make('note')->label('নোট')->maxLength(200),
             ])))
             ->action(function (array $data) use ($kind) {
-                CashEntry::create([
+                $e = CashEntry::create([
                     'on' => $data['on'], 'kind' => $kind, 'category' => $data['category'] ?? null, 'method' => $data['method'],
                     'amount_paisa' => (int) round(((float) $data['taka']) * 100), 'note' => $data['note'] ?? null, 'created_by' => auth()->id(),
                 ]);
+                if ($kind !== 'count') {
+                    MoneyProof::save($e, $data);
+                }
                 Notification::make()->title('লেখা হয়েছে')->success()->send();
             });
     }

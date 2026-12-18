@@ -118,6 +118,18 @@ class Order extends Model
         return $this->belongsTo(Settlement::class, 'shahidar_pay_settlement_id');
     }
 
+    /** F222: the hand-over to Dawat this box's cash went in. */
+    public function shahidarSettlement(): BelongsTo
+    {
+        return $this->belongsTo(Settlement::class, 'shahidar_settlement_id');
+    }
+
+    /** F222: who took this box's cash (rider, Operation Head or admin). */
+    public function collector(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'collected_by');
+    }
+
     public function cookSettlement(): BelongsTo
     {
         return $this->belongsTo(Settlement::class, 'cook_settlement_id');
