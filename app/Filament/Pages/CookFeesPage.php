@@ -8,9 +8,12 @@ use App\Filament\Support\FeeFields;
 use App\Models\AppSetting;
 use App\Models\Area;
 use App\Models\Kitchen;
+use App\Models\Order;
+use App\Services\Money\BoxCost;
 use App\Services\Money\CookFees;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -37,7 +40,7 @@ class CookFeesPage extends Page
 
     protected function getHeaderActions(): array
     {
-        return [$this->editAction()];
+        return [$this->editAction(), $this->boxAction()];
     }
 
     public function editAction(): Action
@@ -62,6 +65,29 @@ class CookFeesPage extends Page
             });
     }
 
+    /** F215: the food box's price and how it is shared — for everyone. */
+    public function boxAction(): Action
+    {
+        return Action::make('box')
+            ->label('বক্সের দাম')
+            ->icon(Heroicon::OutlinedArchiveBox)
+            ->color('gray')
+            ->modalDescription('খাবারের বক্সের দাম সবার জন্য। এর যে ভাগ গৃহিণী দেবেন তা তাঁর টাকা থেকে কাটা হয়; বাকিটা গ্রাহকের দেখা দামের সাথে যোগ হয় (আলাদা লাইনে নয়, পূর্ণ টাকায় গোল করে)। শুধু ডেলিভারি দেওয়া বক্সে; নিজে এসে নিলে লাগে না। নতুন বক্স থেকে লাগবে; আগের বক্সের হিসাব বদলাবে না।')
+            ->fillForm(fn () => ['taka' => BoxCost::setting()['paisa'] / 100, 'cook_pct' => BoxCost::setting()['cook_pct']])
+            ->schema([
+                TextInput::make('taka')->label('এক বক্সের দাম (৳)')->numeric()->minValue(0)->maxValue(200)->required(),
+                TextInput::make('cook_pct')->label('গৃহিণী দেবেন কত শতাংশ (%)')->helperText('বাকিটা গ্রাহক দেবেন। যেমন ৪০ দিলে গৃহিণী ৪০%, গ্রাহক ৬০%।')
+                    ->numeric()->minValue(0)->maxValue(100)->required(),
+            ])
+            ->action(function (array $data) {
+                AppSetting::put(BoxCost::KEY, ['paisa' => (int) round(((float) $data['taka']) * 100), 'cook_pct' => (int) $data['cook_pct']], auth()->user());
+                $s = BoxCost::perPlate();
+                Notification::make()->title('বক্সের দাম রাখা হয়েছে')
+                    ->body('প্রতি প্লেটে গ্রাহকের দামে যোগ ৳'.Order::banglaDigits((string) ($s['customer'] / 100)).', গৃহিণীর টাকা থেকে কাটা ৳'.Order::banglaDigits(rtrim(rtrim(number_format($s['cook'] / 100, 2), '0'), '.')).'।')
+                    ->success()->send();
+            });
+    }
+
     protected function getViewData(): array
     {
         $fees = app(CookFees::class);
@@ -82,6 +108,7 @@ class CookFeesPage extends Page
                 'url' => KitchenResource::getUrl('edit', ['record' => $k]),
             ]),
             'labels' => CookFees::PART_LABELS,
+            'box' => BoxCost::setting() + BoxCost::perPlate(),
         ];
     }
 

@@ -8,9 +8,21 @@
             <div>
                 <dt class="text-gray-500">উদাহরণ: ৳১০০ দামের এক প্লেট</dt>
                 <dd class="text-lg font-semibold">গৃহিণী পাবেন {{ $tk($example['cook']) }}</dd>
-                <dd class="text-gray-500">ফি {{ $tk($example['platform']) }} · ডেলিভারি {{ $tk($example['delivery']) }}</dd>
+                <dd class="text-gray-500">ফি {{ $tk($example['platform']) }} · ডেলিভারি {{ $tk($example['delivery']) }}@if ($example['box']) · বক্স {{ $tk($example['box']) }}@endif</dd>
             </div>
         </dl>
+    </x-filament::section>
+
+    <x-filament::section heading="খাবারের বক্স" description="ওপরের &quot;বক্সের দাম&quot; বাটনে বদলান। শুধু ডেলিভারি দেওয়া বক্সে লাগে।">
+        @if ($box['paisa'] > 0)
+            <dl class="grid gap-4 sm:grid-cols-3 text-sm">
+                <div><dt class="text-gray-500">এক বক্সের দাম</dt><dd class="text-lg font-semibold">{{ $tk($box['paisa']) }}</dd></div>
+                <div><dt class="text-gray-500">গ্রাহকের দামে যোগ (প্রতি প্লেট)</dt><dd class="text-lg font-semibold">{{ $tk($box['customer']) }}</dd><dd class="text-gray-500">{{ \App\Models\Order::banglaDigits((string) (100 - $box['cook_pct'])) }}% (পূর্ণ টাকায়)</dd></div>
+                <div><dt class="text-gray-500">গৃহিণীর টাকা থেকে কাটা (প্রতি প্লেট)</dt><dd class="text-lg font-semibold">{{ $tk($box['cook']) }}</dd><dd class="text-gray-500">{{ \App\Models\Order::banglaDigits((string) $box['cook_pct']) }}%</dd></div>
+            </dl>
+        @else
+            <p class="text-sm text-gray-500">বক্সের দাম এখনো বসানো হয়নি — কারও দামে কিছু যোগ বা কাটা হচ্ছে না।</p>
+        @endif
     </x-filament::section>
 
     <x-filament::section heading="এলাকার নিজের নিয়ম" description="এলাকা পাতায় এলাকা এডিট করে বসান।">

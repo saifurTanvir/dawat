@@ -51,11 +51,11 @@ class CookFeesTest extends TestCase
         $this->global('fixed', 1000, 'fixed', 1000);
         $kitchen = Kitchen::factory()->approved()->create();
 
-        $this->assertSame(['price' => 10000, 'platform' => 1000, 'delivery' => 1000, 'cook' => 8000], app(CookFees::class)->breakdown($kitchen, 10000));
+        $this->assertSame(['price' => 10000, 'platform' => 1000, 'delivery' => 1000, 'box' => 0, 'cook' => 8000], app(CookFees::class)->breakdown($kitchen, 10000));
         // Fixed amounts are per plate; percent is of the whole price.
         $this->assertSame(16000, app(CookFees::class)->breakdown($kitchen, 10000, plates: 2)['cook']);
         $this->global('percent', 1000, 'percent', 500);
-        $this->assertSame(['price' => 15000, 'platform' => 1500, 'delivery' => 750, 'cook' => 12750], app(CookFees::class)->breakdown($kitchen, 15000));
+        $this->assertSame(['price' => 15000, 'platform' => 1500, 'delivery' => 750, 'box' => 0, 'cook' => 12750], app(CookFees::class)->breakdown($kitchen, 15000));
     }
 
     public function test_cook_beats_area_beats_everyone_part_by_part(): void

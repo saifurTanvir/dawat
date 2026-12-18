@@ -9,8 +9,9 @@
             দাম {{ tk(share.price) }}
             <template v-if="share.delivery"> − ডেলিভারি খরচ {{ tk(share.delivery) }}</template>
             <template v-if="share.platform"> − দাওয়াতের ফি {{ tk(share.platform) }}</template>
+            <template v-if="share.box"> − বক্সের ভাগ {{ tk(share.box) }}</template>
         </p>
-        <p v-if="share.platform || share.delivery" class="text-xs text-muted">ক্রেতা নিজে এসে নিলে পুরো {{ tk(share.price) }} {{ whose }}।</p>
+        <p v-if="share.platform || share.delivery || share.box" class="text-xs text-muted">ক্রেতা নিজে এসে নিলে পুরো {{ tk(share.price) }} {{ whose }}।</p>
     </div>
 </template>
 

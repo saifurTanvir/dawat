@@ -7,6 +7,7 @@ use App\Models\Post;
 use App\Models\User;
 use App\Services\Delivery\HomeTrips;
 use App\Services\Delivery\TripFare;
+use App\Services\Money\BoxCost;
 use App\Support\Geo\PublicDistance;
 use App\Support\Roles;
 use Illuminate\Http\Request;
@@ -49,7 +50,7 @@ class FeedPostResource extends JsonResource
             'id' => $this->id,
             'title' => $this->title,
             // F121: the price a customer pays for a delivered plate, delivery inside; no breakdown.
-            'price_paisa' => $delivery ? $this->price_paisa + TripFare::perPlate($fare, 1) : $this->price_paisa,
+            'price_paisa' => $delivery ? $this->price_paisa + TripFare::perPlate($fare, 1) + BoxCost::customerPerPlate() : $this->price_paisa, // F215: + box share
             'plates_total' => $this->plates_total,
             'plates_left' => $this->plates_left,
             'meal_slot' => $this->meal_slot->value,

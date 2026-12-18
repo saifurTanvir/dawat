@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\MealSlot;
 use App\Enums\OrderStatus;
 use App\Services\Delivery\OfficeTrips;
+use App\Services\Money\BoxCost;
 use App\Services\Money\CookFees;
 use App\Services\Money\Offers;
 use App\Services\Money\OpsHeadPay;
@@ -33,6 +34,7 @@ class Order extends Model
             $cookFees = ! $order->exists || $order->isDirty(['food_paisa', 'plates', 'payment_method', 'receive', 'kitchen_id', 'offer_id', 'cook_offer_id']);
             if ($cookFees) {
                 app(CookFees::class)->stamp($order);
+                BoxCost::stamp($order); // F215
             }
             if ($cookFees || $order->isDirty('delivery_fee_paisa')) {
                 Offers::stamp($order, $cookFees && ! $order->cook_settlement_id && $order->kitchen_id);
@@ -195,11 +197,11 @@ class Order extends Model
     }
 
     /** F182: what a box costs in SQL — food, delivery and the receiver's share (signed). */
-    public const TOTAL_SQL = 'food_paisa + delivery_fee_paisa + receiver_paisa + offer_paisa'; // F211: + the delivery offer
+    public const TOTAL_SQL = 'food_paisa + delivery_fee_paisa + receiver_paisa + offer_paisa + box_customer_paisa'; // F211: + the delivery offer; F215: + the customer's box share
 
     public function totalPaisa(): int
     {
-        return $this->food_paisa + $this->delivery_fee_paisa + (int) $this->receiver_paisa + (int) $this->offer_paisa;
+        return $this->food_paisa + $this->delivery_fee_paisa + (int) $this->receiver_paisa + (int) $this->offer_paisa + (int) $this->box_customer_paisa;
     }
 
     /** The box code people say on the phone and write on a box: ০৮-৩৭. */

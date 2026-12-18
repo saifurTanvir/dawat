@@ -62,20 +62,23 @@ class CookFees
 
     /**
      * For a price per plate: what comes off and what the cook gets.
+     * F215: her share of the food box comes off too (delivered boxes only).
      *
-     * @return array{price: int, platform: int, delivery: int, cook: int}
+     * @return array{price: int, platform: int, delivery: int, box: int, cook: int}
      */
     public function breakdown(?Kitchen $kitchen, int $pricePaisa, int $plates = 1, bool $delivered = true): array
     {
         $food = $pricePaisa * max(1, $plates);
         if (! $delivered) {
-            return ['price' => $food, 'platform' => 0, 'delivery' => 0, 'cook' => $food];
+            return ['price' => $food, 'platform' => 0, 'delivery' => 0, 'box' => 0, 'cook' => $food];
         }
         $rules = $this->rules($kitchen);
         $platform = min($food, self::amount($rules['platform'], $food, $plates));
         $delivery = min($food - $platform, self::amount($rules['delivery'], $food, $plates));
 
-        return ['price' => $food, 'platform' => $platform, 'delivery' => $delivery, 'cook' => $food - $platform - $delivery];
+        $box = min($food - $platform - $delivery, BoxCost::cookPerPlate() * max(1, $plates));
+
+        return ['price' => $food, 'platform' => $platform, 'delivery' => $delivery, 'box' => $box, 'cook' => $food - $platform - $delivery - $box];
     }
 
     /** Fixes the fees on a box when it is made or its food changes, until the cook is paid. */
@@ -113,7 +116,7 @@ class CookFees
         $b = app(self::class)->breakdown($kitchen, $priceTaka * 100);
         $tk = fn (int $p) => '৳'.Order::banglaDigits(rtrim(rtrim(number_format($p / 100, 2), '0'), '.'));
 
-        return 'প্রতি প্লেটে গৃহিণী পাবেন '.$tk($b['cook']).' (দাওয়াতের ফি '.$tk($b['platform']).', ডেলিভারি খরচ '.$tk($b['delivery']).')।';
+        return 'প্রতি প্লেটে গৃহিণী পাবেন '.$tk($b['cook']).' (দাওয়াতের ফি '.$tk($b['platform']).', ডেলিভারি খরচ '.$tk($b['delivery']).($b['box'] ? ', বক্সের ভাগ '.$tk($b['box']) : '').')।';
     }
 
     /** What the app needs to show the cook her share as she types a price. */
@@ -121,6 +124,11 @@ class CookFees
     {
         $rules = $this->rules($kitchen);
 
-        return collect($rules)->map(fn ($r) => ['type' => $r['type'], 'value' => $r['value'], 'text' => self::ruleText($r)])->all();
+        $out = collect($rules)->map(fn ($r) => ['type' => $r['type'], 'value' => $r['value'], 'text' => self::ruleText($r)])->all();
+        // F215: her share of the food box, a fixed amount per plate.
+        $box = ['type' => 'fixed', 'value' => BoxCost::cookPerPlate()];
+        $out['box'] = $box + ['text' => self::ruleText($box)];
+
+        return $out;
     }
 }

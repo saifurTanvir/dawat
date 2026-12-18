@@ -12,5 +12,7 @@ export function cookShare(priceTaka, fees) {
     };
     const platform = Math.min(price, part(fees?.platform));
     const delivery = Math.min(price - platform, part(fees?.delivery));
-    return { price, platform, delivery, cook: price - platform - delivery };
+    // F215: her share of the food box (fixed per plate).
+    const box = Math.min(price - platform - delivery, part(fees?.box));
+    return { price, platform, delivery, box, cook: price - platform - delivery - box };
 }
