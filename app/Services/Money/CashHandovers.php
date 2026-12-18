@@ -113,7 +113,7 @@ class CashHandovers
         $h = CashHandover::create(['from_user_id' => $head->id, 'to_user_id' => null, 'amount_paisa' => $amount,
             'orders_count' => self::heldQuery($head)->count(), 'note' => $note]);
         User::role(Roles::ADMIN)->pluck('id')->each(fn ($id) => Push::toUser($id, $head->name.' দাওয়াতকে '.BnDate::taka($amount).' দিলেন',
-            'গুনে "টাকার হিসাব" পাতায় "টাকা বুঝে পেয়েছি" চাপুন।', '/admin/money', 'cash-'.$h->id));
+            'গুনে "টাকার হিসাব" পাতায় "টাকা বুঝে পেয়েছি" চাপুন।', '/admin/taka/money', 'cash-'.$h->id));
 
         return $h;
     }

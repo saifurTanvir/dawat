@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Clusters\MoneyCluster;
 use App\Filament\Support\FeatureGate;
 use App\Models\MoneyClose;
 use App\Services\Money\MoneyCloses;
@@ -14,7 +15,6 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use UnitEnum;
 
 /**
  * F221 (owner, 18 Dec): "হিসাব মেলানো" — who owes, who is owed, who holds cash, Dawat's profit and
@@ -31,13 +31,13 @@ class ReconcilePage extends Page
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedScale;
 
-    protected static string|UnitEnum|null $navigationGroup = 'প্রধান';
+    protected static ?string $cluster = MoneyCluster::class; // F222
 
     protected static ?string $navigationLabel = 'হিসাব মেলানো';
 
     protected static ?string $title = 'হিসাব মেলানো';
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 4;
 
     public string $period = 'today';
 

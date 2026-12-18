@@ -14,7 +14,8 @@ class BillPayment extends Model
 
     protected function casts(): array
     {
-        return ['amount_paisa' => 'integer', 'created_at' => 'datetime'];
+        return [
+            'proof' => 'array', /* F222 */ 'amount_paisa' => 'integer', 'created_at' => 'datetime'];
     }
 
     public function bill(): BelongsTo

@@ -1,5 +1,5 @@
 @php($tk = fn (int $p) => ($p < 0 ? '− ' : '').\App\Support\BnDate::taka(abs($p)))
-@php($m = ['cash' => 'নগদ', 'bkash' => 'বিকাশ'])
+@php($m = \App\Support\MoneyProof::CHANNELS)
 <x-filament-panels::page>
     <style>.dawat-cash th, .dawat-cash td { padding: 6px 10px 6px 0; text-align: left; } .dawat-cash .r { text-align: right; } .dawat-cash tbody tr { border-top: 1px solid rgb(229 231 235); } .dawat-cash .muted { color: rgb(107 114 128); }</style>
     {{-- F220 (owner, 18 Dec): Dawat's own cash and bKash. --}}
@@ -9,7 +9,7 @@
         @endforeach
     </div>
 
-    <div class="grid gap-4 md:grid-cols-2">
+    <div class="grid gap-4 md:grid-cols-3">
         @foreach ($s['methods'] as $key => $row)
             <x-filament::section :heading="$m[$key]">
                 <dl class="space-y-1 text-sm">
@@ -41,10 +41,10 @@
             <p class="text-sm text-gray-500">এই সময়ে কোনো লেনদেন নেই।</p>
         @else
             <table class="dawat-cash w-full text-sm">
-                <thead><tr class="muted"><th>কখন</th><th>কী</th><th>কে/নোট</th><th></th><th class="r">এলো</th><th class="r">গেল</th></tr></thead>
+                <thead><tr class="muted"><th>কখন</th><th>কী</th><th>কে/নোট</th><th>চ্যানেল · নম্বর</th><th class="r">এলো</th><th class="r">গেল</th></tr></thead>
                 <tbody>
                     @foreach ($s['lines'] as $l)
-                        <tr><td class="muted">{{ \App\Support\BnDate::dayTime($l['at']) }}</td><td>{{ $l['what'] }}</td><td>{{ $l['who'] }}</td><td class="muted">{{ $m[$l['method']] }}</td>
+                        <tr><td class="muted">{{ \App\Support\BnDate::dayTime($l['at']) }}</td><td>{{ $l['what'] }}</td><td>{{ $l['who'] }}</td><td class="muted">{{ $l['ref'] ?? $m[$l['method']] }}@foreach ($l['proof'] ?? [] as $i => $path) <a href="{{ route('money-proof', ['path' => $path]) }}" target="_blank" class="underline">ছবি {{ \App\Models\Order::banglaDigits((string) ($i + 1)) }}</a>@endforeach</td>
                             <td class="r" style="color:#15803d">{{ $l['in'] ? $tk($l['in']) : '' }}</td><td class="r" style="color:#b91c1c">{{ $l['out'] ? $tk($l['out']) : '' }}</td></tr>
                     @endforeach
                 </tbody>

@@ -171,9 +171,9 @@ class BillingTest extends TestCase
             ->assertHasNoActionErrors();
         $bill = Bill::firstOrFail();
 
-        $this->get("/admin/bills/{$bill->id}")->assertOk()->assertSee($bill->number)->assertSee('নাসরিন');
+        $this->get("/admin/taka/bills/{$bill->id}")->assertOk()->assertSee($bill->number)->assertSee('নাসরিন');
         Livewire::test(ViewBill::class, ['record' => $bill->id])
-            ->callAction('pay', ['amount_taka' => 100, 'method' => 'bkash', 'note' => 'TX1'])
+            ->callAction('pay', ['amount_taka' => 100, 'method' => 'bkash', 'trx_ref' => 'TX1', 'note' => 'TX1'])
             ->assertHasNoActionErrors();
         $this->assertSame(24000, $bill->fresh()->duePaisa());
 

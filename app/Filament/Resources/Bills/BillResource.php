@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Bills;
 
+use App\Filament\Clusters\MoneyCluster;
 use App\Filament\Concerns\SearchesByEnglishLetters;
 use App\Filament\Resources\Bills\Pages\ListBills;
 use App\Filament\Resources\Bills\Pages\ViewBill;
@@ -10,11 +11,11 @@ use App\Filament\Support\FeatureGate;
 use App\Models\Bill;
 use App\Models\Order;
 use App\Services\Orders\Billing;
+use App\Support\MoneyProof;
 use App\Support\WhatsApp;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
@@ -26,7 +27,6 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
-use UnitEnum;
 
 /** F39: customers' weekly and monthly bills, part payments and what is still due. */
 class BillResource extends Resource
@@ -38,7 +38,7 @@ class BillResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentText;
 
-    protected static string|UnitEnum|null $navigationGroup = 'নিয়মিত খাবার';
+    protected static ?string $cluster = MoneyCluster::class; // F222
 
     protected static ?string $modelLabel = 'বিল';
 
@@ -46,7 +46,7 @@ class BillResource extends Resource
 
     protected static ?string $pluralModelLabel = 'বিল';
 
-    protected static ?int $navigationSort = 45;
+    protected static ?int $navigationSort = 5;
 
     public static function getNavigationBadge(): ?string
     {
@@ -109,12 +109,15 @@ class BillResource extends Resource
                 TextInput::make('amount_taka')->label('কত টাকা (৳)')->numeric()->required()->minValue(1)
                     ->maxValue((int) ceil($record->duePaisa() / 100))
                     ->helperText('বাকি '.self::taka($record->duePaisa()).'। কম দিলে বাকিটা বিলে থেকে যাবে।'),
-                Select::make('method')->label('কীভাবে')->options(Bill::METHOD_LABELS)->required()->native(false),
-                TextInput::make('note')->label('নোট (বিকাশ নম্বর/ট্রানজ্যাকশন)')->maxLength(200),
+                ...MoneyProof::fields(), // F222: channel, number, photos
+                TextInput::make('note')->label('নোট')->maxLength(200),
             ])
             ->action(function (Bill $record, array $data) {
                 $amount = min((int) round(((float) $data['amount_taka']) * 100), $record->duePaisa());
                 $bill = app(Billing::class)->pay($record, $amount, $data['method'], auth()->user(), $data['note'] ?? null);
+                if ($p = $bill->payments()->latest('id')->first()) {
+                    MoneyProof::save($p, $data);
+                }
                 Notification::make()
                     ->title($bill->status === 'paid' ? 'বিল পুরো পরিশোধ হয়েছে' : 'জমা হয়েছে, বাকি '.self::taka($bill->duePaisa()))
                     ->success()->send();
@@ -195,7 +198,7 @@ class BillResource extends Resource
                 RepeatableEntry::make('payments')->label('পরিশোধ')->hiddenLabel()->columns(4)->schema([
                     TextEntry::make('created_at')->label('কবে')->dateTime('j M, g:i a', config('app.display_timezone')),
                     TextEntry::make('amount_paisa')->label('টাকা')->formatStateUsing(fn (int $state) => self::taka($state)),
-                    TextEntry::make('method')->label('কীভাবে')->formatStateUsing(fn (string $state) => Bill::METHOD_LABELS[$state] ?? $state),
+                    TextEntry::make('method')->label('কীভাবে')->formatStateUsing(fn (string $state) => MoneyProof::CHANNELS[$state] ?? Bill::METHOD_LABELS[$state] ?? $state),
                     TextEntry::make('note')->label('নোট')->placeholder('—'),
                 ])->placeholder('এখনো টাকা জমা হয়নি'),
             ]),

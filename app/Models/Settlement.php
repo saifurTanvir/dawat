@@ -12,7 +12,8 @@ class Settlement extends Model
 
     protected function casts(): array
     {
-        return ['from_date' => 'date', 'to_date' => 'date', 'cook_confirmed_at' => 'datetime', 'cook_disputed_at' => 'datetime'];
+        return [
+            'proof' => 'array', /* F222 */ 'from_date' => 'date', 'to_date' => 'date', 'cook_confirmed_at' => 'datetime', 'cook_disputed_at' => 'datetime'];
     }
 
     public function kitchen(): BelongsTo

@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\ActivityLog;
 use App\Support\Activity;
+use Carbon\CarbonInterface;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -18,7 +19,20 @@ class ActivityArchive extends Command
     {
         $cut = now()->subDays((int) $this->option('days'));
         $moved = 0;
+        $was = Activity::$off;
         Activity::$off = true;
+        try {
+            $this->archive($cut, $moved);
+        } finally {
+            Activity::$off = $was; // F222: a long-running worker keeps logging afterwards
+        }
+        $this->info("archived $moved");
+
+        return self::SUCCESS;
+    }
+
+    private function archive(CarbonInterface $cut, int &$moved): void
+    {
         ActivityLog::where('created_at', '<', $cut)->orderBy('id')->chunkById(2000, function ($rows) use (&$moved) {
             DB::transaction(function () use ($rows, &$moved) {
                 foreach ($rows->groupBy(fn ($r) => $r->created_at->format('Y-m')) as $month => $group) {
@@ -31,8 +45,5 @@ class ActivityArchive extends Command
                 $moved += $rows->count();
             });
         });
-        $this->info("archived $moved");
-
-        return self::SUCCESS;
     }
 }

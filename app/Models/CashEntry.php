@@ -18,7 +18,8 @@ class CashEntry extends Model
 
     protected function casts(): array
     {
-        return ['on' => 'date', 'amount_paisa' => 'integer'];
+        return [
+            'proof' => 'array', /* F222 */ 'on' => 'date', 'amount_paisa' => 'integer'];
     }
 
     public function creator(): BelongsTo

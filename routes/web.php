@@ -6,6 +6,7 @@ use App\Http\Controllers\Web\BillController;
 use App\Http\Controllers\Web\BoxLabelController;
 use App\Http\Controllers\Web\CallListController;
 use App\Http\Controllers\Web\MessengerConnectController;
+use App\Http\Controllers\Web\MoneyProofController;
 use App\Http\Controllers\Web\OpsHeartbeatController;
 use App\Http\Controllers\Web\PinController;
 use App\Http\Controllers\Web\PinlessOutsideMessengerController;
@@ -101,6 +102,11 @@ Route::get('/print/stickers/{batch}', BoxLabelController::class)->where('batch',
 
 // F39: a customer's bill, from a link.
 Route::get('/bill/{token}', [BillController::class, 'show'])->where('token', '[A-Za-z0-9]{40}')->name('bill.show');
+// F222: a receipt photo for the admin team (session login)
+// F222: the money pages moved under /admin/taka — old links (pushes, bookmarks, shared bills) still land.
+Route::get('/admin/{page}/{rest?}', fn (string $page, ?string $rest = null) => redirect('/admin/taka/'.$page.($rest ? '/'.$rest : '')))
+    ->whereIn('page', ['money', 'cash-box', 'reconcile', 'bills'])->where('rest', '.*');
+Route::get('/admin-files/money-proof', MoneyProofController::class)->name('money-proof');
 
 // F68: a cook drops her home pin from a link.
 Route::get('/pin/{token}', [PinController::class, 'show'])->where('token', '[A-Za-z0-9]{40}')->name('pin.show');

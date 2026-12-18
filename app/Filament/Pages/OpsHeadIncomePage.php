@@ -6,6 +6,7 @@ use App\Filament\Support\FeatureGate;
 use App\Models\AppSetting;
 use App\Models\User;
 use App\Services\Money\OpsHeadPay;
+use App\Support\MoneyProof;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
@@ -61,10 +62,10 @@ class OpsHeadIncomePage extends Page
         return Action::make('pay')->label('দিয়েছি')->color('primary')->requiresConfirmation()
             ->visible(fn () => (bool) auth()->user()?->isAdmin())
             ->modalDescription('ওনার সব পাওনা দেওয়া হলো বলে লেখা হবে।')
-            ->schema([TextInput::make('note')->label('নোট (ইচ্ছা হলে)')->maxLength(200)])
+            ->schema([...MoneyProof::fields(), TextInput::make('note')->label('নোট (ইচ্ছা হলে)')->maxLength(200)]) // F222
             ->action(function (array $arguments, array $data) {
                 try {
-                    app(OpsHeadPay::class)->pay(User::findOrFail($arguments['head']), auth()->user(), $data['note'] ?? null);
+                    MoneyProof::save(app(OpsHeadPay::class)->pay(User::findOrFail($arguments['head']), auth()->user(), $data['note'] ?? null), $data);
                     Notification::make()->title('দেওয়া লেখা হয়েছে')->success()->send();
                 } catch (ValidationException $e) {
                     Notification::make()->title(collect($e->errors())->flatten()->first())->danger()->send();
