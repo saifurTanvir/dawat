@@ -30,34 +30,52 @@
             <section class="mt-4 rounded-[var(--radius-plate)] bg-plate p-5" aria-labelledby="today-h" :style="{ order: todayDone ? 2 : 1 }">
                 <h2 id="today-h" class="font-semibold">আজ</h2>
                 <p v-if="!day.today.length" class="mt-1 text-muted">আজ আপনার কোনো খাবার আসছে না।</p>
-                <div v-for="(o, i) in day.today" :key="o.id" class="mt-3" :class="i ? 'border-t border-rule pt-3' : ''">
-                    <details v-if="o.done">
-                        <summary class="cursor-pointer font-semibold text-leaf-deep">{{ o.status === 'delivered' ? '✅' : '⚠️' }} {{ o.meal }} · {{ o.status_label }} <span class="text-sm font-normal text-muted">(খুলে দেখুন)</span></summary>
-                        <p class="mt-1 text-sm text-muted"><template v-if="o.title">{{ o.title }} · </template>{{ taka(o.total_paisa) }}<template v-if="o.plates > 1"> · {{ bn(o.plates) }} প্লেট</template></p>
+                <!-- F209 (owner, 18 Dec): each meal under its own coloured header; a finished meal folds into it, only the current one is open. -->
+                <div v-for="o in day.today" :key="o.id" class="mt-3 overflow-hidden rounded-xl border" :class="mealTone(o.meal_slot).border">
+                    <details v-if="o.done" class="group">
+                        <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2.5" :class="mealTone(o.meal_slot).head">
+                            <span class="font-semibold">{{ o.status === 'delivered' ? '✅' : '⚠️' }} {{ mealName(o) }} · {{ o.status_label }}</span>
+                            <span class="shrink-0 text-sm" aria-hidden="true"><span class="group-open:hidden">খুলুন ▾</span><span class="hidden group-open:inline">বন্ধ ▴</span></span>
+                        </summary>
+                        <p class="px-3 py-2 text-sm text-muted"><template v-if="o.title">{{ o.title }} · </template>{{ taka(o.total_paisa) }}<template v-if="o.plates > 1"> · {{ bn(o.plates) }} প্লেট</template></p>
                     </details>
                     <template v-else>
-                    <p class="flex items-baseline justify-between gap-3">
-                        <span class="font-semibold">{{ o.meal }}<template v-if="o.title"> · {{ o.title }}</template></span>
-                        <span class="shrink-0 font-bold"><template v-if="o.estimate">আনুমানিক </template>{{ taka(o.total_paisa) }}</span>
-                    </p>
-                    <p v-if="o.estimate" class="text-xs text-muted">ডেলিভারি চার্জের জন্য দাম একটু কম-বেশি হতে পারে — বক্স অফিসে পৌঁছালে ঠিক হবে, সাধারণত কমই হয়।</p>
-                    <p class="text-sm text-muted">{{ o.status_label }}<template v-if="o.plates > 1"> · {{ bn(o.plates) }} প্লেট</template></p>
-                    <p v-if="o.spot" class="mt-1 inline-block rounded-lg border-2 border-leaf px-3 py-1 font-semibold text-leaf">অফিসে আপনার বক্স: {{ o.spot }}</p>
-                    <p v-if="o.delivery_code" class="mt-2 rounded-lg bg-steel p-3 text-sm">
-                        খাবার হাতে পেলে এলাকা ম্যানেজারকে এই কোডটা বলবেন:
-                        <strong class="block text-2xl tracking-widest">{{ bn(o.delivery_code) }}</strong>
-                    </p>
-                    <div v-if="o.can_accept" class="mt-2 rounded-lg bg-turmeric-soft p-3 text-sm">
-                        <p>আজকের দাম আপনার ঠিক করা সীমার বেশি। নেবেন?</p>
-                        <button type="button" class="btn-primary mt-2" :disabled="busy === `accept-${o.id}`" @click="accept(o)">হ্যাঁ, নেব</button>
-                    </div>
+                        <div class="px-3 py-2.5" :class="mealTone(o.meal_slot).head">
+                            <p class="flex items-baseline justify-between gap-3">
+                                <span class="font-bold">{{ mealName(o) }}</span>
+                                <span class="shrink-0 font-bold"><template v-if="o.estimate">আনুমানিক </template>{{ taka(o.total_paisa) }}</span>
+                            </p>
+                            <p v-if="o.title" class="text-sm">{{ o.title }}</p>
+                        </div>
+                        <div class="px-3 py-3">
+                            <p class="text-sm text-muted">{{ o.status_label }}<template v-if="o.plates > 1"> · {{ bn(o.plates) }} প্লেট</template></p>
+                            <p v-if="o.estimate" class="mt-1 text-xs text-muted">ডেলিভারি চার্জের জন্য দাম একটু কম-বেশি হতে পারে — বক্স অফিসে পৌঁছালে ঠিক হবে, সাধারণত কমই হয়।</p>
+                            <p v-if="o.spot" class="mt-2 inline-block rounded-lg border-2 border-leaf px-3 py-1 font-semibold text-leaf">অফিসে আপনার বক্স: {{ o.spot }}</p>
+                            <div v-if="o.delivery_code" class="mt-3 rounded-xl border-2 border-dashed border-leaf bg-leaf-soft p-3 text-center">
+                                <p class="text-xs font-semibold text-leaf-deep">ডেলিভারি কোড</p>
+                                <p class="text-3xl font-bold tracking-[0.3em] text-leaf-deep">{{ bn(o.delivery_code) }}</p>
+                                <p class="mt-1 text-xs text-muted">খাবার হাতে পেলে এলাকা ম্যানেজারকে এই কোডটা বলবেন</p>
+                            </div>
+                            <div v-if="o.can_accept" class="mt-2 rounded-lg bg-turmeric-soft p-3 text-sm">
+                                <p>আজকের দাম আপনার ঠিক করা সীমার বেশি। নেবেন?</p>
+                                <button type="button" class="btn-primary mt-2" :disabled="busy === `accept-${o.id}`" @click="accept(o)">হ্যাঁ, নেব</button>
+                            </div>
+                        </div>
                     </template>
                 </div>
             </section>
 
             <!-- Tomorrow: each meal, take it or not — until midnight -->
             <section v-if="day.status !== 'stopped'" class="mt-4 rounded-[var(--radius-plate)] bg-plate p-5" aria-labelledby="tomorrow-h" :style="{ order: todayDone ? 1 : 2 }">
-                <h2 id="tomorrow-h" class="font-semibold">{{ day.tomorrow.label }}: খাবার নেবেন?</h2>
+                <!-- F209 (owner, 18 Dec): folded by default (food comes anyway); a one-line summary, tap to change. -->
+                <details class="group" :open="tomorrowOpen">
+                <summary class="flex cursor-pointer list-none items-start justify-between gap-3">
+                    <span>
+                        <h2 id="tomorrow-h" class="font-semibold">{{ day.tomorrow.label }}: খাবার নেবেন?</h2>
+                        <span class="mt-1 block text-sm text-muted">{{ tomorrowSummary }}</span>
+                    </span>
+                    <span class="shrink-0 text-sm font-semibold text-leaf" aria-hidden="true"><span class="group-open:hidden">বদলান ▾</span><span class="hidden group-open:inline">বন্ধ ▴</span></span>
+                </summary>
 
                 <p v-if="day.tomorrow.day_off" class="mt-2 text-muted">
                     এই দিন সেটিংসে বন্ধ করা আছে — দুই বেলার কোনো খাবার আসবে না।
@@ -98,6 +116,7 @@
                     </p>
                     <p v-else class="mt-2 text-sm text-muted">{{ day.tomorrow.until || 'রাত ১২টা' }} পর্যন্ত বদলাতে পারবেন। কিছু না চাপলে খাবার আসবে।</p>
                 </template>
+                </details>
             </section>
             </div>
 
@@ -129,6 +148,25 @@ const day = ref(null);
 // F171: today is over once every meal today has come (or could not) — or there is none.
 const todayDone = computed(() => (day.value?.today ?? []).every((o) => o.done));
 const error = ref('');
+
+// F209: lunch warm, dinner dusk — so each meal's header reads as a header.
+const TONES = {
+    breakfast: { head: 'bg-leaf-soft text-leaf-deep', border: 'border-leaf-soft' },
+    lunch: { head: 'bg-turmeric-soft text-ink', border: 'border-turmeric-soft' },
+    snack: { head: 'bg-leaf-soft text-leaf-deep', border: 'border-leaf-soft' },
+    dinner: { head: 'bg-[#e3e7f7] text-[#24306b]', border: 'border-[#e3e7f7]' },
+};
+const mealTone = (slot) => TONES[slot] ?? TONES.lunch;
+const mealName = (o) => (o.meal_slot === 'lunch' ? 'দুপুরের খাবার' : o.meal_slot === 'dinner' ? 'রাতের খাবার' : o.meal);
+
+// F209: tomorrow opens by itself only when something needs them (price over their limit).
+const tomorrowOpen = computed(() => (day.value?.tomorrow?.meals ?? []).some((m) => m.over_limit));
+const tomorrowSummary = computed(() => {
+    const t = day.value?.tomorrow;
+    if (!t) return '';
+    if (t.day_off || t.not_a_day || day.value.needs_days) return 'খাবার আসবে না';
+    return (t.meals ?? []).map((m) => `${m.label} ${m.taking ? '✓ নেবেন' : '✗ নেবেন না'}`).join(' · ');
+});
 const message = ref('');
 const busy = ref('');
 

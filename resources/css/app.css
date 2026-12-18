@@ -80,3 +80,6 @@
         @apply mt-2 text-sm text-chili;
     }
 }
+
+/* F209: details whose summary draws its own arrow */
+summary.list-none::-webkit-details-marker { display: none; }
