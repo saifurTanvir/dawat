@@ -52,7 +52,8 @@ class Billing
             }
             $food = (int) $orders->sum('food_paisa');
             // F182: the receiver's discount or share rides with delivery on the bill.
-            $delivery = (int) $orders->sum('delivery_fee_paisa') + (int) $orders->sum('receiver_paisa') + (int) $orders->sum('offer_paisa'); // F211
+            // F218: and the customer's share of the food box (F215) — the bill was ৳৯ a plate short.
+            $delivery = (int) $orders->sum('delivery_fee_paisa') + (int) $orders->sum('receiver_paisa') + (int) $orders->sum('offer_paisa') + (int) $orders->sum('box_customer_paisa'); // F211
 
             $bill = Bill::create([
                 'number' => $this->nextNumber(),

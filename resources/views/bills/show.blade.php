@@ -46,6 +46,8 @@
                     <tr class="border-t border-rule align-top">
                         <td class="py-2 pr-2 whitespace-nowrap">{{ $date($o->service_date) }}<br><span class="text-muted">{{ $o->meal_slot->label() }}</span></td>
                         <td class="py-2 pr-2">{{ $o->title ?: $o->kitchen->display_name }} · {{ $bn($o->plates) }} প্লেট
+                            {{-- F218: what the price is made of --}}
+                            <br><span class="text-xs text-muted">খাবার {{ $tk($o->food_paisa) }} + ডেলিভারি {{ $tk($o->delivery_fee_paisa + (int) $o->receiver_paisa) }}@if ($o->box_customer_paisa) + বক্স {{ $tk($o->box_customer_paisa) }}@endif @if ($o->offerOffPaisa()) − অফার {{ $tk($o->offerOffPaisa()) }}@endif</span>
                             @if ($o->status === \App\Enums\OrderStatus::Failed)<br><span class="text-chili">বাসায় কেউ না থাকায় ফেরত</span>@endif
                         </td>
                         {{-- F217: an offer shows as the old price struck through --}}
