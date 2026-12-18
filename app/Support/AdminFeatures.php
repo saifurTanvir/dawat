@@ -23,6 +23,7 @@ use App\Filament\Pages\OpsStatus;
 use App\Filament\Pages\PairingsPage;
 use App\Filament\Pages\PhoneContactsPage;
 use App\Filament\Pages\PriceCalculatorPage;
+use App\Filament\Pages\ReconcilePage;
 use App\Filament\Pages\RoundRoutes;
 use App\Filament\Pages\StaffActivityPage;
 use App\Filament\Pages\StatsReports;
@@ -150,6 +151,7 @@ final class AdminFeatures
         ShahidarApplicationResource::class => 'shahidars',
         Money::class => 'money',
         CashBoxPage::class => 'money', // F220
+        ReconcilePage::class => 'money', // F221
         BillResource::class => 'money',
         CookFeesPage::class => 'money',
         AreaManagerBoxesPage::class => 'money',

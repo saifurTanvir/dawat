@@ -45,7 +45,7 @@ class CashBoxPage extends Page
         $today = now('Asia/Dhaka');
 
         return match ($this->period) {
-            'week' => [$today->copy()->startOfWeek(Carbon::SATURDAY)->toDateString(), $today->toDateString()],
+            'week' => [$today->copy()->startOfWeek(Carbon::SUNDAY)->toDateString(), $today->toDateString()],
             'month' => [$today->copy()->startOfMonth()->toDateString(), $today->toDateString()],
             default => [$today->toDateString(), $today->toDateString()],
         };
