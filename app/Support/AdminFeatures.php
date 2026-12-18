@@ -15,6 +15,7 @@ use App\Filament\Pages\FacebookMenuPage;
 use App\Filament\Pages\ImportPeople;
 use App\Filament\Pages\MealCalculatorPage;
 use App\Filament\Pages\Money;
+use App\Filament\Pages\OfferCandidates;
 use App\Filament\Pages\OpsCashPage;
 use App\Filament\Pages\OpsHeadIncomePage;
 use App\Filament\Pages\OpsStatus;
@@ -109,7 +110,7 @@ final class AdminFeatures
      * A test checks that every other menu sits in PARTS.
      */
     public const ADMIN_ONLY = [AreaResource::class, StaffResource::class, StaffRoleResource::class, ContactInfoPage::class,
-        ActivityLogResource::class, StaffActivityPage::class, OfferResource::class]; // F201; F211 offers: admins only
+        ActivityLogResource::class, StaffActivityPage::class, OfferResource::class, OfferCandidates::class]; // F201; F211 offers: admins only; F216
 
     /** Panel page/resource/widget class => feature key. */
     public const PARTS = [
