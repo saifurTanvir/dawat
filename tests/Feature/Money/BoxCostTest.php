@@ -8,6 +8,7 @@ use App\Models\AppSetting;
 use App\Models\Customer;
 use App\Models\Kitchen;
 use App\Models\Order;
+use App\Services\Kitchens\CookDay;
 use App\Services\Money\BoxCost;
 use App\Services\Money\CookFees;
 use App\Services\Money\CustomerPrice;
@@ -75,5 +76,13 @@ class BoxCostTest extends TestCase
 
         $pickup = $this->order(['plates' => 1, 'food_paisa' => 12000, 'payment_method' => 'cash_to_cook']);
         $this->assertSame(0, (int) $pickup->box_customer_paisa + (int) $pickup->box_cook_paisa);
+    }
+
+    public function test_the_cook_menu_form_gets_her_box_share(): void
+    {
+        AppSetting::put(BoxCost::KEY, ['paisa' => 1500, 'cook_pct' => 40]);
+        $k = Kitchen::factory()->create();
+        $fees = app(CookDay::class)->page($k)['fees'];
+        $this->assertSame(['type' => 'fixed', 'value' => 600], $fees['box']);
     }
 }

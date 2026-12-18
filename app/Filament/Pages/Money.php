@@ -8,6 +8,7 @@ use App\Models\Kitchen;
 use App\Models\RoundStop;
 use App\Models\Settlement;
 use App\Models\User;
+use App\Services\Money\BoxCost;
 use App\Services\Money\CookFees;
 use App\Services\Money\DoorPayouts;
 use App\Services\Money\ShahidarPay;
@@ -65,7 +66,8 @@ class Money extends Page
                 ->where('picked_at', '>', now()->subDays(7))->with(['kitchen.user', 'shahidar'])
                 ->orderByDesc('cook_disputed_at')->orderByDesc('picked_at')->limit(50)->get(),
             // F56
-            'feesLine' => collect(app(CookFees::class)->rules(null))->map(fn ($r, $part) => CookFees::PART_LABELS[$part].' '.CookFees::ruleText($r))->implode(', ').' (এলাকা বা গৃহিণীভেদে আলাদা হতে পারে)।',
+            'feesLine' => collect(app(CookFees::class)->rules(null))->map(fn ($r, $part) => CookFees::PART_LABELS[$part].' '.CookFees::ruleText($r))->implode(', ')
+                .(BoxCost::cookPerPlate() ? ', খাবারের বক্সের ভাগ '.BnDate::taka(BoxCost::cookPerPlate()).' প্রতি প্লেট' : '').' (এলাকা বা গৃহিণীভেদে আলাদা হতে পারে)।', // F215
         ];
     }
 

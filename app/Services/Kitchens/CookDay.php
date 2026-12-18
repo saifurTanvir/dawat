@@ -161,7 +161,8 @@ class CookDay
             'menu_publish' => Cutoffs::at('menu_publish', $kitchen),
             'public' => $servingToday ? $this->publicSlots($kitchen, $now) : [],
             // What comes off her price, so the page can show "আপনি পাবেন" while she types.
-            'fees' => collect(app(CookFees::class)->rules($kitchen))->map(fn ($r) => ['type' => $r['type'], 'value' => $r['value']])->all(),
+            // F215: with her box share, so "আপনি পাবেন" on the menu form takes it off too.
+            'fees' => collect(app(CookFees::class)->forApp($kitchen))->map(fn ($r) => ['type' => $r['type'], 'value' => $r['value']])->all(),
         ];
     }
 
