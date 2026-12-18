@@ -25,6 +25,7 @@
                         <div>
                             <p class="text-sm font-semibold">{{ r.day }} · {{ r.meal }}</p>
                             <p class="text-sm">{{ r.dish }}</p>
+                            <p class="text-xs text-muted">খাবার {{ taka(r.food_paisa) }} + ডেলিভারি {{ taka(r.delivery_paisa) }}<template v-if="r.box_paisa"> + বক্স {{ taka(r.box_paisa) }}</template><template v-if="r.offer_paisa"> − অফার {{ taka(r.offer_paisa) }}</template></p>
                             <p class="text-xs text-muted">দিয়েছেন {{ dayText(r.paid_on) }}</p>
                             <button v-if="r.can_undo" type="button" class="mt-1 text-sm text-chili underline" @click="undo(r)">ভুল করে চেপেছি — ফেরান</button>
                         </div>

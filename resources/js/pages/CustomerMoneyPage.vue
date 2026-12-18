@@ -17,6 +17,8 @@
                         <div>
                             <p class="font-semibold">{{ r.day }} · {{ r.meal }}</p>
                             <p class="text-sm">{{ r.dish }}<span v-if="r.plates > 1" class="text-muted"> · {{ bn(r.plates) }} প্লেট</span></p>
+                            <!-- F218: what the price is made of -->
+                            <p class="text-xs text-muted">খাবার {{ taka(r.food_paisa) }} + ডেলিভারি {{ taka(r.delivery_paisa) }}<template v-if="r.box_paisa"> + বক্স {{ taka(r.box_paisa) }}</template><template v-if="r.offer_paisa"> − অফার {{ taka(r.offer_paisa) }}</template></p>
                         </div>
                         <p class="shrink-0 text-right text-lg font-bold"><PriceTag :total="r.amount_paisa" :full="r.full_paisa" :off="r.offer_paisa" /></p>
                     </div>
