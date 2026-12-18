@@ -3,12 +3,14 @@
 namespace Tests\Feature\Regular;
 
 use App\Enums\OrderStatus;
+use App\Filament\Resources\Customers\Pages\ViewCustomer;
 use App\Filament\Resources\Offers\Pages\ManageOffers;
 use App\Filament\Resources\Orders\Pages\ManageOrders;
 use App\Models\AppSetting;
 use App\Models\Customer;
 use App\Models\Kitchen;
 use App\Models\Offer;
+use App\Models\OfferGrant;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\Money\CookFees;
@@ -32,11 +34,11 @@ class OffersTest extends TestCase
         $this->admin = User::factory()->admin()->create();
     }
 
-    private function box(int $food = 15000, int $fee = 10000, int $plates = 1): Order
+    private function box(int $food = 15000, int $fee = 10000, int $plates = 1, ?Customer $c = null, ?Kitchen $k = null, int $day = 0): Order
     {
         return Order::create([
-            'customer_id' => Customer::factory()->create()->id, 'kitchen_id' => Kitchen::factory()->create()->id, 'status' => OrderStatus::Booked,
-            'service_date' => now()->toDateString(), 'seq' => (int) Order::max('seq') + 1, 'meal_slot' => 'lunch', 'plates' => $plates,
+            'customer_id' => ($c ?? Customer::factory()->create())->id, 'kitchen_id' => ($k ?? Kitchen::factory()->create())->id, 'status' => OrderStatus::Booked,
+            'service_date' => now('Asia/Dhaka')->addDays($day)->toDateString(), 'seq' => (int) Order::max('seq') + 1, 'meal_slot' => 'lunch', 'plates' => $plates,
             'food_paisa' => $food, 'delivery_fee_paisa' => $fee, 'payment_method' => 'cash',
         ]);
     }
@@ -93,5 +95,53 @@ class OffersTest extends TestCase
         Livewire::test(ManageOrders::class)->callTableAction('offer', $o, ['offer_id' => $offer->id])->assertHasNoTableActionErrors();
         $this->assertSame(7500, $o->fresh()->totalPaisa());
         Livewire::test(ManageOffers::class)->assertOk()->assertSee('৳১৭৫');
+    }
+
+    public function test_an_offer_for_some_days_reaches_boxes_made_now_and_later(): void
+    {
+        $offer = Offer::create(['name' => 'এক সপ্তাহ', 'food_pct' => 50, 'delivery_pct' => 100]);
+        $c = Customer::factory()->create();
+        $today = $this->box(c: $c);                       // already made
+        app(Offers::class)->grant($offer, $c, now('Asia/Dhaka')->toDateString(), 3, $this->admin);
+        $this->assertSame(7500, $today->fresh()->totalPaisa());
+
+        $later = $this->box(c: $c, day: 2);               // made later, inside the days
+        $this->assertSame($offer->id, $later->offer_id);
+        $this->assertSame(7500, $later->totalPaisa());
+        $after = $this->box(c: $c, day: 3);               // after the days
+        $this->assertNull($after->offer_id);
+        $this->assertSame(25000, $after->totalPaisa());
+
+        app(Offers::class)->stop(Offers::current($c)->first());
+        $this->assertNull($today->fresh()->offer_id);
+        $this->assertSame(25000, $later->fresh()->totalPaisa());
+        $this->assertCount(0, Offers::current($c));
+    }
+
+    public function test_a_cook_offer_waives_her_fee_on_every_customer_box(): void
+    {
+        $offer = Offer::create(['name' => 'গৃহিণীর ফি মাফ', 'cook_fee_pct' => 100]);
+        $k = Kitchen::factory()->create();
+        app(Offers::class)->grant($offer, $k, now('Asia/Dhaka')->toDateString(), 30, $this->admin);
+        $a = $this->box(k: $k);
+        $b = $this->box(k: $k, day: 5);
+        foreach ([$a, $b] as $o) {
+            $this->assertSame([0, 1500, 25000], [$o->platform_fee_paisa, $o->cook_offer_paisa, $o->totalPaisa()]);
+        }
+        $this->assertSame(['boxes' => 2, 'customer' => 0, 'cook' => 3000, 'total' => 3000], Offers::cost($offer));
+    }
+
+    public function test_grant_pages(): void
+    {
+        $this->actingAs($this->admin);
+        $offer = Offer::create(['name' => 'অর্ধেক', 'food_pct' => 50]);
+        $c = Customer::factory()->create();
+        Livewire::test(ViewCustomer::class, ['record' => $c->getRouteKey()])
+            ->callAction('grantOffer', ['offer_id' => $offer->id, 'from' => now('Asia/Dhaka')->toDateString(), 'days' => 30])
+            ->assertHasNoActionErrors();
+        $this->assertSame(1, OfferGrant::count());
+        Livewire::test(ViewCustomer::class, ['record' => $c->getRouteKey()])
+            ->callAction('stopOffer', ['grant_id' => OfferGrant::first()->id])->assertHasNoActionErrors();
+        $this->assertSame(0, OfferGrant::count());
     }
 }

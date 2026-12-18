@@ -27,7 +27,10 @@ class Order extends Model
     {
         static::saving(function (Order $order) {
             // F211: an offer on the meal is worked out against the cook's full fee and the real delivery fare.
-            $cookFees = ! $order->exists || $order->isDirty(['food_paisa', 'plates', 'payment_method', 'receive', 'kitchen_id', 'offer_id']);
+            if (! $order->exists) {
+                Offers::fillFromGrants($order); // F213: an offer the customer or cook has on that day
+            }
+            $cookFees = ! $order->exists || $order->isDirty(['food_paisa', 'plates', 'payment_method', 'receive', 'kitchen_id', 'offer_id', 'cook_offer_id']);
             if ($cookFees) {
                 app(CookFees::class)->stamp($order);
             }
