@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Filament\Pages\AreaManagerBoxesPage;
 use App\Filament\Pages\BaddaAdsReport;
+use App\Filament\Pages\CashBoxPage;
 use App\Filament\Pages\ContactInfoPage;
 use App\Filament\Pages\CookFeesPage;
 use App\Filament\Pages\CutoffsPage;
@@ -148,6 +149,7 @@ final class AdminFeatures
         ShahidarResource::class => 'shahidars',
         ShahidarApplicationResource::class => 'shahidars',
         Money::class => 'money',
+        CashBoxPage::class => 'money', // F220
         BillResource::class => 'money',
         CookFeesPage::class => 'money',
         AreaManagerBoxesPage::class => 'money',

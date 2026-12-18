@@ -79,9 +79,14 @@ class Money extends Page
             ->color('success')
             ->requiresConfirmation()
             ->modalDescription('এনার কাছে জমা সব নগদ টাকা দাওয়াত বুঝে পেল (অপারেশন হেডের হলে রাইডারদের কাছ থেকে উনি যা বুঝে নিয়েছেন)।')
-            ->schema([TextInput::make('note')->label('নোট (ইচ্ছা হলে)')->maxLength(200)])
+            // F220: cash or bKash — it goes into Dawat's cash box
+            ->schema([
+                Select::make('method')->label('কীভাবে পেলেন')->options(['cash' => 'নগদ', 'bkash' => 'বিকাশ'])->default('cash')->required()->native(false),
+                TextInput::make('note')->label('নোট (ইচ্ছা হলে)')->maxLength(200),
+            ])
             ->action(function (array $arguments, array $data) {
-                app(Settlements::class)->receiveFromShahidar(User::findOrFail($arguments['shahidar']), auth()->user(), $data['note'] ?? null);
+                $s = app(Settlements::class)->receiveFromShahidar(User::findOrFail($arguments['shahidar']), auth()->user(), $data['note'] ?? null);
+                $s->forceFill(['method' => $data['method'] ?? 'cash'])->save();
                 Notification::make()->title('জমা নেওয়া হয়েছে')->success()->send();
             });
     }
