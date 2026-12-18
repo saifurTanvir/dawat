@@ -7,8 +7,11 @@ use App\Models\Bill;
 use App\Models\BillPayment;
 use App\Models\Customer;
 use App\Models\Order;
+use App\Models\Pairing;
 use App\Models\User;
+use App\Services\Cx\CxIssues;
 use App\Services\Push\Push;
+use App\Support\BnDate;
 use App\Support\DhakaTime;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -131,8 +134,9 @@ class Billing
     }
 
     /**
-     * Run daily: weekly customers get a bill every Saturday (for up to
-     * Friday), monthly customers on the 1st (for last month).
+     * Run daily (F219): a weekly or monthly customer gets their bill on their own bill day
+     * (Saturday / the 1st unless set), for every box up to yesterday; the delivery man may
+     * take that bill's cash that day only (collect_on).
      *
      * @return Collection<int, Bill>
      */
@@ -140,24 +144,84 @@ class Billing
     {
         $today ??= now(DhakaTime::TZ);
         $bills = collect();
+        $to = $today->copy()->subDay()->toDateString();
 
-        $plans = [];
-        if ($today->isSaturday()) {
-            $plans['weekly'] = $today->copy()->subDay()->toDateString();
-        }
-        if ($today->day === 1) {
-            $plans['monthly'] = $today->copy()->subDay()->toDateString();
-        }
-
-        foreach ($plans as $plan => $to) {
-            Customer::where('billing', $plan)->get()->each(function (Customer $c) use ($to, $bills) {
+        Customer::whereIn('billing', ['weekly', 'monthly'])->get()
+            ->filter(fn (Customer $c) => $c->billDayOn($today))
+            ->each(function (Customer $c) use ($to, $bills, $today) {
                 if ($this->unbilled($c, $to)->exists()) {
-                    $bills->push($this->issue($c, null, $to));
+                    $bill = $this->issue($c, null, $to);
+                    $bill->forceFill(['collect_on' => $today->toDateString()])->save();
+                    $bills->push($bill);
                 }
+                // F219: an open bill left from before is also taken today.
+                Bill::where('customer_id', $c->id)->whereIn('status', ['open', 'partial'])
+                    ->update(['collect_on' => $today->toDateString()]);
             });
-        }
 
         return $bills;
+    }
+
+    /**
+     * F219: bills still unpaid after their day go to Customer Experience to call about,
+     * once per bill. The delivery man no longer sees them.
+     */
+    public function raiseOverdue(?Carbon $today = null): int
+    {
+        $today ??= now(DhakaTime::TZ);
+        $n = 0;
+        Bill::whereIn('status', ['open', 'partial'])->whereNotNull('collect_on')->whereDate('collect_on', '<', $today->toDateString())
+            ->whereNull('overdue_raised_at')->with('customer.user')->get()
+            ->each(function (Bill $b) use (&$n) {
+                CxIssues::raise('bill_due', 'বিলের টাকা বাকি: '.($b->customer?->user?->name ?: 'গ্রাহক').' · '.BnDate::taka($b->duePaisa()),
+                    'বিল '.$b->number.' — টাকার দিন পার হয়েছে। ফোন করে জানুন কবে দেবেন; অ্যাডমিন → বিল → "আবার নিতে পাঠান" চাপলে পরের দিন এলাকা ম্যানেজার নিতে পারবেন।',
+                    ['customer_id' => $b->customer_id]);
+                $b->forceFill(['overdue_raised_at' => now()])->save();
+                $n++;
+            });
+
+        return $n;
+    }
+
+    /** F219: the admin sends an unpaid bill back to the delivery man for tomorrow. */
+    public function collectTomorrow(Bill $bill): Bill
+    {
+        if (! in_array($bill->status, ['open', 'partial'], true)) {
+            throw ValidationException::withMessages(['bill' => 'এই বিল আর খোলা নেই।']);
+        }
+        $bill->forceFill(['collect_on' => now(DhakaTime::TZ)->addDay()->toDateString(), 'overdue_raised_at' => null])->save();
+
+        return $bill;
+    }
+
+    /**
+     * F219: the delivery man took the whole bill in cash on its day. Its boxes become his
+     * cash (like a box paid at the door) until he hands it to Dawat.
+     */
+    public function collectByShahidar(Bill $bill, User $shahidar): Bill
+    {
+        return DB::transaction(function () use ($bill, $shahidar) {
+            $bill = Bill::whereKey($bill->id)->lockForUpdate()->firstOrFail();
+            $today = now(DhakaTime::TZ)->toDateString();
+            if (! in_array($bill->status, ['open', 'partial'], true)) {
+                throw ValidationException::withMessages(['bill' => 'এই বিল আর খোলা নেই।']);
+            }
+            if ($bill->collect_on?->toDateString() !== $today) {
+                throw ValidationException::withMessages(['bill' => 'আজ এই বিলের টাকা নেওয়ার দিন নয়।']);
+            }
+            $mine = Pairing::open()->where('customer_id', $bill->customer_id)->where('shahidar_id', $shahidar->id)->exists();
+            if (! $mine) {
+                throw ValidationException::withMessages(['bill' => 'এই গ্রাহক আপনার নন।']);
+            }
+            $due = $bill->duePaisa();
+            BillPayment::create(['bill_id' => $bill->id, 'amount_paisa' => $due, 'method' => 'cash', 'received_by' => $shahidar->id, 'note' => 'এলাকা ম্যানেজার নগদে নিয়েছেন']);
+            $bill->forceFill(['paid_paisa' => $bill->paid_paisa + $due, 'status' => 'paid', 'paid_at' => now()])->save();
+            // His cash now: counted in "হাতের টাকা" until he hands it over.
+            Order::where('bill_id', $bill->id)->whereNull('paid_at')
+                ->update(['paid_at' => now(), 'collected_by' => $shahidar->id, 'payment_method' => 'cash']);
+
+            return $bill;
+        });
     }
 
     /** Everyone who owes: unbilled boxes plus what is left on open bills. @return Collection<int, array> */

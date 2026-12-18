@@ -9,6 +9,7 @@
         <p v-if="loading" class="mt-6 text-muted">লোড হচ্ছে…</p>
 
         <template v-else-if="due">
+            <p v-if="pay && !pay.today" class="mt-3 rounded-xl bg-turmeric-soft p-3 text-sm">আপনি টাকা নেন <strong>{{ pay.label }}</strong>। পরের টাকা: <strong>{{ pay.next }}</strong>। সেদিন দাওয়াত টাকা দিলে এখানে "পেয়েছি" চাপবেন।</p>
             <div class="mt-3"><p v-for="t in offers" :key="t" class="mb-3 rounded-xl border-2 border-leaf bg-leaf-soft p-3 text-sm font-semibold text-leaf-deep">🎁 অফার · {{ t }}</p></div>
             <p v-if="!due.rows.length" class="mt-6 rounded-[var(--radius-plate)] bg-plate p-5 text-muted">সব টাকা বুঝে পেয়েছেন — কিছু বাকি নেই। 🎉</p>
 
@@ -23,7 +24,8 @@
                         <p class="shrink-0 text-right text-lg font-bold"><PriceTag :total="r.amount_paisa" :full="r.amount_paisa - r.cook_offer_paisa" :off="r.cook_offer_paisa" :label="`দাওয়াতের ফি ${taka(r.cook_offer_paisa)} মাফ`" /></p>
                     </div>
                     <p v-if="r.paid_by_team" class="mt-2 rounded-lg bg-turmeric-soft p-2 text-sm">দাওয়াত থেকে এই টাকা দেওয়া হয়েছে বলে লেখা আছে — পেয়ে থাকলে নিচে চাপুন।</p>
-                    <button type="button" class="btn-quiet mt-3 w-full border-2 border-leaf font-semibold text-leaf-deep" :disabled="busy === r.order_id" @click="received(r)">
+                    <!-- F219: "পেয়েছি" on her money day, or when Dawat wrote down a payout -->
+                    <button v-if="r.paid_by_team || pay?.today" type="button" class="btn-quiet mt-3 w-full border-2 border-leaf font-semibold text-leaf-deep" :disabled="busy === r.order_id" @click="received(r)">
                         {{ busy === r.order_id ? 'লেখা হচ্ছে…' : '✔ টাকা বুঝে পেয়েছি' }}
                     </button>
                 </li>
@@ -37,7 +39,7 @@
                 <p class="flex items-center justify-between text-lg font-bold">
                     <span>মোট পাওনা</span><span>{{ taka(due.total_paisa) }}</span>
                 </p>
-                <button v-if="due.rows.length > 1" type="button" class="btn-primary mt-2" :disabled="busy === 'all'" @click="receivedAll">
+                <button v-if="due.rows.length > 1 && (pay?.today || due.rows.every((r) => r.paid_by_team))" type="button" class="btn-primary mt-2" :disabled="busy === 'all'" @click="receivedAll">
                     {{ busy === 'all' ? 'লেখা হচ্ছে…' : '✔ সব টাকা একসাথে বুঝে পেয়েছি' }}
                 </button>
             </div>
@@ -57,6 +59,7 @@ import { taka } from '@/lib/format';
 const loading = ref(true);
 const due = ref(null);
 const offers = ref([]); // F217
+const pay = ref(null); // F219
 const error = ref('');
 const message = ref('');
 const busy = ref(null);
@@ -97,6 +100,7 @@ onMounted(async () => {
         const money = (await api.get('/my/money')).data.data;
         due.value = money.due;
         offers.value = money.offers ?? [];
+        pay.value = money.pay ?? null;
     } catch (e) {
         error.value = errorMessage(e);
     } finally {

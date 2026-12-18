@@ -33,9 +33,11 @@ class KitchenForm
                             ->placeholder('১টা (সবার নিয়ম)')
                             ->helperText('সাধারণ নিয়ম: প্রতি বেলায় (সকাল, দুপুর, বিকেল, রাত) একটাই খাবার। শুধু এই গৃহিণীকে বেশি দিতে চাইলে বেছে নিন।'),
                         // F110: when she is paid on the evening return round (she can change it in her app too)
-                        Select::make('pay_cycle')->label('টাকা কখন নেবেন')->options(['daily' => 'প্রতিদিন', 'weekly' => 'সপ্তাহে একদিন'])->default('daily')->required()->live(),
+                        Select::make('pay_cycle')->label('টাকা কখন নেবেন')->options(['daily' => 'প্রতিদিন', 'weekly' => 'সপ্তাহে একদিন', 'monthly' => 'মাসে একদিন'])->default('daily')->required()->live(), // F219: + monthly
                         Select::make('pay_weekday')->label('কোন বারে')->options(Kitchen::WEEKDAYS)
                             ->visible(fn ($get) => $get('pay_cycle') === 'weekly')->required(fn ($get) => $get('pay_cycle') === 'weekly'),
+                        Select::make('pay_monthday')->label('মাসের কোন তারিখে')->options(array_combine(range(1, 28), array_map(fn ($d) => Order::banglaDigits((string) $d), range(1, 28))))->default(1)
+                            ->visible(fn ($get) => $get('pay_cycle') === 'monthly')->required(fn ($get) => $get('pay_cycle') === 'monthly'),
                         TextInput::make('pickup_address')->label('পিকআপের ঠিকানা')->maxLength(255)
                             ->helperText('এলাকা ম্যানেজার এই ঠিকানা থেকে নিয়মিত গ্রাহকের খাবার তুলবেন। ক্রেতারা কখনো দেখেন না।'),
                         TextInput::make('bfsa_reg_no')->label('BFSA রেজিস্ট্রেশন নম্বর')->maxLength(50),

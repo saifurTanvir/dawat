@@ -87,6 +87,10 @@ class CookLedger
                 return;
             }
 
+            // F219: on her own money day only (a payout Dawat wrote down can be confirmed any day, above).
+            if (! $kitchen->paidOn(now('Asia/Dhaka'))) {
+                throw ValidationException::withMessages(['order' => 'আপনার টাকার দিন '.$kitchen->payLabel().' — সেদিন "পেয়েছি" চাপবেন।']);
+            }
             $food = (int) $order->food_paisa;
             $fee = (int) $order->platform_fee_paisa;
             $delivery = (int) $order->cook_delivery_paisa;

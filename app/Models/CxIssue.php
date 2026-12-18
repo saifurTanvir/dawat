@@ -18,6 +18,7 @@ class CxIssue extends Model
         'cook_off' => ['গৃহিণী খাবার দেবেন না', 'danger'],
         'low_review' => ['খাবার পছন্দ হয়নি', 'danger'],
         'guest' => ['অতিথির খাবার', 'info'],
+        'bill_due' => ['বিলের টাকা বাকি', 'warning'], // F219
     ];
 
     protected function casts(): array

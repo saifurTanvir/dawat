@@ -132,8 +132,13 @@ class CustomerResource extends Resource
                 ->default(Customer::ALL_WEEKDAYS)->columns(7)
                 ->helperText('কোনো দিন না বাছলে এই গ্রাহকের কাছে খাবার যাবে না, যতদিন না দিন বাছা হয়। গ্রাহকের অ্যাপে দিন বাছতে বলা হবে।'),
             Textarea::make('note')->label('খাবার নিয়ে কিছু (ঝাল কম, ডায়াবেটিস…)')->maxLength(300)->rows(2),
-            Select::make('billing')->label('টাকা কীভাবে দেবেন')->options(Customer::BILLING_LABELS)->default('each')->required()->native(false)
-                ->helperText('সাপ্তাহিক বিল: প্রতি শনিবার সকালে আগের সপ্তাহের বিল। মাসিক: মাসের ১ তারিখে। বিলের গ্রাহকের কাছে এলাকা ম্যানেজার টাকা নেবেন না।'),
+            Select::make('billing')->label('টাকা কীভাবে দেবেন')->options(Customer::BILLING_LABELS)->default('each')->required()->native(false)->live()
+                ->helperText('সাপ্তাহিক/মাসিক: গ্রাহকের বিলের দিনে সকালে আগের দিন পর্যন্ত বিল হয়; এলাকা ম্যানেজার শুধু সেদিন বিলের টাকা নিতে পারেন। দিন পার হলে কাস্টমার এক্সপেরিয়েন্সের তালিকায় যায়।'),
+            // F219: their own bill day
+            Select::make('pay_weekday')->label('কোন বারে বিল')->options(Kitchen::WEEKDAYS)->default(6)->native(false)
+                ->visible(fn ($get) => $get('billing') === 'weekly'),
+            Select::make('pay_monthday')->label('মাসের কোন তারিখে বিল')->options(array_combine(range(1, 28), array_map(fn ($d) => Order::banglaDigits($d), range(1, 28))))->default(1)->native(false)
+                ->visible(fn ($get) => $get('billing') === 'monthly'),
             // F182
             Toggle::make('is_receiver')->label('অফিসের ট্রিপ বুঝে নেন (রিসিভার)')
                 ->helperText('অফিস "দলের একজন নেবেন" হলে প্রতি ট্রিপে এমন কেউ থাকলে তিনিই রিসিভার হন।'),
@@ -187,6 +192,8 @@ class CustomerResource extends Resource
             'max_price_paisa' => filled($data['max_price_taka'] ?? null) ? (int) $data['max_price_taka'] * 100 : null,
             'weekdays' => array_map('intval', array_values($data['weekdays'] ?? [])),
             'billing' => array_key_exists($data['billing'] ?? '', Customer::BILLING_LABELS) ? $data['billing'] : 'each',
+            'pay_weekday' => ($data['billing'] ?? '') === 'weekly' && isset($data['pay_weekday']) ? (int) $data['pay_weekday'] : null, // F219
+            'pay_monthday' => ($data['billing'] ?? '') === 'monthly' && isset($data['pay_monthday']) ? max(1, min(28, (int) $data['pay_monthday'])) : null,
             'is_receiver' => (bool) ($data['is_receiver'] ?? false),
         ];
     }
@@ -437,7 +444,7 @@ class CustomerResource extends Resource
                     ->color(fn (Customer $record) => $record->location ? 'primary' : 'gray'),
                 TextEntry::make('booking')->label('বুকিং')->state(fn (Customer $record) => $record->bookingSummary())->columnSpan(2),
                 TextEntry::make('note')->label('খাবার নিয়ে')->placeholder('—'),
-                TextEntry::make('billing')->label('টাকা দেন')->formatStateUsing(fn (?string $state) => Customer::BILLING_LABELS[$state] ?? '—'),
+                TextEntry::make('billing')->label('টাকা দেন')->formatStateUsing(fn (?string $state, Customer $record) => (Customer::BILLING_LABELS[$state] ?? '—').($record->paysByBill() ? ' · '.$record->payDayLabel() : '')), // F219
                 TextEntry::make('unbilled')->label('বিল হয়নি এমন')
                     ->state(fn (Customer $record) => '৳'.Order::banglaDigits((string) intdiv(app(Billing::class)->unbilledTotal($record), 100))),
                 TextEntry::make('billed_due')->label('বিলের বাকি')

@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Services\Kitchens\CookDay;
 use App\Services\Money\CookLedger;
 use App\Services\Money\Offers;
+use App\Support\BnDate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -103,7 +104,10 @@ class CookDayController extends Controller
     {
         $kitchen = $this->kitchen($request);
 
-        return response()->json(['data' => ['due' => $this->ledger->due($kitchen), 'paid' => $this->ledger->paid($kitchen), 'offers' => Offers::cookBanners($kitchen)]]); // F217
+        return response()->json(['data' => ['due' => $this->ledger->due($kitchen), 'paid' => $this->ledger->paid($kitchen), 'offers' => Offers::cookBanners($kitchen),
+            // F219: her money day — the per-box "পেয়েছি" only shows that day
+            'pay' => ['today' => $kitchen->paidOn(now('Asia/Dhaka')), 'label' => $kitchen->payLabel(), 'next' => BnDate::day($kitchen->nextPayDay()).' ('.Kitchen::WEEKDAYS[$kitchen->nextPayDay()->dayOfWeek].')'],
+        ]]); // F217
     }
 
     /** POST /api/v1/my/money/{order}/received */

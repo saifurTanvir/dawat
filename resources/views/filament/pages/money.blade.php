@@ -102,14 +102,17 @@
         </x-filament::section>
     @endif
 
-    <x-filament::section heading="গৃহিণীদের পাওনা" :description="'পৌঁছানো বা রান্না-হয়ে-ফেরত আসা বক্সের খাবারের দাম, দাওয়াতের ফি আর ডেলিভারি খরচ বাদে। এখনকার সাধারণ নিয়ম: '.$feesLine">
-        @if ($cooks->isEmpty())
-            <p class="text-sm text-gray-500">কারো পাওনা বাকি নেই।</p>
+    {{-- F219 (owner, 18 Dec): pay a cook on her money day; the rest wait (they can still be paid early from the fold). --}}
+    @php($cooksToday = $cooks->filter(fn ($r) => $r['kitchen']->paidOn(now('Asia/Dhaka'))))
+    @php($cooksLater = $cooks->reject(fn ($r) => $r['kitchen']->paidOn(now('Asia/Dhaka'))))
+    <x-filament::section heading="গৃহিণীদের পাওনা — আজ দিতে হবে" :description="'আজ যাঁদের টাকার দিন। পৌঁছানো বা রান্না-হয়ে-ফেরত আসা বক্সের খাবারের দাম, দাওয়াতের ফি আর ডেলিভারি খরচ বাদে। এখনকার সাধারণ নিয়ম: '.$feesLine">
+        @if ($cooksToday->isEmpty())
+            <p class="text-sm text-gray-500">আজ কারো টাকার দিন নয়।</p>
         @else
             <table class="dawat-money w-full text-sm">
                 <thead><tr class="text-left text-gray-500"><th class="py-2">রান্নাঘর</th><th>সময়</th><th>বক্স</th><th class="r">খাবার</th><th class="r">দাওয়াতের ফি</th><th class="r">ডেলিভারি</th><th class="r">দিতে হবে</th><th></th></tr></thead>
                 <tbody>
-                    @foreach ($cooks as $row)
+                    @foreach ($cooks->filter(fn ($r) => $r['kitchen']->paidOn(now('Asia/Dhaka'))) as $row)
                         <tr class="border-t border-gray-200 dark:border-white/10">
                             <td data-label="রান্নাঘর" data-first class="py-2 font-medium">{{ $row['kitchen']->display_name }} <span class="muted">{{ $row['kitchen']->user->phone }} · টাকা নেন {{ $row['kitchen']->payLabel() }}</span></td>
                             <td data-label="সময়">{{ \App\Support\BnDate::day($row['from']) }} – {{ \App\Support\BnDate::day($row['to']) }}</td>
@@ -125,6 +128,28 @@
             </table>
         @endif
     </x-filament::section>
+
+    @if ($cooksLater->isNotEmpty())
+        <x-filament::section heading="গৃহিণীদের পাওনা — পরে দিতে হবে" description="এঁদের টাকার দিন আজ নয়। আগে দিতে হলে কারণ নোটে লিখুন।" collapsible collapsed>
+            <table class="dawat-money w-full text-sm">
+                <thead><tr class="text-left text-gray-500"><th class="py-2">রান্নাঘর</th><th>সময়</th><th>বক্স</th><th class="r">খাবার</th><th class="r">দাওয়াতের ফি</th><th class="r">ডেলিভারি</th><th class="r">দিতে হবে</th><th></th></tr></thead>
+                <tbody>
+                    @foreach ($cooks->reject(fn ($r) => $r['kitchen']->paidOn(now('Asia/Dhaka'))) as $row)
+                        <tr class="border-t border-gray-200 dark:border-white/10">
+                            <td data-label="রান্নাঘর" data-first class="py-2 font-medium">{{ $row['kitchen']->display_name }} <span class="muted">{{ $row['kitchen']->user->phone }} · টাকা নেন {{ $row['kitchen']->payLabel() }} · পরের দিন {{ \App\Support\BnDate::day($row['kitchen']->nextPayDay()) }}</span></td>
+                            <td data-label="সময়">{{ \App\Support\BnDate::day($row['from']) }} – {{ \App\Support\BnDate::day($row['to']) }}</td>
+                            <td data-label="বক্স">{{ \App\Models\Order::banglaDigits($row['orders']) }}</td>
+                            <td data-label="খাবার" class="r">{{ $tk($row['gross']) }}</td>
+                            <td data-label="দাওয়াতের ফি" class="r">{{ $tk($row['commission']) }}</td>
+                            <td data-label="ডেলিভারি" class="r">{{ $tk($row['delivery']) }}</td>
+                            <td data-label="দিতে হবে" class="r" style="font-weight:600">{{ $tk($row['payable']) }}</td>
+                            <td data-label="" class="r">{{ ($this->payCookAction)(['kitchen' => $row['kitchen']->id]) }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </x-filament::section>
+    @endif
 
     <x-filament::section heading="বিলের গ্রাহকদের বাকি" description="সাপ্তাহিক/মাসিক বিলের গ্রাহক: খোলা বিলের বাকি আর এখনো বিল হয়নি এমন বক্স।">
         @if ($dues->isEmpty())

@@ -128,7 +128,7 @@ class CashChainTest extends TestCase
 
         // Dawat pays her (bKash / by hand) and she hears it.
         $this->actingAs($this->admin, 'web');
-        Livewire::test(Money::class)->callAction('payCook', arguments: ['kitchen' => $cook->id], data: ['note' => 'বিকাশে']);
+        Livewire::test(Money::class)->callAction('payCook', arguments: ['kitchen' => $cook->id], data: ['method' => 'bkash', 'note' => 'বিকাশে']);
         $this->assertStringContainsString('বিকাশে', AppNotification::where('user_id', $cook->user_id)->where('title', 'like', 'দাওয়াত আপনাকে%')->sole()->body);
     }
 }

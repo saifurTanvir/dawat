@@ -16,10 +16,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Support\Carbon;
 
 #[Fillable(['platform_fee_type', 'platform_fee_value', 'delivery_cut_type', 'delivery_cut_value',
     'user_id', 'display_name', 'area_id', 'pickup_address', 'location', 'status',
-    'allow_call', 'allow_message', 'allow_comment', 'allow_order', 'contact_phone', 'contact_name', 'max_regular_customers', 'reach_m', 'daily_plates', 'pay_cycle', 'pay_weekday', 'max_posts_per_slot',
+    'allow_call', 'allow_message', 'allow_comment', 'allow_order', 'contact_phone', 'contact_name', 'max_regular_customers', 'reach_m', 'daily_plates', 'pay_cycle', 'pay_weekday', 'pay_monthday', 'max_posts_per_slot',
 ])]
 #[Hidden(['location', 'public_location', 'pickup_address'])]
 class Kitchen extends Model
@@ -46,6 +47,7 @@ class Kitchen extends Model
             'daily_plates' => 'integer',
             'max_posts_per_slot' => 'integer',
             'pay_weekday' => 'integer',
+            'pay_monthday' => 'integer',
             'contact_verified_at' => 'datetime',
             'pending_contact_requested_at' => 'datetime',
         ];
@@ -73,16 +75,35 @@ class Kitchen extends Model
     /** F110: Sunday first, as Carbon's dayOfWeek. */
     public const WEEKDAYS = ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার', 'শনিবার'];
 
-    /** F110: does she take her money on this (Dhaka) day? Daily, or once a week on her day. */
+    /** F110: does she take her money on this (Dhaka) day? Daily, once a week on her day, or (F219) once a month. */
     public function paidOn(CarbonInterface $day): bool
     {
-        return $this->pay_cycle !== 'weekly' || $this->pay_weekday === null || $this->pay_weekday === $day->dayOfWeek;
+        return match ($this->pay_cycle) {
+            'weekly' => $this->pay_weekday === null || $this->pay_weekday === $day->dayOfWeek,
+            'monthly' => $day->day === min(28, max(1, (int) ($this->pay_monthday ?? 1))),
+            default => true,
+        };
     }
 
-    /** "প্রতিদিন" or "প্রতি বৃহস্পতিবার" */
+    /** "প্রতিদিন", "প্রতি বৃহস্পতিবার" or (F219) "প্রতি মাসের ১ তারিখ" */
     public function payLabel(): string
     {
-        return $this->pay_cycle === 'weekly' && $this->pay_weekday !== null ? 'প্রতি '.self::WEEKDAYS[$this->pay_weekday] : 'প্রতিদিন';
+        return match (true) {
+            $this->pay_cycle === 'weekly' && $this->pay_weekday !== null => 'প্রতি '.self::WEEKDAYS[$this->pay_weekday],
+            $this->pay_cycle === 'monthly' => 'প্রতি মাসের '.Order::banglaDigits(min(28, max(1, (int) ($this->pay_monthday ?? 1)))).' তারিখ',
+            default => 'প্রতিদিন',
+        };
+    }
+
+    /** F219: her next money day from (and including) $from. */
+    public function nextPayDay(?CarbonInterface $from = null): Carbon
+    {
+        $d = Carbon::parse(($from ?? now('Asia/Dhaka'))->toDateString(), 'Asia/Dhaka');
+        for ($i = 0; $i < 32 && ! $this->paidOn($d); $i++) {
+            $d->addDay();
+        }
+
+        return $d;
     }
 
     public function user(): BelongsTo

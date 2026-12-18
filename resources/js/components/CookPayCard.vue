@@ -28,13 +28,24 @@
         </div>
         <button v-if="!editing" type="button" class="mt-2 text-sm font-semibold text-leaf" @click="open">কখন নেবেন বদলান</button>
         <form v-else class="mt-3 space-y-3" @submit.prevent="save">
-            <div class="grid grid-cols-2 gap-2">
+            <div class="grid grid-cols-3 gap-2">
                 <label class="flex items-center gap-2 rounded-xl border-2 p-3" :class="cycle === 'daily' ? 'border-leaf bg-leaf-soft' : 'border-rule'">
                     <input v-model="cycle" type="radio" value="daily" class="accent-leaf" /> প্রতিদিন
                 </label>
                 <label class="flex items-center gap-2 rounded-xl border-2 p-3" :class="cycle === 'weekly' ? 'border-leaf bg-leaf-soft' : 'border-rule'">
                     <input v-model="cycle" type="radio" value="weekly" class="accent-leaf" /> সপ্তাহে একদিন
                 </label>
+                <!-- F219: once a month too -->
+                <label class="flex items-center gap-2 rounded-xl border-2 p-3" :class="cycle === 'monthly' ? 'border-leaf bg-leaf-soft' : 'border-rule'">
+                    <input v-model="cycle" type="radio" value="monthly" class="accent-leaf" /> মাসে একদিন
+                </label>
+            </div>
+            <div v-if="cycle === 'monthly'">
+                <label for="pay-mday" class="mb-1 block text-sm font-semibold">মাসের কোন তারিখে নেবেন? সেদিন পুরো মাসের টাকা একসাথে।</label>
+                <select id="pay-mday" v-model="monthday" class="field">
+                    <option :value="null" disabled>তারিখ বেছে নিন</option>
+                    <option v-for="d in 28" :key="d" :value="d">{{ bn(d) }} তারিখ</option>
+                </select>
             </div>
             <div v-if="cycle === 'weekly'">
                 <label for="pay-day" class="mb-1 block text-sm font-semibold">কোন বারে নেবেন? সেদিন পুরো সপ্তাহের টাকা একসাথে।</label>
@@ -44,7 +55,7 @@
                 </select>
             </div>
             <div class="flex gap-2">
-                <button type="submit" class="btn-primary w-auto px-5" :disabled="busy || (cycle === 'weekly' && weekday === null)">রাখুন</button>
+                <button type="submit" class="btn-primary w-auto px-5" :disabled="busy || (cycle === 'weekly' && weekday === null) || (cycle === 'monthly' && monthday === null)">রাখুন</button>
                 <button type="button" class="btn-quiet" @click="editing = false">থাক</button>
             </div>
         </form>
@@ -63,6 +74,7 @@ const pay = ref(null);
 const editing = ref(false);
 const cycle = ref('daily');
 const weekday = ref(null);
+const monthday = ref(null);
 const busy = ref(false);
 const notice = ref('');
 const error = ref('');
@@ -84,6 +96,7 @@ async function confirmPayout(p, got) {
 function open() {
     cycle.value = pay.value.pay_cycle;
     weekday.value = pay.value.pay_weekday;
+    monthday.value = pay.value.pay_monthday ?? 1;
     editing.value = true;
     notice.value = '';
 }
@@ -92,7 +105,7 @@ async function save() {
     busy.value = true;
     error.value = '';
     try {
-        const { data } = await api.put('/my/pay-schedule', { pay_cycle: cycle.value, pay_weekday: cycle.value === 'weekly' ? weekday.value : null });
+        const { data } = await api.put('/my/pay-schedule', { pay_cycle: cycle.value, pay_weekday: cycle.value === 'weekly' ? weekday.value : null, pay_monthday: cycle.value === 'monthly' ? monthday.value : null });
         pay.value = data.data;
         notice.value = data.message;
         editing.value = false;
