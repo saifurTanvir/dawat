@@ -7,6 +7,7 @@ use App\Enums\OrderStatus;
 use App\Filament\Actions\ActForCookActions;
 use App\Filament\Actions\OfferActions;
 use App\Filament\Actions\RemovalActions;
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Resources\Orders\Pages\ManageOrders;
 use App\Filament\Resources\Orders\Pages\ViewOrder;
 use App\Filament\Support\FeatureGate;
@@ -41,7 +42,9 @@ use UnitEnum;
 /** F26: every regular customer's box, today by default. */
 class OrderResource extends Resource
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
 
     protected static ?string $model = Order::class;
 

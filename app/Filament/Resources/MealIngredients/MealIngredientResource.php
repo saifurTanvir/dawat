@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\MealIngredients;
 
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Resources\MealIngredients\Pages\ManageMealIngredients;
 use App\Filament\Support\FeatureGate;
 use App\Models\MealIngredient;
@@ -24,7 +25,9 @@ use UnitEnum;
 /** F175: market prices the meal calculator uses. Change a price here and every dish's cost follows. */
 class MealIngredientResource extends Resource
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
 
     protected static ?string $model = MealIngredient::class;
 

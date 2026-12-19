@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\InAdminMenu;
 use App\Models\ActivityLog;
 use App\Models\User;
 use App\Support\AdminFeatures;
@@ -16,6 +17,8 @@ use UnitEnum;
 /** F201: one line per staff member — last login, last activity, how much in 7 days; who has gone quiet. */
 class StaffActivityPage extends Page
 {
+    use InAdminMenu; // owner, 19 Dec: group, order, name from App\Support\AdminMenu
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserGroup;
 
     protected static string|UnitEnum|null $navigationGroup = 'নিরাপত্তা';

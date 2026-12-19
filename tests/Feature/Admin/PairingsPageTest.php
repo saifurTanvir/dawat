@@ -3,6 +3,7 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\CustomerStatus;
+use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\PairingsPage;
 use App\Filament\Widgets\Dashboard\PairsCard;
 use App\Models\Area;
@@ -12,7 +13,6 @@ use App\Models\Pairing;
 use App\Models\User;
 use App\Services\Admin\DashboardData;
 use App\Support\Roles;
-use Filament\Pages\Dashboard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -96,7 +96,7 @@ class PairingsPageTest extends TestCase
 
     public function test_it_is_the_first_link_in_the_menu(): void
     {
-        $this->assertNull(PairingsPage::getNavigationGroup());
+        $this->assertSame('আজকের কাজ', PairingsPage::getNavigationGroup()); // owner, 19 Dec: menu by kind of work
         $this->assertLessThan(Dashboard::getNavigationSort(), PairingsPage::getNavigationSort());
     }
 }

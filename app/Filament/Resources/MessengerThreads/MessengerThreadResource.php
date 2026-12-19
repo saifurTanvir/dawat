@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\MessengerThreads;
 
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Resources\Kitchens\KitchenResource;
 use App\Filament\Resources\MessengerThreads\Pages\ManageMessengerThreads;
 use App\Filament\Support\FeatureGate;
@@ -31,7 +32,9 @@ use UnitEnum;
  */
 class MessengerThreadResource extends Resource
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
 
     protected static ?string $model = MessengerThread::class;
 

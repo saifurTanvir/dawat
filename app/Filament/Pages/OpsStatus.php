@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Console\Commands\OpsBackup;
 use App\Enums\KitchenStatus;
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Resources\Kitchens\KitchenResource;
 use App\Filament\Support\FeatureGate;
 use App\Models\AppSetting;
@@ -23,7 +24,9 @@ use Filament\Support\Icons\Heroicon;
  */
 class OpsStatus extends Page
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
 
     protected string $view = 'filament.pages.ops-status';
 

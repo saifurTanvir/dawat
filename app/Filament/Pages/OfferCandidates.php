@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Enums\CustomerStatus;
 use App\Enums\KitchenStatus;
 use App\Filament\Actions\OfferActions;
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Support\Links;
 use App\Models\Customer;
 use App\Models\CustomerPause;
@@ -33,6 +34,7 @@ use UnitEnum;
  */
 class OfferCandidates extends Page implements HasTable
 {
+    use InAdminMenu; // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use InteractsWithTable;
 
     protected string $view = 'filament.pages.offer-candidates';

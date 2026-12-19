@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\CxIssues;
 
 use App\Filament\Actions\RemarkActions;
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Resources\Customers\CustomerResource;
 use App\Filament\Resources\CxIssues\Pages\ManageCxIssues;
 use App\Filament\Resources\Kitchens\KitchenResource;
@@ -31,7 +32,9 @@ use UnitEnum;
  */
 class CxIssueResource extends Resource
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
 
     protected static ?string $model = CxIssue::class;
 

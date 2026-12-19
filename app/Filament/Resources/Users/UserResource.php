@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Users;
 
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Concerns\SearchesByEnglishLetters;
 use App\Filament\RelationManagers\BuyerOrdersRelationManager;
 use App\Filament\RelationManagers\ImpersonationsRelationManager;
@@ -23,7 +24,9 @@ use UnitEnum;
 
 class UserResource extends Resource
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
     use SearchesByEnglishLetters;
 
     protected static ?string $model = User::class;

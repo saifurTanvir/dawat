@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\FormLeads;
 
 use App\Enums\CustomerStatus;
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Resources\Customers\CustomerResource;
 use App\Filament\Resources\FormLeads\Pages\ManageFormLeads;
 use App\Filament\Support\FeatureGate;
@@ -36,7 +37,9 @@ use UnitEnum;
  */
 class FormLeadResource extends Resource
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
 
     protected static ?string $model = FormLead::class;
 

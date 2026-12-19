@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Staff;
 
 use App\Enums\UserStatus;
 use App\Filament\Actions\CloneAction;
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Resources\Staff\Pages\ManageStaff;
 use App\Filament\Resources\StaffRoles\StaffRoleResource;
 use App\Filament\Support\FeatureGate;
@@ -37,7 +38,9 @@ use UnitEnum;
  */
 class StaffResource extends Resource
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
 
     protected static ?string $model = User::class;
 

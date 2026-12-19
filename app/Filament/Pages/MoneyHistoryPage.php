@@ -2,7 +2,7 @@
 
 namespace App\Filament\Pages;
 
-use App\Filament\Clusters\MoneyCluster;
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Support\FeatureGate;
 use App\Models\ActivityLog;
 use BackedEnum;
@@ -21,7 +21,9 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class MoneyHistoryPage extends Page implements HasTable
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
     use InteractsWithTable;
 
     /** Things whose changes are money. */
@@ -37,9 +39,7 @@ class MoneyHistoryPage extends Page implements HasTable
 
     protected string $view = 'filament.pages.money-history';
 
-    protected static ?string $cluster = MoneyCluster::class;
-
-    protected static ?string $slug = 'history';
+    protected static ?string $slug = 'taka/history';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClock;
 

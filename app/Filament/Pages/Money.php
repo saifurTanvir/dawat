@@ -2,7 +2,7 @@
 
 namespace App\Filament\Pages;
 
-use App\Filament\Clusters\MoneyCluster;
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Support\FeatureGate;
 use App\Models\AppSetting;
 use App\Models\Kitchen;
@@ -28,16 +28,17 @@ use Filament\Support\Icons\Heroicon;
 /** F28: who holds cash, whom Dawat owes, who still has to pay. */
 class Money extends Page
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
 
     protected string $view = 'filament.pages.money';
 
-    protected static ?string $slug = 'money';
+    protected static ?string $slug = 'taka/money';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBanknotes;
 
     // Owner, 8 Dec: up top with customers and cooks
-    protected static ?string $cluster = MoneyCluster::class; // F222
 
     protected static ?string $navigationLabel = 'টাকার হিসাব';
 

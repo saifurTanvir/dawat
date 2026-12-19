@@ -5,6 +5,7 @@ namespace App\Filament\Resources\CallRequests;
 use App\Enums\CallRequestStatus;
 use App\Filament\Actions\CallRequestActions;
 use App\Filament\Actions\CloneAction;
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Resources\CallRequests\Pages\ManageCallRequests;
 use App\Filament\Support\FeatureGate;
 use App\Filament\Support\Links;
@@ -33,7 +34,9 @@ use UnitEnum;
  */
 class CallRequestResource extends Resource
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
 
     protected static ?string $model = CallRequest::class;
 

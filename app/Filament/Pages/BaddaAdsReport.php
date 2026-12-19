@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Support\FeatureGate;
 use App\Services\Ads\BaddaAds;
 use BackedEnum;
@@ -12,7 +13,9 @@ use Illuminate\Support\Facades\Cache;
 /** F93/F127: the Badda ads, side by side (customers first), today on top and since launch below — counted fresh every time the page opens. */
 class BaddaAdsReport extends Page
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
 
     protected string $view = 'filament.pages.badda-ads-report';
 

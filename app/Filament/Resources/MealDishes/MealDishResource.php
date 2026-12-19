@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\MealDishes;
 
 use App\Filament\Actions\CloneAction;
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Resources\MealDishes\Pages\ManageMealDishes;
 use App\Filament\Support\FeatureGate;
 use App\Models\MealDish;
@@ -28,7 +29,9 @@ use UnitEnum;
 /** F175: what a cook can put on a plate in the calculator, and how its cost is made. */
 class MealDishResource extends Resource
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
 
     protected static ?string $model = MealDish::class;
 

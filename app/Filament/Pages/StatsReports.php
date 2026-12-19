@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Widgets\BaddaAdsSummary;
 use App\Filament\Widgets\DailyActivityChart;
 use App\Filament\Widgets\DawatStats;
@@ -17,6 +18,8 @@ use Filament\Support\Icons\Heroicon;
 /** F149: what used to fill the dashboard — posts and contacts, QR codes, the Badda ads, plates per cook. */
 class StatsReports extends Page
 {
+    use InAdminMenu; // owner, 19 Dec: group, order, name from App\Support\AdminMenu
+
     protected string $view = 'filament.pages.stats-reports';
 
     protected static ?string $slug = 'stats';

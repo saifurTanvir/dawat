@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Areas;
 
 use App\Filament\Actions\CloneAction;
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Resources\Areas\Pages\ManageAreas;
 use App\Filament\Resources\Kitchens\KitchenResource;
 use App\Filament\Support\FeatureGate;
@@ -29,7 +30,9 @@ use UnitEnum;
 
 class AreaResource extends Resource
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
 
     protected static ?string $model = Area::class;
 

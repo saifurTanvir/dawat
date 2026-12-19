@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ActivityLogs;
 
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Resources\ActivityLogs\Pages\ListActivityLogs;
 use App\Filament\Support\FeatureGate;
 use App\Models\ActivityLog;
@@ -23,7 +24,9 @@ use UnitEnum;
 /** F201 (owner, 16 Dec): every login and every change made by staff — admins only. */
 class ActivityLogResource extends Resource
 {
-    use FeatureGate; // not in AdminFeatures::PARTS → admins only
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
+    use FeatureGate;
+    use InAdminMenu; // not in AdminFeatures::PARTS → admins only
 
     protected static ?string $model = ActivityLog::class;
 

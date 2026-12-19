@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Resources\Areas\AreaResource;
 use App\Filament\Support\FeatureGate;
 use App\Models\AppSetting;
@@ -30,7 +31,9 @@ use UnitEnum;
  */
 class DeliveryFeesPage extends Page
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
 
     protected string $view = 'filament.pages.delivery-fees';
 

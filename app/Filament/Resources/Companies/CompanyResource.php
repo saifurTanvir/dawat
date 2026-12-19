@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Companies;
 
 use App\Actions\EnsurePerson;
 use App\Filament\Actions\CloneAction;
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Resources\Companies\Pages\ManageCompanies;
 use App\Filament\Support\FeatureGate;
 use App\Filament\Support\LocationField;
@@ -34,7 +35,9 @@ use UnitEnum;
  */
 class CompanyResource extends Resource
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
 
     protected static ?string $model = Company::class;
 

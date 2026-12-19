@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\PriceGuides;
 
 use App\Filament\Actions\CloneAction;
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Resources\PriceGuides\Pages\ManagePriceGuides;
 use App\Filament\Support\FeatureGate;
 use App\Models\PriceGuide;
@@ -22,7 +23,9 @@ use UnitEnum;
 /** F145: the meals and prices cooks see under "কোন খাবারের সম্ভাব্য দাম কত রাখবেন". */
 class PriceGuideResource extends Resource
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
 
     protected static ?string $model = PriceGuide::class;
 
