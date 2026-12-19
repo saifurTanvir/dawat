@@ -330,7 +330,7 @@ class CustomerDay
                 $quote = $menu ? CustomerPrice::forCustomer($menu->price_paisa, $customer, $tomorrow, $s) : null;
                 $price = $quote['paisa'] ?? null;
                 // F217: an offer given to them for tomorrow — the plate's price before it and after
-                $off = $price !== null ? Offers::customerOffOn($customer, $tomorrow, (int) $menu->price_paisa, $price - (int) $menu->price_paisa - BoxCost::customerPerPlate()) : 0;
+                $off = $price !== null ? Offers::customerOffOn($customer, $tomorrow, (int) $menu->price_paisa, $price - (int) $menu->price_paisa - BoxCost::customerPerPlate(), BoxCost::customerPerPlate()) : 0;
                 $full = $price;
                 $price = $price !== null ? $price - $off : null;
 

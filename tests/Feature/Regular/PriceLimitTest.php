@@ -8,10 +8,12 @@ use App\Jobs\SendOrderSms;
 use App\Models\Area;
 use App\Models\Customer;
 use App\Models\Kitchen;
+use App\Models\Offer;
 use App\Models\Order;
 use App\Models\Post;
 use App\Models\User;
 use App\Services\Delivery\TripFare;
+use App\Services\Money\Offers;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Otp\OtpPurpose;
 use App\Support\Roles;
@@ -68,6 +70,30 @@ class PriceLimitTest extends TestCase
         $this->postAt(150);
 
         $this->assertSame(OrderStatus::Booked, Order::first()->status);
+    }
+
+    /** Owner (19 Dec): an offer holding the plate at the customer's limit books it — no ask, nothing missed. */
+    public function test_a_price_cap_offer_books_above_the_limit_without_asking(): void
+    {
+        $c = $this->regular(120);
+        $offer = Offer::create(['name' => 'টানভিনের দাম', 'cap_plate_paisa' => 12000]);
+        app(Offers::class)->grant($offer, $c, '2026-11-08', 30, User::factory()->admin()->create());
+        $this->postAt(130);
+
+        $o = Order::first();
+        $this->assertSame(OrderStatus::Booked, $o->status);
+        $this->assertSame(12000, $o->totalPaisa());                   // the customer pays ৳১২০
+        $this->assertSame(13000, (int) $o->food_paisa);               // the cook's price untouched
+        $this->assertSame(13000 + 2000 + (int) $o->box_customer_paisa - 12000, $o->offerOffPaisa()); // Dawat pays the rest
+    }
+
+    public function test_a_price_cap_counts_per_plate_and_lets_nothing_off_below_it(): void
+    {
+        $offer = Offer::create(['name' => 'সর্বোচ্চ ৳১২০', 'cap_plate_paisa' => 12000]);
+        $this->assertSame(0, $offer->offPerPlate(9000, 2000, 1000));          // ৳১১০ — under the cap
+        $this->assertSame(3900, $offer->offPerPlate(13900, 1000, 1000));      // ৳১৫৯ → ৳১২০
+        $this->assertSame(7800, $offer->offPerPlate(27800, 2000, 2000, 2));   // 2 plates ৳৩১৮ → ৳২৪০
+        $this->assertSame(1000, $offer->offPerPlate(500, 500, 30000));        // never more than food + delivery
     }
 
     public function test_above_the_limit_holds_the_plate_and_asks(): void

@@ -16,7 +16,9 @@ use App\Models\Order;
 use App\Models\Pairing;
 use App\Models\Post;
 use App\Services\Cx\CxIssues;
+use App\Services\Money\BoxCost;
 use App\Services\Money\CustomerPrice;
+use App\Services\Money\Offers;
 use App\Services\Otp\OtpPurpose;
 use App\Services\Push\Push;
 use App\Services\Regular\OfficeDrops;
@@ -114,7 +116,10 @@ class BookingPlanner
     {
         // F121: the limit is in the price the customer sees, delivery inside.
         $limit = CustomerPrice::cookCeilingFor($p->customer->max_price_paisa, $p->customer, $post->kitchen);
-        $ask = ! self::$priceSeenNightBefore && $limit !== null && $post->price_paisa > $limit;
+        // Owner (19 Dec): an offer they have today counts — the price they would pay after it is what is weighed.
+        $off = $limit === null ? 0 : Offers::customerOffOn($p->customer, self::today(), (int) $post->price_paisa,
+            CustomerPrice::deliveryFor($p->customer, $post->kitchen), BoxCost::customerPerPlate());
+        $ask = ! self::$priceSeenNightBefore && $limit !== null && $post->price_paisa - $off > $limit;
 
         return $this->createOrder($p, $post->meal_slot, $ask ? OrderStatus::Asking : OrderStatus::Booked, [
             'post_id' => $post->id,
