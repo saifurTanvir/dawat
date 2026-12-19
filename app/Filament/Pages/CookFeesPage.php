@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Resources\Kitchens\KitchenResource;
 use App\Filament\Support\FeatureGate;
 use App\Filament\Support\FeeFields;
@@ -22,7 +23,9 @@ use UnitEnum;
 /** F56: what comes off a cook's price — for everyone, and who has their own. */
 class CookFeesPage extends Page
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
 
     protected string $view = 'filament.pages.cook-fees';
 

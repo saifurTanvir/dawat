@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\InAdminMenu;
 use App\Services\Contacts\DawatContacts;
 use App\Support\AdminFeatures;
 use BackedEnum;
@@ -17,6 +18,8 @@ use Illuminate\Support\Str;
  */
 class PhoneContactsPage extends Page
 {
+    use InAdminMenu; // owner, 19 Dec: group, order, name from App\Support\AdminMenu
+
     protected string $view = 'filament.pages.phone-contacts';
 
     protected static ?string $slug = 'phone-contacts';

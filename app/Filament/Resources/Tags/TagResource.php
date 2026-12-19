@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Tags;
 
 use App\Enums\TagType;
 use App\Filament\Actions\CloneAction;
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Resources\Tags\Pages\ManageTags;
 use App\Filament\Support\FeatureGate;
 use App\Models\Tag;
@@ -23,7 +24,9 @@ use UnitEnum;
 
 class TagResource extends Resource
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
 
     protected static ?string $model = Tag::class;
 

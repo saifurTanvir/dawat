@@ -9,6 +9,7 @@ use App\Filament\Support\LetterAvatars;
 use App\Http\Controllers\Admin\QrCodeController;
 use App\Http\Controllers\Admin\StickerSheetController;
 use App\Http\Middleware\LogAdminPages;
+use App\Support\AdminMenu;
 use Filament\Forms\Components\Select;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -28,6 +29,7 @@ use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\HtmlString;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
@@ -58,6 +60,10 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             // F58: microphone buttons for Bangla voice typing in the quick-add forms.
             ->renderHook(PanelsRenderHook::BODY_END, fn () => view('filament.voice-input'))
+            // Owner (19 Dec): what each menu is for — under the page title, and on hover in the menu.
+            ->renderHook(PanelsRenderHook::PAGE_HEADER_HEADING_AFTER, fn (array $scopes) => ($about = AdminMenu::aboutFor($scopes))
+                ? new HtmlString('<p class="dw-about">'.e($about).'</p>') : '')
+            ->renderHook(PanelsRenderHook::SIDEBAR_NAV_END, fn () => view('filament.menu-hover', ['hovers' => AdminMenu::hovers(), 'groups' => AdminMenu::GROUPS]))
             // F71: "you are seeing the panel as a staff member — back to admin"
             ->renderHook(PanelsRenderHook::BODY_START, fn () => view('filament.staff-view-bar'))
             // F62: map + address search for the home-location box.
@@ -77,12 +83,11 @@ class AdminPanelProvider extends PanelProvider
             // Owner, 7 Dec: the five most used — customers, cooks, offices, area managers,
             // zones — first, in their own group; the rest below.
             ->navigationGroups([
-                NavigationGroup::make('প্রধান')->collapsible(false),
-                ...array_map(fn (string $g) => NavigationGroup::make($g), ['রাঁধুনি ও খাবার', 'নিয়মিত খাবার', 'হিসাব ও রিপোর্ট', 'নিরাপত্তা', 'সেটিংস']),
+                // Owner (19 Dec): eight groups by kind of work; the first two always open (App\Support\AdminMenu).
+                ...array_map(fn (string $g) => NavigationGroup::make($g)->collapsible(! in_array($g, AdminMenu::OPEN, true)), array_keys(AdminMenu::GROUPS)),
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
-            ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
-            ->discoverClusters(in: app_path('Filament/Clusters'), for: 'App\Filament\Clusters') // F222: টাকা
+            ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages') // F222: টাকা
             ->pages([
                 Dashboard::class,
             ])

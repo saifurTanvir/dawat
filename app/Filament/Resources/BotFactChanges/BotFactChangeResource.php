@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\BotFactChanges;
 
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Resources\BotFactChanges\Pages\ManageBotFactChanges;
 use App\Filament\Support\FeatureGate;
 use App\Models\BotFact;
@@ -26,7 +27,9 @@ use UnitEnum;
  */
 class BotFactChangeResource extends Resource
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
 
     protected static ?string $model = BotFactChange::class;
 

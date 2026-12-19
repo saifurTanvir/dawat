@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Enums\KitchenStatus;
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Support\FeatureGate;
 use App\Models\Kitchen;
 use App\Models\PinLink;
@@ -19,7 +20,9 @@ use UnitEnum;
 /** F67: 1 km zones over every area — cooks, customers, shahidars in each. */
 class ZoneMap extends Page
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
 
     protected string $view = 'filament.pages.zone-map';
 

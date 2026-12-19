@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Support\FeatureGate;
 use App\Models\AppSetting;
 use App\Models\Kitchen;
@@ -25,7 +26,9 @@ use UnitEnum;
  */
 class MealCalculatorPage extends Page
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
 
     protected string $view = 'filament.pages.meal-calculator';
 

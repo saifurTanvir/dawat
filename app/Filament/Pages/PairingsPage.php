@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Resources\Customers\CustomerResource;
 use App\Filament\Support\Links;
 use App\Models\Area;
@@ -38,6 +39,7 @@ use UnitEnum;
  */
 class PairingsPage extends Page implements HasTable
 {
+    use InAdminMenu; // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use InteractsWithTable;
 
     protected string $view = 'filament.pages.pairings';

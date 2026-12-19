@@ -2,7 +2,7 @@
 
 namespace App\Filament\Pages;
 
-use App\Filament\Clusters\MoneyCluster;
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Support\FeatureGate;
 use App\Models\CashEntry;
 use App\Services\Money\DawatCash;
@@ -23,15 +23,15 @@ use Illuminate\Support\Carbon;
  */
 class CashBoxPage extends Page
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
 
     protected string $view = 'filament.pages.cash-box';
 
-    protected static ?string $slug = 'cash-box';
+    protected static ?string $slug = 'taka/cash-box';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedWallet;
-
-    protected static ?string $cluster = MoneyCluster::class; // F222
 
     protected static ?string $navigationLabel = 'দাওয়াতের ক্যাশবাক্স';
 

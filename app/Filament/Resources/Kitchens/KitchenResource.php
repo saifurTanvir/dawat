@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Kitchens;
 
 use App\Enums\KitchenStatus;
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Concerns\SearchesByEnglishLetters;
 use App\Filament\RelationManagers\KitchenOrdersRelationManager;
 use App\Filament\RelationManagers\PairingsRelationManager;
@@ -29,7 +30,9 @@ use UnitEnum;
 
 class KitchenResource extends Resource
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
     use SearchesByEnglishLetters;
 
     protected static ?string $model = Kitchen::class;

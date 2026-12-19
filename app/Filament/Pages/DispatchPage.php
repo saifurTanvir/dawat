@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Enums\MealSlot;
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Support\FeatureGate;
 use App\Models\Order;
 use App\Services\Delivery\Dispatch;
@@ -19,7 +20,9 @@ use UnitEnum;
  */
 class DispatchPage extends Page
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
 
     protected string $view = 'filament.pages.dispatch';
 

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Posts;
 
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Concerns\SearchesByEnglishLetters;
 use App\Filament\Resources\Posts\Pages\ListPosts;
 use App\Filament\Resources\Posts\Pages\ViewPost;
@@ -18,7 +19,9 @@ use UnitEnum;
 
 class PostResource extends Resource
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
     use SearchesByEnglishLetters;
 
     protected static ?string $model = Post::class;

@@ -7,6 +7,7 @@ use App\Filament\Actions\CloneActions;
 use App\Filament\Actions\RemarkActions;
 use App\Filament\Actions\RemovalActions;
 use App\Filament\Actions\ViewAsAction;
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Concerns\SearchesByEnglishLetters;
 use App\Filament\RelationManagers\KitchenActionsRelationManager;
 use App\Filament\RelationManagers\ShahidarOrdersRelationManager;
@@ -42,7 +43,9 @@ use UnitEnum;
 /** F24: trusted local runners and the areas (zones) they serve. */
 class ShahidarResource extends Resource
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
     use SearchesByEnglishLetters;
 
     protected static ?string $model = User::class;

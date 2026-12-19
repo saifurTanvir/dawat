@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Actions\QuickAddActions;
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Widgets\CallList;
 use App\Filament\Widgets\CallOnboardingPending;
 use App\Filament\Widgets\Dashboard\AttentionNow;
@@ -32,7 +33,9 @@ use Illuminate\Contracts\Support\Htmlable;
  */
 class Dashboard extends BaseDashboard
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use HasFiltersForm;
+    use InAdminMenu;
 
     protected function getHeaderActions(): array
     {

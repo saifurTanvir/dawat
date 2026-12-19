@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Enums\MealSlot;
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Support\FeatureGate;
 use App\Models\FbMenuPost;
 use App\Services\Facebook\MenuPosts;
@@ -23,7 +24,9 @@ use UnitEnum;
  */
 class FacebookMenuPage extends Page
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
 
     protected string $view = 'filament.pages.facebook-menu';
 

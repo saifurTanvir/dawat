@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\ShahidarApplications;
 
 use App\Enums\ShahidarApplicationStatus as Status;
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Concerns\SearchesByEnglishLetters;
 use App\Filament\Resources\ShahidarApplications\Pages\ListShahidarApplications;
 use App\Filament\Resources\ShahidarApplications\Pages\ViewShahidarApplication;
@@ -37,7 +38,9 @@ use UnitEnum;
 /** F53: people who applied on the website to work as a shahidar. */
 class ShahidarApplicationResource extends Resource
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
     use SearchesByEnglishLetters;
 
     protected static ?string $model = ShahidarApplication::class;

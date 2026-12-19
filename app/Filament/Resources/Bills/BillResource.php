@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\Bills;
 
-use App\Filament\Clusters\MoneyCluster;
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Concerns\SearchesByEnglishLetters;
 use App\Filament\Resources\Bills\Pages\ListBills;
 use App\Filament\Resources\Bills\Pages\ViewBill;
@@ -31,14 +31,16 @@ use Filament\Tables\Table;
 /** F39: customers' weekly and monthly bills, part payments and what is still due. */
 class BillResource extends Resource
 {
+    use InAdminMenu; // owner, 19 Dec: group, order, name from App\Support\AdminMenu
+
+    protected static ?string $slug = 'taka/bills'; // F222: money pages live under /admin/taka
+
     use FeatureGate;
     use SearchesByEnglishLetters;
 
     protected static ?string $model = Bill::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentText;
-
-    protected static ?string $cluster = MoneyCluster::class; // F222
 
     protected static ?string $modelLabel = 'বিল';
 

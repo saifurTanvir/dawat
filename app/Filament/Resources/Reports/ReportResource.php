@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Reports;
 
 use App\Enums\ReportStatus;
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Resources\Reports\Pages\ListReports;
 use App\Filament\Resources\Reports\Pages\ViewReport;
 use App\Filament\Resources\Reports\Schemas\ReportInfolist;
@@ -19,7 +20,9 @@ use UnitEnum;
 
 class ReportResource extends Resource
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
 
     protected static ?string $model = Report::class;
 

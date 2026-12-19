@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\CallRecordings;
 
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Resources\CallRecordings\Pages\ManageCallRecordings;
 use App\Filament\Support\FeatureGate;
 use App\Models\CallRecording;
@@ -25,7 +26,9 @@ use UnitEnum;
  */
 class CallRecordingResource extends Resource
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
 
     protected static ?string $model = CallRecording::class;
 

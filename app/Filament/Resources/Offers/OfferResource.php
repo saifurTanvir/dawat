@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Offers;
 
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Resources\Offers\Pages\ManageOffers;
 use App\Filament\Support\FeatureGate;
 use App\Models\Offer;
@@ -26,7 +27,9 @@ use UnitEnum;
  */
 class OfferResource extends Resource
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
 
     protected static ?string $model = Offer::class;
 

@@ -2,7 +2,7 @@
 
 namespace App\Filament\Pages;
 
-use App\Filament\Clusters\MoneyCluster;
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Support\FeatureGate;
 use App\Models\MoneyClose;
 use App\Services\Money\MoneyCloses;
@@ -23,15 +23,15 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class ReconcilePage extends Page
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
 
     protected string $view = 'filament.pages.reconcile';
 
-    protected static ?string $slug = 'reconcile';
+    protected static ?string $slug = 'taka/reconcile';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedScale;
-
-    protected static ?string $cluster = MoneyCluster::class; // F222
 
     protected static ?string $navigationLabel = 'হিসাব মেলানো';
 

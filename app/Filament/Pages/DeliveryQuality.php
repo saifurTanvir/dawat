@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\PageWidgets\DeliveryQualityTable;
 use App\Filament\Support\FeatureGate;
 use BackedEnum;
@@ -12,7 +13,9 @@ use UnitEnum;
 /** F67: which shahidars skip the sticker or hand over without any check. */
 class DeliveryQuality extends Page
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
 
     protected string $view = 'filament.pages.delivery-quality';
 

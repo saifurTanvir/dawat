@@ -3,7 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Enums\OrderStatus;
-use App\Filament\Clusters\MoneyCluster;
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Support\FeatureGate;
 use App\Models\Kitchen;
 use App\Models\MoneyAdjustment;
@@ -47,14 +47,14 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
  */
 class MoneyControlPage extends Page implements HasTable
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
     use InteractsWithTable;
 
     protected string $view = 'filament.pages.money-control';
 
-    protected static ?string $cluster = MoneyCluster::class;
-
-    protected static ?string $slug = 'control';
+    protected static ?string $slug = 'taka/control';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedAdjustmentsHorizontal;
 

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Stickers;
 
+use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Resources\Stickers\Pages\ManageStickers;
 use App\Filament\Support\FeatureGate;
 use App\Models\Sticker;
@@ -17,7 +18,9 @@ use UnitEnum;
 /** F27: pre-printed QR stickers for boxes. */
 class StickerResource extends Resource
 {
+    // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+    use InAdminMenu;
 
     protected static ?string $model = Sticker::class;
 
