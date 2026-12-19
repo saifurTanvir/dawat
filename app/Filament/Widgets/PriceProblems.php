@@ -33,7 +33,8 @@ class PriceProblems extends TableWidget
 
     public static function canView(): bool
     {
-        return AdminFeatures::allows(static::class) && self::query()->exists();
+        // Always there for Customer Experience, so they know it is clear when it is empty.
+        return AdminFeatures::allows(static::class);
     }
 
     private static function query(): Builder
@@ -49,6 +50,9 @@ class PriceProblems extends TableWidget
             ->defaultSort('created_at')
             ->poll('30s')
             ->paginated([10])
+            ->emptyStateHeading('এখন দামের কারণে কোনো খাবার আটকে নেই ✅')
+            ->emptyStateDescription('কোনো গ্রাহকের খাবারের দাম তাঁর সীমার বেশি হলে এখানে সবার আগে আসবে।')
+            ->emptyStateIcon(Heroicon::OutlinedCheckCircle)
             ->columns([
                 TextColumn::make('title')->label('কী হয়েছে')->weight('bold')->color('danger')->wrap()
                     ->description(fn (CxIssue $i) => $i->body),
