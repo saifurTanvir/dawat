@@ -70,7 +70,8 @@ class CxIssueResource extends Resource
     {
         return $table
             ->modifyQueryUsing(fn (Builder $query) => $query->with(['customer.user', 'kitchen.user', 'handler']))
-            ->defaultSort('created_at', 'desc')
+            // F225: open price problems first, then newest.
+            ->defaultSort(fn (Builder $query) => $query->orderByRaw("(kind = 'price' AND status = 'open') DESC")->orderByDesc('created_at'))
             ->poll('30s')
             ->columns([
                 TextColumn::make('kind')->label('কী')->badge()
@@ -79,7 +80,7 @@ class CxIssueResource extends Resource
                 TextColumn::make('title')->label('সমস্যা')->weight('semibold')->wrap()
                     ->description(fn (CxIssue $i) => $i->body)->searchable(['title', 'body']),
                 TextColumn::make('when')->label('কবে')
-                    ->state(fn (CxIssue $i) => $i->service_date ? BnDate::short($i->service_date).($i->meal_slot ? ' · '.$i->meal_slot->label() : '') : '—'),
+                    ->state(fn (CxIssue $i) => $i->service_date ? BnDate::day($i->service_date).($i->meal_slot ? ' · '.$i->meal_slot->label() : '') : '—'),
                 TextColumn::make('customer.user.name')->label('গ্রাহক')->placeholder('—')
                     ->description(fn (CxIssue $i) => $i->customer?->user?->phone)
                     ->url(fn (CxIssue $i) => $i->customer ? CustomerResource::getUrl('view', ['record' => $i->customer]) : null),

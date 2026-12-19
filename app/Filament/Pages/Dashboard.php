@@ -15,6 +15,7 @@ use App\Filament\Widgets\FollowUps;
 use App\Filament\Widgets\GuestMealRequests;
 use App\Filament\Widgets\MealRequests;
 use App\Filament\Widgets\PinReviews;
+use App\Filament\Widgets\PriceProblems;
 use App\Filament\Widgets\SmsProblems;
 use App\Models\OpsHeartbeat;
 use App\Services\Admin\DashboardData;
@@ -63,6 +64,7 @@ class Dashboard extends BaseDashboard
     public function getWidgets(): array
     {
         return [
+            PriceProblems::class, // F225: always first
             AttentionNow::class,
             CallList::class,
             CallOnboardingPending::class,

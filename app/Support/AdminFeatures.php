@@ -74,6 +74,7 @@ use App\Filament\Widgets\FollowUps;
 use App\Filament\Widgets\GuestMealRequests;
 use App\Filament\Widgets\MealRequests;
 use App\Filament\Widgets\PinReviews;
+use App\Filament\Widgets\PriceProblems;
 use App\Filament\Widgets\SmsProblems;
 use App\Filament\Widgets\TodayPlates;
 use App\Filament\Widgets\TopKitchens;
@@ -137,6 +138,7 @@ final class AdminFeatures
         CxIssueResource::class => 'cx', // F188
         FormLeadResource::class => 'cx', // F195
         CallRecordingResource::class => 'cx', // F200
+        PriceProblems::class => 'cx', // F225
         CompanyResource::class => 'customers',
         PairingsPage::class => 'customers',
         MealRequests::class => 'customers',

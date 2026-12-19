@@ -19,6 +19,7 @@ class CxIssue extends Model
         'low_review' => ['খাবার পছন্দ হয়নি', 'danger'],
         'guest' => ['অতিথির খাবার', 'info'],
         'bill_due' => ['বিলের টাকা বাকি', 'warning'], // F219
+        'price' => ['দাম সীমার বেশি — খাবার আটকে', 'danger'], // F225: dealt with first
     ];
 
     protected function casts(): array

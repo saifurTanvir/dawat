@@ -325,6 +325,7 @@ class BookingPlanner
 
             // F37: always queued: a free push goes out; the SMS only when ORDER_SMS_ENABLED.
             SendOrderSms::dispatch($order->id, OtpPurpose::OrderBooked, $code)->afterCommit();
+            self::priceIssue($order, 'দামে রাজি: '.($order->customer?->user?->name ?: 'গ্রাহক').'-এর '.$order->meal_slot->of().' বক্স বুক হয়েছে', 'আটকে থাকা বক্স এখন বুক।', open: false); // F225
 
             return $order;
         });
@@ -337,6 +338,9 @@ class BookingPlanner
         Order::where('status', OrderStatus::Asking)->where('ask_until', '<=', now())->get()
             ->each(function (Order $o) use (&$count) {
                 $this->cancel($o, 'system', 'দামের উত্তর আসেনি');
+                // F225: the meal did not go because of its price — Customer Experience deals with it first.
+                self::priceIssue($o, 'দামের কারণে খাবার যায়নি: '.($o->customer?->user?->name ?: 'গ্রাহক').'-এর আজ '.$o->meal_slot->of(),
+                    'প্লেট '.self::taka($o).', সীমা '.($o->customer ? self::limitText($o->customer) : '—').'। উত্তর আসেনি, বক্স বাতিল হয়ে প্লেট ফিডে গেছে। ফোন করুন — অন্য গৃহিণীর খাবার, অফার, বা সীমা বদলানো।');
                 $count++;
             });
 
@@ -433,7 +437,31 @@ class BookingPlanner
             default => OtpPurpose::CookOff,
         };
         SendOrderSms::dispatch($order->id, $purpose, $code)->afterCommit();
+        if ($status === OrderStatus::Asking) {
+            self::priceIssue($order, 'দাম সীমার বেশি: '.($pairing->customer->user?->name ?: 'গ্রাহক').'-এর আজ '.$slot->of().' বক্স আটকে',
+                'আজকের প্লেট '.self::taka($order).', গ্রাহকের সীমা '.self::limitText($pairing->customer).'। গ্রাহক অ্যাপে উত্তর দেননি — ফোন করে রাজি করান, অফার দিন, বা অন্য ব্যবস্থা করুন। '
+                .($order->ask_until ? Order::banglaDigits($order->ask_until->tz('Asia/Dhaka')->format('g:i')).'-এর মধ্যে উত্তর না এলে বক্স বাতিল হবে।' : ''));
+        }
 
         return $order;
+    }
+
+    /** F225 */
+    private static function priceIssue(Order $order, string $title, string $body, bool $open = true): void
+    {
+        $order->loadMissing('customer.user');
+        if ($order->customer) {
+            CxIssues::price($order->customer, $order->service_date->toDateString(), $order->meal_slot, $title, $body, $order->id, $order->kitchen_id, $open);
+        }
+    }
+
+    private static function taka(Order $order): string
+    {
+        return '৳'.Order::banglaDigits((string) intdiv(intdiv($order->totalPaisa(), max(1, (int) $order->plates)), 100));
+    }
+
+    private static function limitText(Customer $c): string
+    {
+        return $c->max_price_paisa ? '৳'.Order::banglaDigits((string) intdiv($c->max_price_paisa, 100)) : '—';
     }
 }

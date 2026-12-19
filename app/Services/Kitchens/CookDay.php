@@ -511,6 +511,11 @@ class CookDay
                 ($over ? 'দাম আপনার ঠিক করা সর্বোচ্চ ৳'.Order::banglaDigits((string) intdiv($limit, 100)).'-এর বেশি। ' : '')
                 .'খেতে না চাইলে আজ '.Cutoffs::clockOf('customer_tomorrow_until', $c).' মধ্যে অ্যাপে "খাব না" দিন — না বললে খাবার আসবে।',
                 '/regular', 'menu-'.$c->id.'-'.$date.'-'.$menu->meal_slot->value);
+            if ($over) { // F225: call before the meal is lost to its price
+                CxIssues::price($c, $date, $menu->meal_slot, 'দাম সীমার বেশি: '.($c->user?->name ?: 'গ্রাহক').'-এর কাল '.$menu->meal_slot->of(),
+                    'কালকের প্লেট ৳'.Order::banglaDigits((string) intdiv($price, 100)).', সীমা ৳'.Order::banglaDigits((string) intdiv($limit, 100))
+                    .'। গ্রাহককে জানানো হয়েছে; "খাব না" দিলে খাবার যাবে না। আজ রাতেই ফোন করুন — রাজি করান, অফার দিন বা অন্য গৃহিণী।', null, $menu->kitchen_id);
+            }
             $told++;
         }
         $menu->forceFill(['customers_told_at' => now()])->save();

@@ -4,9 +4,13 @@ namespace Tests\Feature\Regular;
 
 use App\Enums\MealSlot;
 use App\Enums\OrderStatus;
+use App\Filament\Pages\Dashboard;
+use App\Filament\Widgets\PriceProblems;
 use App\Jobs\SendOrderSms;
+use App\Models\AppNotification;
 use App\Models\Area;
 use App\Models\Customer;
+use App\Models\CxIssue;
 use App\Models\Kitchen;
 use App\Models\Offer;
 use App\Models\Order;
@@ -16,11 +20,15 @@ use App\Services\Delivery\TripFare;
 use App\Services\Money\Offers;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Otp\OtpPurpose;
+use App\Support\AdminFeatures;
 use App\Support\Roles;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Tests\Support\PairsLikeBeforeF55;
 use Tests\TestCase;
 
@@ -197,5 +205,42 @@ class PriceLimitTest extends TestCase
             'name' => 'নাসির', 'area_id' => $this->area->id, 'address' => 'বাসা ৭, রোড ২', 'meal_slots' => ['lunch'],
             'plates' => 1, 'weekdays' => [0, 1, 2, 3, 4, 5, 6], 'max_price_taka' => 200,
         ])->assertOk()->assertJsonPath('data.max_price_paisa', 20000)->assertJsonPath('data.booking_summary', 'দুপুর · ১ প্লেট · প্রতিদিন · প্লেট সর্বোচ্চ ৳২০০');
+    }
+
+    /** F225 (owner, 19 Dec): price problems go to Customer Experience and top the dashboard, not the area manager. */
+    public function test_a_price_hold_goes_to_customer_experience_first(): void
+    {
+        $role = Role::findOrCreate('Customer Experience', 'web');
+        $role->givePermissionTo(Permission::findOrCreate(AdminFeatures::PREFIX.'cx', 'web'));
+        $cx = User::factory()->create();
+        $cx->assignRole($role);
+        $c = $this->regular(180);
+        $this->postAt(200);
+        $order = Order::first();
+
+        $issue = CxIssue::where('kind', 'price')->firstOrFail();
+        $this->assertSame([$c->id, $order->id, 'open'], [$issue->customer_id, $issue->order_id, $issue->status]);
+        $this->assertTrue(AppNotification::where('user_id', $cx->id)->where('title', 'like', 'দাম সীমার বেশি%')->exists());
+        $this->assertFalse(AppNotification::where('user_id', $this->shahidar->id)->where('title', 'like', 'দাম বেশি%')->exists());
+
+        // the top of the dashboard, with a button to book once the customer says yes
+        $this->actingAs($cx);
+        Livewire::test(PriceProblems::class)->assertCanSeeTableRecords([$issue])
+            ->callTableAction('yes', $issue);
+        $this->assertSame(OrderStatus::Booked, $order->fresh()->status);
+        $this->assertSame('handled', $issue->fresh()->status);
+        $this->assertSame(PriceProblems::class, (new Dashboard)->getWidgets()[0]);
+    }
+
+    public function test_no_answer_reopens_it_as_a_meal_that_did_not_go(): void
+    {
+        $this->regular(180);
+        $this->postAt(200);
+        $this->travel(46)->minutes();
+        app(BookingPlanner::class)->expireAsks();
+
+        $issue = CxIssue::where('kind', 'price')->sole();
+        $this->assertSame('open', $issue->status);
+        $this->assertStringStartsWith('দামের কারণে খাবার যায়নি', $issue->title);
     }
 }

@@ -2,6 +2,8 @@
 
 namespace App\Services\Cx;
 
+use App\Enums\MealSlot;
+use App\Models\Customer;
 use App\Models\CxIssue;
 use App\Models\MealChoice;
 use App\Models\User;
@@ -47,6 +49,28 @@ class CxIssues
             'meal_choice_id' => $choice->id, 'customer_id' => $choice->customer_id, 'kitchen_id' => $choice->kitchen_id,
             'service_date' => $choice->service_date, 'meal_slot' => $choice->meal_slot,
         ]);
+    }
+
+    /**
+     * F225 (owner, 19 Dec): a meal held up by its price — over the customer's limit — goes to Customer
+     * Experience (no longer the area manager) and sits at the top of the dashboard until dealt with.
+     * One issue per customer, day and meal; a later step (no answer, said yes) updates it.
+     */
+    public static function price(Customer $customer, string $date, MealSlot $slot, string $title, string $body, ?int $orderId = null, ?int $kitchenId = null, bool $open = true): CxIssue
+    {
+        $issue = CxIssue::where('kind', 'price')->where('customer_id', $customer->id)->whereDate('service_date', $date)->where('meal_slot', $slot->value)->first();
+        $fields = ['title' => mb_substr($title, 0, 160), 'body' => $body] + array_filter(['order_id' => $orderId, 'kitchen_id' => $kitchenId]);
+        if (! $issue) {
+            return self::raise('price', $title, $body, $fields + ['customer_id' => $customer->id, 'service_date' => $date, 'meal_slot' => $slot->value], $open);
+        }
+        $issue->forceFill($fields + ($open
+            ? ['status' => 'open', 'handled_at' => null, 'handled_by' => null, 'alerted_at' => null]
+            : ['status' => 'handled', 'handled_at' => now(), 'note' => $issue->note ?: 'গ্রাহক দামে রাজি হয়েছেন']))->save();
+        if ($open) {
+            self::tell($issue->title, $body, 'cx-'.$issue->id);
+        }
+
+        return $issue;
     }
 
     public static function handle(CxIssue $issue, User $by, ?string $note): void

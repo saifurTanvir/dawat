@@ -54,7 +54,7 @@ class OrderPushes
                 OtpPurpose::OrderBooked => $o->post_id && ! $o->isOneOff()
                     ? null
                     : Push::toUser($o->shahidar_id, "নতুন বক্স {$box} · {$slot}", "{$o->kitchen->display_name} থেকে {$first}-এর জন্য {$plates} প্লেট।", '/shahidar', "order-{$o->id}"),
-                OtpPurpose::PriceAsk => Push::toUser($o->shahidar_id, "দাম বেশি: {$first}-কে জিজ্ঞেস করুন", "{$title} · বক্স {$box}। উত্তর না এলে প্লেট ফিডে চলে যাবে।", '/shahidar', "order-{$o->id}"),
+                // F225: a price question is Customer Experience's now (raised in BookingPlanner), not the area manager's.
                 default => null,
             };
         }
