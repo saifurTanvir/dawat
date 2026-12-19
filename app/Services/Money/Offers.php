@@ -31,8 +31,10 @@ final class Offers
 
         // The customer's part is fixed once the box is paid or on a bill.
         if ($order->paid_at === null && $order->bill_id === null) {
-            $off = $offer ? (int) $order->food_paisa * $offer->food_pct / 100 + max(0, (int) $order->delivery_fee_paisa) * $offer->delivery_pct / 100 : 0;
-            $order->offer_paisa = -min((int) $order->food_paisa + max(0, (int) $order->delivery_fee_paisa), (int) round($off / 100) * 100);
+            // A price cap is per plate: the box's whole price is held at cap × plates.
+            $plates = max(1, (int) $order->plates);
+            $order->offer_paisa = $offer ? -$offer->offPerPlate((int) $order->food_paisa, (int) $order->delivery_fee_paisa,
+                (int) $order->box_customer_paisa, $plates, (int) $order->receiver_paisa) : 0;
         }
         // The cook's part only while her fee is being worked out (not after she is paid).
         // F213: an offer given to the cook for some days wins over the meal's own offer for this part.
@@ -180,14 +182,10 @@ final class Offers
     }
 
     /** F217: what an offer given to a customer for that day lets off a plate (food + delivery), in whole taka. */
-    public static function customerOffOn(Customer $customer, string $date, int $foodPaisa, int $deliveryPaisa): int
+    public static function customerOffOn(Customer $customer, string $date, int $foodPaisa, int $deliveryPaisa, int $boxPaisa = 0): int
     {
         $offer = OfferGrant::runningOn($date)->where('customer_id', $customer->id)->with('offer')->latest('id')->first()?->offer;
-        if (! $offer) {
-            return 0;
-        }
-        $off = $foodPaisa * $offer->food_pct / 100 + max(0, $deliveryPaisa) * $offer->delivery_pct / 100;
 
-        return min($foodPaisa + max(0, $deliveryPaisa), (int) round($off / 100) * 100);
+        return $offer ? $offer->offPerPlate($foodPaisa, $deliveryPaisa, $boxPaisa) : 0;
     }
 }

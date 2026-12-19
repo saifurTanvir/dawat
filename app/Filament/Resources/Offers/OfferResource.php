@@ -48,6 +48,10 @@ class OfferResource extends Resource
             Section::make('গ্রাহকের ছাড়')->columns(2)->schema([
                 $pct('food_pct', 'খাবারের দামে ছাড়', '৫০ = অর্ধেক দাম। গৃহিণী তবু পুরো দাম পাবেন — বাকিটা দাওয়াত দেবে।'),
                 $pct('delivery_pct', 'ডেলিভারি চার্জে ছাড়', '১০০ = ডেলিভারি ফ্রি। রাইডার আর অপারেশন হেড তবু পুরো ভাড়ার হিসাবে পাবেন।'),
+                TextInput::make('cap_plate_paisa')->label('প্লেটপ্রতি সর্বোচ্চ দাম')->numeric()->integer()->minValue(1)->prefix('৳')->columnSpanFull()
+                    ->formatStateUsing(fn ($state) => $state ? intdiv((int) $state, 100) : null)
+                    ->dehydrateStateUsing(fn ($state) => filled($state) ? (int) $state * 100 : null)
+                    ->helperText('যেমন ১২০: খাবার + ডেলিভারি + বক্স মিলিয়ে দাম যা-ই হোক, গ্রাহক প্লেটপ্রতি ৳১২০-এর বেশি দেবেন না — বাকিটা দাওয়াত দেবে। গৃহিণী আর রাইডার পুরো টাকাই পাবেন। দাম এর কম হলে কোনো ছাড় হবে না।'),
             ]),
             Section::make('গৃহিণীর ছাড়')->schema([
                 $pct('cook_fee_pct', 'দাওয়াতের ফিতে ছাড়', '১০০ = এই বক্সে গৃহিণীর কাছ থেকে দাওয়াতের ফি (যেমন ৳১৫) নেওয়া হবে না।'),

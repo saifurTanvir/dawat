@@ -56,11 +56,11 @@ class OfferActions
             ->schema(fn ($record) => [
                 Select::make('offer_id')->label('অফার')->required()->native(false)
                     ->options(Offer::where('active', true)->orderByDesc('id')->get()
-                        ->filter(fn (Offer $o) => $record instanceof Kitchen ? $o->cook_fee_pct > 0 : ($o->food_pct > 0 || $o->delivery_pct > 0))
+                        ->filter(fn (Offer $o) => $record instanceof Kitchen ? $o->cook_fee_pct > 0 : $o->forCustomer())
                         ->mapWithKeys(fn (Offer $o) => [$o->id => $o->name.' — '.$o->summary()])->all())
                     ->helperText($record instanceof Kitchen
                         ? 'গৃহিণীর জন্য শুধু "দাওয়াতের ফিতে ছাড়" কাজে লাগে — তাঁর সব বক্সে, যে গ্রাহকেরই হোক।'
-                        : 'গ্রাহকের জন্য খাবার আর ডেলিভারির ছাড় — এই দিনগুলোর সব বেলার বক্সে।'),
+                        : 'গ্রাহকের জন্য খাবার আর ডেলিভারির ছাড় বা প্লেটের সর্বোচ্চ দাম — এই দিনগুলোর সব বেলার বক্সে। গ্রাহকের "প্লেট সর্বোচ্চ" দামের সঙ্গে মেলানোর সময়ও অফারের পরের দাম ধরা হয়, তাই বক্স আটকে থাকে না।'),
                 DatePicker::make('from')->label('কবে থেকে')->default(now('Asia/Dhaka')->toDateString())->required()->native(false),
                 TextInput::make('days')->label('কত দিন')->numeric()->integer()->minValue(1)->maxValue(366)->default(7)->required()->suffix('দিন')
                     ->helperText('৭ = এক সপ্তাহ, ৩০ = এক মাস। এর মধ্যে পরে যে বক্স তৈরি হবে সেগুলোতেও নিজে থেকে বসবে।'),
