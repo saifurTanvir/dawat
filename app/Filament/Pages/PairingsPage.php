@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Enums\MealSlot;
+use App\Filament\Actions\TempCookActions;
 use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Resources\Customers\CustomerResource;
 use App\Filament\Support\Links;
@@ -342,7 +343,8 @@ class PairingsPage extends Page implements HasTable
                 $customer,
                 TextColumn::make('pairing.kitchen.display_name')->label('গৃহিণী')->weight('semibold')->visibleFrom('md')
                     ->searchable(query: fn (Builder $q, string $search) => $q->orWhereHas('pairings', fn ($p) => $p->whereNull('ended_at')->whereHas('kitchen', fn ($k) => $k->where('display_name', 'like', "%{$search}%"))))
-                    ->description(fn (Customer $c) => collect([$c->pairing?->kitchen?->user?->phone, $c->pairing?->kitchen?->area?->name])->filter()->implode(' · '))
+                    ->description(fn (Customer $c) => new HtmlString(e(collect([$c->pairing?->kitchen?->user?->phone, $c->pairing?->kitchen?->area?->name])->filter()->implode(' · '))
+                        .(($t = TempCookActions::open($c)) ? '<br><span style="color:#b45309">'.e($t->line()).'</span>' : '')))
                     ->url(fn (Customer $c) => Links::kitchen($c->pairing?->kitchen_id)),
                 TextColumn::make('pairing.shahidar.name')->label('এলাকা ম্যানেজার')->placeholder('—')->visibleFrom('md')
                     ->description(fn (Customer $c) => $c->pairing?->shahidar?->phone)
@@ -362,6 +364,7 @@ class PairingsPage extends Page implements HasTable
                 ])->label('কল')->icon(Heroicon::OutlinedPhone)->color('success')->button(),
                 self::cookDetailsAction(),
                 CustomerResource::pairAction(),
+                ActionGroup::make([TempCookActions::plan(), TempCookActions::end()])->label('অস্থায়ী')->icon(Heroicon::OutlinedArrowsRightLeft)->color('warning')->button(), // owner, 20 Dec
             ])
             ->toolbarActions([self::bulkMeals()]);
     }

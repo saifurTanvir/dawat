@@ -9,6 +9,7 @@ use App\Filament\Actions\OfferActions;
 use App\Filament\Actions\PersonalCutoffsAction;
 use App\Filament\Actions\RemarkActions;
 use App\Filament\Actions\RemovalActions;
+use App\Filament\Actions\TempCookActions;
 use App\Filament\Actions\ViewAsAction;
 use App\Filament\Resources\Customers\CustomerResource;
 use Filament\Resources\Pages\ViewRecord;
@@ -28,6 +29,8 @@ class ViewCustomer extends ViewRecord
             PersonalCutoffsAction::make(), // F177
             RemarkActions::add(fn ($record) => $record->user),
             CustomerResource::pairAction(),
+            TempCookActions::plan(), // owner, 20 Dec
+            TempCookActions::end(),
             CustomerResource::pinAction(),
             CloneActions::customer(), // F155
             CustomerResource::bookNowAction(),
