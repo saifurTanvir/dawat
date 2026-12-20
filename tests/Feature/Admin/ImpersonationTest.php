@@ -10,6 +10,7 @@ use App\Models\Customer;
 use App\Models\Impersonation;
 use App\Models\ImpersonationAction;
 use App\Models\Kitchen;
+use App\Models\MealChoice;
 use App\Models\Pairing;
 use App\Models\User;
 use App\Services\Admin\Impersonate;
@@ -59,6 +60,33 @@ class ImpersonationTest extends TestCase
         $this->assertTrue(Impersonate::canOpen($this->shahidar, $this->kitchen->user));
         $this->assertFalse(Impersonate::canOpen($this->shahidar, $this->customer->user));
         $this->assertFalse(Impersonate::canOpen($this->shahidar, Kitchen::factory()->approved()->create()->user));
+    }
+
+    /** Owner (21 Dec): a team member who is also an area manager — opened as an area manager only, without their admin powers. */
+    public function test_a_team_member_who_is_an_area_manager_opens_as_an_area_manager_only(): void
+    {
+        $boss = User::factory()->admin()->create(['name' => 'সাইফুর']);
+        $boss->assignRole(Roles::SHAHIDAR);
+        $boss->forceFill(['all_areas' => true])->save();
+        $this->assertTrue(Impersonate::canOpen($this->admin, $boss, 'shahidar'));
+        $this->assertFalse(Impersonate::canOpen($this->admin, $boss));             // not as himself
+        $this->assertFalse(Impersonate::canOpen($this->admin, $boss, 'customer'));
+        $this->assertFalse(Impersonate::canOpen($boss, $boss, 'shahidar'));
+        $this->assertFalse(Impersonate::canOpen($this->shahidar, $boss, 'shahidar'));
+        $this->assertFalse(Impersonate::canOpen($this->admin, User::factory()->admin()->create(), 'shahidar')); // not an area manager
+
+        $token = $this->claim(app(Impersonate::class)->start($this->admin, $boss, 'shahidar'));
+        $this->withToken($token)->getJson('/api/v1/me')->assertOk()->assertJsonPath('data.roles', ['shahidar']);
+        $this->withToken($token)->getJson('/api/v1/shahidar/today')->assertOk();
+        // a customer not his: an admin could change their day, an area manager cannot
+        $other = Customer::factory()->create();
+        $this->withToken($token)->postJson("/api/v1/shahidar/customers/{$other->id}/override", ['day' => 'tomorrow', 'meal_slot' => 'lunch', 'taking' => false, 'reason' => 'পরীক্ষা'])
+            ->assertNotFound(); // as for any area manager it is not his
+        $this->assertNull(MealChoice::where('customer_id', $other->id)->first());
+        // his own login is untouched afterwards
+        User::actFully();
+        $this->assertTrue($boss->fresh()->hasRole(Roles::ADMIN));
+        $this->assertTrue($boss->fresh()->isTeam());
     }
 
     public function test_the_person_is_told_the_link_works_once_and_changes_are_logged(): void
