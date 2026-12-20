@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\ImpersonationAction;
+use App\Models\User;
 use App\Services\Admin\Impersonate;
 use Closure;
 use Illuminate\Http\Request;
@@ -19,9 +20,17 @@ class TrackImpersonation
 
     public function handle(Request $request, Closure $next): Response
     {
+        User::actFully(); // nothing carried over from an earlier request in this process
         $imp = Impersonate::current($request->user());
         if (! $imp) {
             return $next($request);
+        }
+        // Owner (21 Dec): a team member opened as an area manager acts as one only.
+        $token = $request->user()->currentAccessToken();
+        foreach ((array) ($token->abilities ?? []) as $ability) {
+            if (str_starts_with((string) $ability, 'only:')) {
+                User::actOnlyAs($request->user()->id, [substr($ability, 5)]);
+            }
         }
         if (! $imp->isLive()) {
             return response()->json(['message' => 'অন্যের অ্যাপ দেখার সময় শেষ। নিজের অ্যাকাউন্টে ফিরে যান।', 'impersonation_ended' => true], 401);

@@ -23,7 +23,7 @@ final class ViewAsAction
             ->label($as)
             ->icon(Heroicon::OutlinedEye)
             ->color('gray')
-            ->visible(fn ($record) => ($u = $userOf($record)) && Impersonate::canOpen(auth()->user(), $u))
+            ->visible(fn ($record) => ($u = $userOf($record)) && Impersonate::canOpen(auth()->user(), $u, $mode))
             ->requiresConfirmation()
             ->modalHeading(fn ($record) => ($userOf($record)?->name ?: $userOf($record)?->phone).'-এর অ্যাপ খুলবেন?')
             ->modalDescription('নতুন ট্যাবে তাঁর অ্যাপ তাঁর মতো করে খুলবে, ৩০ মিনিটের জন্য। কাজও করতে পারবেন — প্রতিটা কাজ খাতায় থাকবে, আর তিনি নোটিফিকেশন পাবেন যে দাওয়াত টিম তাঁর অ্যাপ খুলেছে। শেষে উপরের লাল পট্টিতে "ফিরে যান" চাপুন।')

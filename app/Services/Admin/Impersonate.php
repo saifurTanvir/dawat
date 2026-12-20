@@ -21,10 +21,18 @@ class Impersonate
 {
     public const MINUTES = 30;
 
-    public static function canOpen(User $actor, User $target): bool
+    /**
+     * Owner (21 Dec): a team member (admin/staff) is never opened as themselves — but one who is
+     * also an area manager may be opened by an admin as an area manager only ($mode 'shahidar'):
+     * that session's token carries no admin or staff powers (see User::actOnlyAs).
+     */
+    public static function canOpen(User $actor, User $target, ?string $mode = null): bool
     {
-        if ($actor->id === $target->id || $target->isTeam() || $target->isBlocked()) {
+        if ($actor->id === $target->id || $target->isBlocked()) {
             return false;
+        }
+        if ($target->isTeam()) {
+            return $mode === 'shahidar' && $target->isShahidar() && $actor->hasRole(Roles::ADMIN);
         }
         if ($actor->hasRole(Roles::ADMIN)) {
             return true;
@@ -43,7 +51,7 @@ class Impersonate
      */
     public function start(User $actor, User $target, ?string $mode = null): string
     {
-        if (! self::canOpen($actor, $target)) {
+        if (! self::canOpen($actor, $target, $mode)) {
             throw ValidationException::withMessages(['target' => 'এই মানুষের অ্যাপ আপনি খুলতে পারবেন না।']);
         }
         $code = Str::random(40);
@@ -51,6 +59,7 @@ class Impersonate
             'actor_id' => $actor->id,
             'target_id' => $target->id,
             'actor_role' => $actor->hasRole(Roles::ADMIN) ? 'admin' : 'shahidar',
+            'only_role' => $target->isTeam() ? Roles::SHAHIDAR : null,
             'claim_hash' => hash('sha256', $code),
             'ends_at' => now()->addMinutes(self::MINUTES),
         ]);
@@ -63,10 +72,11 @@ class Impersonate
     {
         return DB::transaction(function () use ($code) {
             $imp = Impersonation::where('claim_hash', hash('sha256', $code))->lockForUpdate()->first();
-            if (! $imp || $imp->claimed_at || ! $imp->isLive() || ! self::canOpen($imp->actor, $imp->target)) {
+            if (! $imp || $imp->claimed_at || ! $imp->isLive() || ! self::canOpen($imp->actor, $imp->target, $imp->only_role)) {
                 return null;
             }
-            $token = $imp->target->createToken('impersonation:'.$imp->id, ['*'], $imp->ends_at);
+            // A team member's session is that of an area manager only — no admin or staff powers.
+            $token = $imp->target->createToken('impersonation:'.$imp->id, $imp->only_role ? ['only:'.$imp->only_role] : ['*'], $imp->ends_at);
             $imp->forceFill(['claimed_at' => now(), 'token_id' => $token->accessToken->id])->save();
 
             Push::toUser($imp->target_id, $imp->actorLabel().' আপনার অ্যাপ খুলেছেন',

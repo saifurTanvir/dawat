@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Collection;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
@@ -27,7 +28,87 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable implements FilamentUser, HasName
 {
     /** @use HasFactory<UserFactory> */
-    use HasApiTokens, HasFactory, HasRoles, Notifiable;
+    use HasApiTokens, HasFactory, Notifiable;
+
+    use HasRoles {
+        hasRole as private spatieHasRole;
+        hasAnyRole as private spatieHasAnyRole;
+        hasAllRoles as private spatieHasAllRoles;
+        getRoleNames as private spatieGetRoleNames;
+        hasPermissionTo as private spatieHasPermissionTo;
+    }
+
+    /**
+     * Owner (21 Dec): while a team member is viewed as an area manager, their account acts with
+     * these roles only — user id => role names (set per request by TrackImpersonation).
+     *
+     * @var array<int, list<string>>
+     */
+    private static array $onlyRoles = [];
+
+    public static function actOnlyAs(int $userId, array $roles): void
+    {
+        self::$onlyRoles[$userId] = $roles;
+    }
+
+    public static function actFully(): void
+    {
+        self::$onlyRoles = [];
+    }
+
+    /** @return ?list<string> */
+    private function limitedRoles(): ?array
+    {
+        return $this->id ? (self::$onlyRoles[$this->id] ?? null) : null;
+    }
+
+    private function namesOf($roles): array
+    {
+        return collect(is_iterable($roles) ? $roles : (is_string($roles) && str_contains($roles, '|') ? explode('|', $roles) : [$roles]))
+            ->map(fn ($r) => is_object($r) ? ($r->name ?? (string) $r) : (string) $r)->all();
+    }
+
+    public function hasRole($roles, ?string $guard = null): bool
+    {
+        if (($only = $this->limitedRoles()) !== null) {
+            return (bool) array_intersect($this->namesOf($roles), $only) && $this->spatieHasRole($roles, $guard);
+        }
+
+        return $this->spatieHasRole($roles, $guard);
+    }
+
+    public function hasAnyRole(...$roles): bool
+    {
+        if (($only = $this->limitedRoles()) !== null) {
+            $names = array_values(array_intersect(collect($roles)->flatten()->flatMap(fn ($r) => $this->namesOf($r))->all(), $only));
+
+            return $names !== [] && $this->spatieHasAnyRole($names);
+        }
+
+        return $this->spatieHasAnyRole(...$roles);
+    }
+
+    public function hasAllRoles($roles, ?string $guard = null): bool
+    {
+        if (($only = $this->limitedRoles()) !== null && array_diff($this->namesOf($roles), $only)) {
+            return false;
+        }
+
+        return $this->spatieHasAllRoles($roles, $guard);
+    }
+
+    public function getRoleNames(): Collection
+    {
+        $names = $this->spatieGetRoleNames();
+        $only = $this->limitedRoles();
+
+        return $only === null ? $names : $names->intersect($only)->values();
+    }
+
+    public function hasPermissionTo($permission, ?string $guardName = null): bool
+    {
+        return $this->limitedRoles() === null && $this->spatieHasPermissionTo($permission, $guardName);
+    }
 
     /** Roles are always checked against the web guard, whichever guard authenticated the request. */
     protected string $guard_name = 'web';
@@ -201,6 +282,10 @@ class User extends Authenticatable implements FilamentUser, HasName
     /** F69: has a staff role an admin made (any role beyond admin, cook, buyer, shahidar). */
     public function isStaff(): bool
     {
+        if ($this->limitedRoles() !== null) {
+            return false;
+        }
+
         return $this->roles->contains(fn ($role) => ! in_array($role->name, Roles::all(), true));
     }
 
