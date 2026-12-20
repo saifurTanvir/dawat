@@ -22,16 +22,20 @@ use App\Filament\Support\PhoneField;
 use App\Filament\Tables\PhoneColumn;
 use App\Models\Area;
 use App\Models\User;
+use App\Services\Geo\LaunchZones;
 use App\Support\ContactHours;
 use App\Support\Roles;
 use BackedEnum;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Infolists\Components\ViewEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -67,15 +71,36 @@ class ShahidarResource extends Resource
         return parent::getEloquentQuery()->role(Roles::SHAHIDAR);
     }
 
-    public static function areasField(): Select
+    /**
+     * Owner (20 Dec): "সব এলাকা" (every area, also ones added later), or areas picked one by one —
+     * with a whole zone added in one go.
+     *
+     * @return array<int, mixed>
+     */
+    public static function areaFields(string $areasField = 'shahidarAreas'): array
     {
-        return Select::make('shahidarAreas')
-            ->label('কোন এলাকায় কাজ করবেন')
-            ->relationship('shahidarAreas', 'name')
-            ->getSearchResultsUsing(EnglishSearch::selectResults(...))
-            ->multiple()
-            ->preload()
-            ->required();
+        $areas = $areasField === 'shahidarAreas'
+            ? Select::make('shahidarAreas')->relationship('shahidarAreas', 'name')->preload()
+            : Select::make($areasField)->options(fn () => Area::active()->orderBy('sort_order')->pluck('name', 'id'));
+
+        return [
+            Toggle::make('all_areas')->label('সব এলাকায় কাজ করেন')->live()
+                ->helperText('চালু করলে সব এলাকা — পরে নতুন এলাকা যোগ হলে সেটাও। এলাকার নিজের ম্যানেজার থাকলে নতুন জুটি আর বক্সে তাঁর নাম আগে আসে; ইনি ব্যাকআপ।'),
+            Select::make('zone_pick')->label('পুরো জোন যোগ করুন')->multiple()->dehydrated(false)->live()
+                ->options(fn () => collect(LaunchZones::GROUPS)->keys()->values()->all())
+                ->helperText('জোন বাছলে তার সব এলাকা নিচের ঘরে যোগ হবে; চাইলে পরে এক-দুটো বাদ দিন।')
+                ->afterStateUpdated(function ($state, Set $set, Get $get) use ($areasField) {
+                    $ids = collect($state ?? [])->flatMap(fn ($k) => LaunchZones::areaIds((int) $k));
+                    $set($areasField, collect($get($areasField) ?? [])->merge($ids)->map(fn ($id) => (string) $id)->unique()->values()->all());
+                    $set('zone_pick', []);
+                })
+                ->hidden(fn (Get $get) => (bool) $get('all_areas')),
+            $areas->label('কোন এলাকায় কাজ করবেন')
+                ->getSearchResultsUsing(EnglishSearch::selectResults(...))
+                ->multiple()
+                ->required(fn (Get $get) => ! $get('all_areas'))
+                ->hidden(fn (Get $get) => (bool) $get('all_areas')),
+        ];
     }
 
     public static function createForm(): array
@@ -84,9 +109,7 @@ class ShahidarResource extends Resource
             PhoneField::make()
                 ->helperText('এই নম্বর দিয়ে OTP-তে লগইন করবেন। আগে থেকে অ্যাকাউন্ট থাকলে সেটাতেই এলাকা ম্যানেজার রোল যোগ হবে।'),
             TextInput::make('name')->label('নাম')->required()->maxLength(60),
-            Select::make('area_ids')->label('কোন এলাকায় কাজ করবেন')
-                ->options(fn () => Area::active()->orderBy('sort_order')->pluck('name', 'id'))
-                ->multiple()->required(),
+            ...self::areaFields('area_ids'),
         ];
     }
 
@@ -94,7 +117,8 @@ class ShahidarResource extends Resource
     public static function createShahidar(array $data): User
     {
         $user = app(EnsurePerson::class)($data['phone'], $data['name'], Roles::SHAHIDAR);
-        $user->shahidarAreas()->sync($data['area_ids']);
+        $user->forceFill(['all_areas' => (bool) ($data['all_areas'] ?? false)])->save();
+        $user->shahidarAreas()->sync($data['area_ids'] ?? []);
 
         return $user;
     }
@@ -103,7 +127,7 @@ class ShahidarResource extends Resource
     {
         return $schema->components([
             TextInput::make('name')->label('নাম')->required()->maxLength(60),
-            self::areasField(),
+            ...self::areaFields(),
         ]);
     }
 
@@ -116,7 +140,7 @@ class ShahidarResource extends Resource
                 TextEntry::make('name')->label('নাম'),
                 TextEntry::make('phone')->label('ফোন')->copyable(),
                 TextEntry::make('status')->label('অবস্থা')->badge(),
-                TextEntry::make('shahidarAreas.name')->label('এলাকা')->badge()->color('success'),
+                TextEntry::make('areas_label')->label('এলাকা')->state(fn (User $record) => $record->all_areas ? ['সব এলাকা'] : $record->shahidarAreas->pluck('name')->all())->badge()->color('success'),
                 TextEntry::make('call_now')->label('কল করা যাবে?')->state(fn (User $record) => ContactHours::adminLine($record))->columnSpan(2),
             ]),
         ]);
@@ -145,7 +169,7 @@ class ShahidarResource extends Resource
             ->columns([
                 TextColumn::make('name')->label('নাম')->searchable()->weight('semibold'),
                 PhoneColumn::make('phone'),
-                TextColumn::make('shahidarAreas.name')->label('এলাকা')->badge()->color('success'),
+                TextColumn::make('areas_label')->label('এলাকা')->state(fn (User $record) => $record->all_areas ? ['সব এলাকা'] : $record->shahidarAreas->pluck('name')->all())->badge()->color('success'),
                 TextColumn::make('status')->label('অবস্থা')->badge(),
                 // F63
                 RemarkActions::column(),

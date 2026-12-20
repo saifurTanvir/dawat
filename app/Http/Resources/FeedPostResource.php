@@ -29,7 +29,7 @@ class FeedPostResource extends JsonResource
         }
         $seen = request()->attributes->get('dawat.shahidar_areas', []);
         if (! array_key_exists($areaId, $seen)) {
-            $seen[$areaId] = User::role(Roles::SHAHIDAR)->whereHas('shahidarAreas', fn ($q) => $q->whereKey($areaId))->exists();
+            $seen[$areaId] = User::role(Roles::SHAHIDAR)->servesArea($areaId)->exists();
             request()->attributes->set('dawat.shahidar_areas', $seen);
         }
 

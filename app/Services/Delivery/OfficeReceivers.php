@@ -28,7 +28,7 @@ class OfficeReceivers
     {
         return $by->hasRole(Roles::ADMIN)
             || $drop->orders()->where('shahidar_id', $by->id)->exists()
-            || ($by->isShahidar() && $drop->company && $by->shahidarAreas()->whereKey($drop->company->area_id)->exists());
+            || ($by->isShahidar() && $drop->company && $by->servesArea($drop->company->area_id));
     }
 
     /**
@@ -77,7 +77,7 @@ class OfficeReceivers
         if (OfficeTrips::moving($drop)) {
             throw ValidationException::withMessages(['shahidar_id' => 'এই ট্রিপ রওনা হয়ে গেছে, এখন বদলানো যাবে না।']);
         }
-        if (! $rider->isShahidar() || ! $rider->shahidarAreas()->whereKey($drop->company?->area_id)->exists()) {
+        if (! $rider->isShahidar() || ! $rider->servesArea($drop->company?->area_id)) {
             throw ValidationException::withMessages(['shahidar_id' => 'উনি এই এলাকার ডেলিভারি ম্যান নন।']);
         }
 
@@ -92,7 +92,7 @@ class OfficeReceivers
     /** Delivery men of the office's area, for the "অন্য রাইডার" list. @return list<array{id: int, name: string}> */
     public static function riders(OfficeDrop $drop): array
     {
-        return User::role(Roles::SHAHIDAR)->whereHas('shahidarAreas', fn ($q) => $q->whereKey($drop->company?->area_id))
-            ->orderBy('name')->get(['id', 'name'])->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name])->all();
+        return User::role(Roles::SHAHIDAR)->servesArea($drop->company?->area_id)
+            ->orderBy('all_areas')->orderBy('name')->get(['id', 'name'])->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name])->all();
     }
 }

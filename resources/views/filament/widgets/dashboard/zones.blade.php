@@ -59,6 +59,9 @@
             @empty
                 <div style="opacity: .7">এখনো কোনো জোনে গৃহিণী বা গ্রাহক নেই।</div>
             @endforelse
+            @if ($allAreas->isNotEmpty())
+                <div style="font-size: .85rem; opacity: .85">সব জোনের ম্যানেজার ({{ $bn($allAreas->count()) }} জন, ওপরের জোনগুলোতে গোনা হয়নি): {{ $allAreas->implode(', ') }}</div>
+            @endif
         </div>
     </x-filament::section>
 </x-filament-widgets::widget>

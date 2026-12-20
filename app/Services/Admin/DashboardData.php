@@ -190,7 +190,8 @@ class DashboardData
     public function managerQuery(string $list, ?int $zone, string $date, ?int $area = null): Builder
     {
         $areas = $this->scopeAreas($zone, $area);
-        $q = User::role(Roles::SHAHIDAR)->when($areas !== null, fn ($q) => $q->whereHas('shahidarAreas', fn ($a) => $a->whereIn('areas.id', $areas)));
+        $q = User::role(Roles::SHAHIDAR)->when($areas !== null, fn ($q) => $q->where(fn ($q) => $q->where('all_areas', true) // owner, 20 Dec
+            ->orWhereHas('shahidarAreas', fn ($a) => $a->whereIn('areas.id', $areas))));
 
         return match ($list) {
             'managers_today' => $q->whereIn('id', $this->orders($zone, $date)->whereNotNull('shahidar_id')->select('shahidar_id')),
@@ -410,7 +411,8 @@ class DashboardData
 
         $cooks = Kitchen::where('status', KitchenStatus::Approved)->get(['id', 'area_id', 'daily_plates', 'user_id']);
         $customers = Customer::where('status', CustomerStatus::Active)->pluck('area_id', 'id');
-        $managers = User::role(Roles::SHAHIDAR)->with('shahidarAreas:id')->get(['id']);
+        // Owner (20 Dec): an all-areas manager is not counted in every zone — he has his own line.
+        $managers = User::role(Roles::SHAHIDAR)->where('all_areas', false)->with('shahidarAreas:id')->get(['id']);
         $orders = Order::whereDate('service_date', $date)->with('kitchen:id,area_id')->get(['id', 'kitchen_id', 'status']);
         $planner = app(BookingPlanner::class);
         $boxesTomorrow = [];
@@ -539,7 +541,7 @@ class DashboardData
         }
 
         foreach (app(Settlements::class)->shahidarCash() as $row) {
-            if ($row['cash'] >= self::CASH_ALERT_PAISA && ($areas === null || $row['shahidar']->shahidarAreas()->whereIn('areas.id', $areas)->exists())) {
+            if ($row['cash'] >= self::CASH_ALERT_PAISA && ($areas === null || $row['shahidar']->all_areas || $row['shahidar']->shahidarAreas()->whereIn('areas.id', $areas)->exists())) {
                 $items[] = ['kind' => 'cash', 'title' => $row['shahidar']->name.'-এর হাতে ৳'.Order::banglaDigits(number_format(intdiv($row['cash'], 100))),
                     'detail' => 'দাওয়াতকে বুঝিয়ে দেওয়ার কথা বলুন।', 'url' => rescue(fn () => Money::getUrl(), null, false)];
             }

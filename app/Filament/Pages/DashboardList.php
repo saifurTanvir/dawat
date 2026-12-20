@@ -201,7 +201,7 @@ class DashboardList extends Page implements HasTable
                 TextColumn::make('name')->label('এলাকা ম্যানেজার')->weight('semibold')->searchable()
                     ->description(fn (User $u) => $u->phone)
                     ->url(fn (User $u) => Links::shahidar($u->id)),
-                TextColumn::make('areas')->label('এলাকা')->state(fn (User $u) => $u->shahidarAreas->pluck('name')->implode(', '))->wrap(),
+                TextColumn::make('areas')->label('এলাকা')->state(fn (User $u) => $u->areasLabel())->wrap(),
                 TextColumn::make('today')->label($this->day === 'yesterday' ? 'গতকাল বক্স' : 'আজ বক্স')
                     ->state(fn (User $u) => Order::banglaDigits((string) Order::where('shahidar_id', $u->id)->whereDate('service_date', $this->date())->whereNotIn('status', ['cancelled', 'failed'])->count())),
                 TextColumn::make('cash')->label('হাতে টাকা')

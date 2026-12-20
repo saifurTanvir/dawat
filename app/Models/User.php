@@ -11,6 +11,7 @@ use Filament\Models\Contracts\HasName;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -21,7 +22,7 @@ use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['name', 'phone', 'phone_verified_at', 'email', 'password', 'status', 'call_from', 'call_to', 'contact_prefer', 'campaign', 'intake_note', 'people_import_id'])]
+#[Fillable(['name', 'phone', 'phone_verified_at', 'email', 'password', 'status', 'call_from', 'call_to', 'contact_prefer', 'campaign', 'intake_note', 'people_import_id', 'all_areas'])]
 #[Hidden(['password', 'remember_token', 'contacts_token'])]
 class User extends Authenticatable implements FilamentUser, HasName
 {
@@ -39,6 +40,7 @@ class User extends Authenticatable implements FilamentUser, HasName
             'password' => 'hashed',
             'status' => UserStatus::class,
             'order_blocked_until' => 'datetime',
+            'all_areas' => 'boolean',
         ];
     }
 
@@ -85,6 +87,29 @@ class User extends Authenticatable implements FilamentUser, HasName
     public function shahidarAreas(): BelongsToMany
     {
         return $this->belongsToMany(Area::class, 'area_shahidar')->withTimestamps();
+    }
+
+    /**
+     * Owner (20 Dec): area managers who work in this area — its own, and those set to "সব এলাকা".
+     * Use with ->orderBy('all_areas') when one is picked, so the area's own come first (the
+     * all-areas manager is the backup).
+     */
+    public function scopeServesArea(Builder $query, ?int $areaId): void
+    {
+        $query->where(fn ($q) => $q->where('all_areas', true)
+            ->when($areaId, fn ($q) => $q->orWhereHas('shahidarAreas', fn ($a) => $a->whereKey($areaId))));
+    }
+
+    /** Owner (20 Dec): whether this area manager works in that area ("সব এলাকা" works everywhere). */
+    public function servesArea(?int $areaId): bool
+    {
+        return $this->all_areas || ($areaId && $this->shahidarAreas()->whereKey($areaId)->exists());
+    }
+
+    /** "সব এলাকা", or the areas by name. */
+    public function areasLabel(): string
+    {
+        return $this->all_areas ? 'সব এলাকা' : $this->shahidarAreas->pluck('name')->implode(', ');
     }
 
     /** F51: times someone else opened this person's app. */
