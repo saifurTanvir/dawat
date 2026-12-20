@@ -22,19 +22,23 @@ use Illuminate\Validation\ValidationException;
  */
 class PairCustomer
 {
-    public function __invoke(Customer $customer, Kitchen $kitchen, User $shahidar, User $by, ?string $reason = null, array $suggestion = []): Pairing
+    /** $returning: back to the cook a temporary pair came from (owner, 20 Dec) — her plate is hers, room or not. */
+    public function __invoke(Customer $customer, Kitchen $kitchen, User $shahidar, User $by, ?string $reason = null, array $suggestion = [], bool $returning = false, bool $bookToday = true): Pairing
     {
-        $pairing = $this->pair($customer, $kitchen, $shahidar, $by, $reason, $suggestion);
+        $pairing = $this->pair($customer, $kitchen, $shahidar, $by, $reason, $suggestion, $returning);
 
-        // F45: if the cook has already posted today, the customer gets a box from it now.
-        app(BookingPlanner::class)->bookLate($customer);
+        // F45: if the cook has already posted today, the customer gets a box from it now
+        // (not when a temporary pair switches the afternoon before its first day).
+        if ($bookToday) {
+            app(BookingPlanner::class)->bookLate($customer);
+        }
 
         return $pairing;
     }
 
-    private function pair(Customer $customer, Kitchen $kitchen, User $shahidar, User $by, ?string $reason, array $suggestion): Pairing
+    private function pair(Customer $customer, Kitchen $kitchen, User $shahidar, User $by, ?string $reason, array $suggestion, bool $returning = false): Pairing
     {
-        return DB::transaction(function () use ($customer, $kitchen, $shahidar, $by, $reason, $suggestion) {
+        return DB::transaction(function () use ($customer, $kitchen, $shahidar, $by, $reason, $suggestion, $returning) {
             // Lock the cook so two admins cannot fill the last slot at once.
             $kitchen = Kitchen::whereKey($kitchen->id)->lockForUpdate()->firstOrFail();
             $customer = Customer::whereKey($customer->id)->lockForUpdate()->firstOrFail();
@@ -49,7 +53,7 @@ class PairCustomer
             $sameCook = $current && $current->kitchen_id === $kitchen->id;
             // F129: only up to the plates a day set for her (default 1). The kitchen row is locked
             // above, so two admins cannot both fill her last plate.
-            if (! $sameCook && ! $kitchen->isFreeForRegular($customer)) {
+            if (! $sameCook && ! $returning && ! $kitchen->isFreeForRegular($customer)) {
                 $bn = fn (int $n) => Order::banglaDigits((string) $n);
                 $booked = $kitchen->bookedPlates($customer);
                 throw ValidationException::withMessages(['kitchen_id' => "এই গৃহিণী প্রতি বেলায় {$bn($kitchen->platesPerDay())} প্লেট দেন, এর মধ্যে {$bn($booked)} প্লেট আগে থেকেই নিয়মিত গ্রাহকদের জন্য বুক করা। এই গ্রাহকের {$bn(max(1, (int) $customer->plates))} প্লেট লাগে — জায়গা নেই। দরকার হলে রান্নাঘরে \"দিনে কত প্লেট\" বাড়িয়ে নিন।"]);
