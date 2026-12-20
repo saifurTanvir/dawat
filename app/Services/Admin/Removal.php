@@ -56,10 +56,10 @@ class Removal
     /** A stopped customer wants food again: back to "waiting" for a pairing. */
     public function restart(Customer $customer): void
     {
-        $customer->forceFill(['status' => CustomerStatus::Waiting])->save();
+        $customer->forceFill(['status' => CustomerStatus::Waiting, 'declined_at' => null])->save();
     }
 
-    private function cancelUpcoming(Builder $orders, string $reason): int
+    public function cancelUpcoming(Builder $orders, string $reason): int
     {
         $n = 0;
         foreach ((clone $orders)->whereIn('status', [OrderStatus::Booked, OrderStatus::Asking])

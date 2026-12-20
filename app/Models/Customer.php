@@ -58,6 +58,7 @@ class Customer extends Model
             'pay_weekday' => 'integer',
             'pay_monthday' => 'integer',
             'location' => AsGeoPoint::class,
+            'declined_at' => 'datetime', // owner, 21 Dec: "খাবার নেবেন না"
         ];
     }
 

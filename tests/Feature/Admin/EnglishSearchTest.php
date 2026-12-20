@@ -58,7 +58,7 @@ class EnglishSearchTest extends TestCase
         $other = Customer::factory()->create();
         $other->user->update(['name' => 'সালমা']);
 
-        Livewire::test(ListCustomers::class)
+        Livewire::test(ListCustomers::class)->set('activeTab', 'all') // owner, 21 Dec: the list opens on paired customers
             ->searchTable('rahima begum')
             ->assertCanSeeTableRecords([$rahima])
             ->assertCanNotSeeTableRecords([$other]);

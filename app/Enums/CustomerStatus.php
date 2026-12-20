@@ -19,7 +19,7 @@ enum CustomerStatus: string implements HasColor, HasLabel
         return match ($this) {
             self::Waiting => 'জুটির অপেক্ষায়',
             self::Active => 'চালু',
-            self::Stopped => 'বন্ধ',
+            self::Stopped => 'খাবার নেবেন না', // owner, 21 Dec (was "বন্ধ")
         };
     }
 

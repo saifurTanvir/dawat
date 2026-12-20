@@ -53,7 +53,7 @@
         <div class="dz-stat"><span class="muted">গৃহিণী আছে এমন জোন</span><b>{{ $bn($totals['zones_with_cooks']) }}</b></div>
         <div class="dz-stat"><span class="muted">৩+ গৃহিণী (কর্পোরেটের জন্য তৈরি)</span><b>{{ $bn($totals['zones_ready']) }}</b></div>
         <div class="dz-stat"><span class="muted">গৃহিণী (অনুমোদিত / অপেক্ষায়)</span><b><a class="dz-link" href="{{ \App\Filament\Resources\Kitchens\KitchenResource::getUrl('index', ['filters' => ['status' => ['value' => 'approved']]]) }}">{{ $bn($totals['cooks']) }}</a> / <a class="dz-link" href="{{ \App\Filament\Resources\Kitchens\KitchenResource::getUrl('index', ['filters' => ['status' => ['value' => 'pending']]]) }}">{{ $bn($totals['pending']) }}</a></b></div>
-        <a class="dz-stat" href="{{ \App\Filament\Resources\Customers\CustomerResource::getUrl('index', ['filters' => ['current' => ['isActive' => true]]]) }}"><span class="muted">গ্রাহক</span><b>{{ $bn($totals['customers']) }}</b></a>
+        <a class="dz-stat" href="{{ \App\Filament\Resources\Customers\CustomerResource::getUrl('index', ['activeTab' => 'all', 'filters' => ['current' => ['isActive' => true]]]) }}"><span class="muted">গ্রাহক</span><b>{{ $bn($totals['customers']) }}</b></a>
         <a class="dz-stat" href="{{ \App\Filament\Resources\Shahidars\ShahidarResource::getUrl('index') }}"><span class="muted">এলাকা ম্যানেজার</span><b>{{ $bn($totals['shahidars']) }}</b></a>
     </div>
 
