@@ -88,6 +88,7 @@ final class CloneActions
             }))
             ->fillForm(fn (User $record) => [
                 'name' => $record->name,
+                'all_areas' => (bool) $record->all_areas,
                 'area_ids' => $record->shahidarAreas()->pluck('areas.id')->all(),
             ])
             ->action(function (array $data, $livewire) {

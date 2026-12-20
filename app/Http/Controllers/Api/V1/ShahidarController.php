@@ -306,7 +306,7 @@ class ShahidarController extends Controller
     {
         return $kitchen->shahidar_id === $me->id
             || Pairing::open()->where('kitchen_id', $kitchen->id)->where('shahidar_id', $me->id)->exists()
-            || ($kitchen->area_id && $me->shahidarAreas()->whereKey($kitchen->area_id)->exists());
+            || ($kitchen->area_id && $me->servesArea($kitchen->area_id));
     }
 
     /**

@@ -128,7 +128,9 @@ class DawatContacts
             $notes[] = 'গ্রাহক: '.$u->customer->status->label();
             $notes[] = CustomerResource::getUrl('view', ['record' => $u->customer->id]);
         }
-        if ($u->shahidarAreas->isNotEmpty()) {
+        if ($u->all_areas) {
+            $areas[] = 'সব এলাকা';
+        } elseif ($u->shahidarAreas->isNotEmpty()) {
             $areas = array_merge($areas, $u->shahidarAreas->pluck('name')->all());
         }
 

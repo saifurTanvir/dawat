@@ -78,9 +78,10 @@ class PairingSuggester
     public function shahidars(Customer $customer): Collection
     {
         return User::role(Roles::SHAHIDAR)
-            ->whereHas('shahidarAreas', fn ($query) => $query->whereKey($customer->area_id))
+            ->servesArea($customer->area_id)
             ->withCount(['shahidarPairings as load' => fn ($query) => $query->whereNull('ended_at')])
-            ->orderBy('load')->orderBy('name')
+            // Owner (20 Dec): the area's own managers first; an all-areas manager is the backup.
+            ->orderBy('all_areas')->orderBy('load')->orderBy('name')
             ->get();
     }
 

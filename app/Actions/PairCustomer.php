@@ -43,7 +43,7 @@ class PairCustomer
             if (! $kitchen->isApproved()) {
                 throw ValidationException::withMessages(['kitchen_id' => 'এই রান্নাঘর এখন অনুমোদিত নয়।']);
             }
-            if (! $shahidar->isShahidar() || ! $shahidar->shahidarAreas()->whereKey($customer->area_id)->exists()) {
+            if (! $shahidar->isShahidar() || ! $shahidar->servesArea($customer->area_id)) {
                 throw ValidationException::withMessages(['shahidar_id' => 'এই এলাকা ম্যানেজার গ্রাহকের এলাকায় কাজ করেন না।']);
             }
             $sameCook = $current && $current->kitchen_id === $kitchen->id;

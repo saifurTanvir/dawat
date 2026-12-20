@@ -72,8 +72,8 @@ class Dispatch
     /** @return array<int, string> */
     public static function ridersOf(int $areaId): array
     {
-        return User::role(Roles::SHAHIDAR)->whereHas('shahidarAreas', fn ($q) => $q->whereKey($areaId))
-            ->orderBy('name')->pluck('name', 'id')->all();
+        return User::role(Roles::SHAHIDAR)->servesArea($areaId)
+            ->orderBy('all_areas')->orderBy('name')->pluck('name', 'id')->all();
     }
 
     /** Sets (or confirms) a trip's delivery man. Returns how many boxes. */
@@ -99,7 +99,7 @@ class Dispatch
                 if (! in_array($order->status, [OrderStatus::Asking, OrderStatus::Booked], true) || $order->office_drop_id) {
                     throw ValidationException::withMessages(['rider' => 'এই বক্স রওনা হয়ে গেছে, এখন বদলানো যাবে না।']);
                 }
-                if (! $rider->isShahidar() || ! $rider->shahidarAreas()->whereKey($order->kitchen?->area_id)->exists()) {
+                if (! $rider->isShahidar() || ! $rider->servesArea($order->kitchen?->area_id)) {
                     throw ValidationException::withMessages(['rider' => 'উনি এই এলাকার ডেলিভারি ম্যান নন।']);
                 }
                 $notice = ['what' => ($order->recipient()?->name ?: 'বাসার বক্স').' · বাসা', 'slot' => $order->meal_slot,

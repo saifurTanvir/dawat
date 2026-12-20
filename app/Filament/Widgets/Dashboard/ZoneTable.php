@@ -2,7 +2,9 @@
 
 namespace App\Filament\Widgets\Dashboard;
 
+use App\Models\User;
 use App\Support\AdminFeatures;
+use App\Support\Roles;
 use Filament\Widgets\Widget;
 
 /** F149: zone by zone — people, the day's boxes, tomorrow and plates; tap a zone for its areas. */
@@ -26,6 +28,7 @@ class ZoneTable extends Widget
             $zones = array_values(array_filter($zones, fn ($z) => $z['key'] === $this->zone()));
         }
 
-        return ['day' => $this->isToday() ? null : 'yesterday', 'zones' => $zones, 'isToday' => $this->isToday(), 'open' => $this->zone() !== null];
+        return ['allAreas' => User::role(Roles::SHAHIDAR)->where('all_areas', true)->orderBy('name')->pluck('name'), // owner, 20 Dec
+            'day' => $this->isToday() ? null : 'yesterday', 'zones' => $zones, 'isToday' => $this->isToday(), 'open' => $this->zone() !== null];
     }
 }

@@ -118,7 +118,7 @@ class PlaceOrder
     public static function deliveryAvailable(Post $post): bool
     {
         return $post->kitchen?->area_id !== null
-            && User::role(Roles::SHAHIDAR)->whereHas('shahidarAreas', fn ($q) => $q->whereKey($post->kitchen->area_id))->exists();
+            && User::role(Roles::SHAHIDAR)->servesArea($post->kitchen->area_id)->exists();
     }
 
     /** The cook's regular shahidar if she has one, else the area's least busy today. */
@@ -126,16 +126,16 @@ class PlaceOrder
     {
         $areaId = $post->kitchen->area_id;
         $usual = Pairing::open()->where('kitchen_id', $post->kitchen_id)
-            ->whereHas('shahidar.shahidarAreas', fn ($q) => $q->whereKey($areaId))
+            ->whereHas('shahidar', fn ($q) => $q->servesArea($areaId))
             ->selectRaw('shahidar_id, COUNT(*) AS n')->groupBy('shahidar_id')->orderByDesc('n')->value('shahidar_id');
         if ($usual) {
             return (int) $usual;
         }
 
         return User::role(Roles::SHAHIDAR)
-            ->whereHas('shahidarAreas', fn ($q) => $q->whereKey($areaId))
+            ->servesArea($areaId)
             ->withCount(['shahidarOrders as today_count' => fn ($q) => $q->whereDate('service_date', BookingPlanner::today())->open()])
-            ->orderBy('today_count')
+            ->orderBy('all_areas')->orderBy('today_count') // owner, 20 Dec: an all-areas manager is the backup
             ->value('id');
     }
 }

@@ -7,7 +7,9 @@ use App\Enums\KitchenStatus;
 use App\Models\Area;
 use App\Models\Customer;
 use App\Models\Kitchen;
+use App\Models\User;
 use App\Support\Geo\GeoPoint;
+use App\Support\Roles;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -149,7 +151,8 @@ final class Zones
         $totals['zones_with_cooks'] = $zones->filter(fn ($z) => $z['cooks'] > 0)->count();
         $totals['zones_ready'] = $zones->filter(fn ($z) => $z['cooks'] >= 3)->count();
         $totals['zones_80'] = $zones->filter(fn ($z) => $z['plates'] >= self::PLATES_GOAL)->count();
-        $totals['shahidars'] = (int) DB::table('area_shahidar')->join('areas', 'areas.id', '=', 'area_shahidar.area_id')->where('areas.is_active', true)->distinct()->count('area_shahidar.user_id');
+        $totals['shahidars'] = DB::table('area_shahidar')->join('areas', 'areas.id', '=', 'area_shahidar.area_id')->where('areas.is_active', true)->distinct()->pluck('area_shahidar.user_id')
+            ->merge(User::role(Roles::SHAHIDAR)->where('all_areas', true)->pluck('id'))->unique()->count(); // owner, 20 Dec: সব এলাকা
 
         return ['areas' => $areas, 'totals' => $totals];
     }
