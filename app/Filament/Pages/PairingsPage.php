@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Enums\MealSlot;
 use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Resources\Customers\CustomerResource;
 use App\Filament\Support\Links;
@@ -12,12 +13,19 @@ use App\Models\Order;
 use App\Models\Pairing;
 use App\Models\User;
 use App\Services\Admin\DashboardData;
+use App\Services\Exceptions\DayOverride;
+use App\Services\Regular\MealSwitch;
 use App\Support\AdminFeatures;
 use App\Support\PhoneNumber;
 use App\Support\Roles;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Actions\BulkAction;
+use Filament\Forms\Components\Radio;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -28,7 +36,9 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Url;
 use UnitEnum;
 
@@ -179,6 +189,100 @@ class PairingsPage extends Page implements HasTable
         return Order::banglaDigits(number_format($km, 1)).' কিমি';
     }
 
+    /** Owner (20 Dec): today's and tomorrow's meals as small chips — green on, grey off, amber waiting, red cancelled. */
+    private static function mealChips(Customer $c): HtmlString
+    {
+        $tone = ['on' => '#15803d', 'done' => '#15803d', 'wait' => '#b45309', 'cancel' => '#b91c1c', 'off' => '#9ca3af'];
+        $html = '';
+        foreach (MealSwitch::DAYS as $day => $dayLabel) {
+            $chips = '';
+            foreach (MealSwitch::slots() as $slot) {
+                $st = MealSwitch::state($c, $day, $slot);
+                $chips .= '<span title="'.e($st['text']).'" style="display:inline-block;margin:1px 2px;padding:1px 7px;border-radius:99px;font-size:.75rem;border:1px solid '.$tone[$st['tone']].';color:'.$tone[$st['tone']].'">'
+                    .e($slot->label()).' '.($st['on'] ? '✓' : '✗').'</span>';
+            }
+            $html .= '<div style="white-space:nowrap"><span style="opacity:.7;font-size:.75rem">'.e($dayLabel).'</span> '.$chips.'</div>';
+        }
+
+        return new HtmlString($html);
+    }
+
+    /** Owner (20 Dec): switch a pair's meals on or off for today or tomorrow — F176's rules, from here. */
+    private static function mealsAction(): Action
+    {
+        return Action::make('meals')->label('বেলা চালু/বন্ধ')->icon(Heroicon::OutlinedAdjustmentsHorizontal)
+            ->visible(fn (Customer $c) => DayOverride::mayCustomer(auth()->user(), $c))
+            ->modalHeading(fn (Customer $c) => ($c->user?->name ?: 'গ্রাহক').' — আজ ও কালের বেলা')
+            ->modalDescription('বন্ধ করলে বুক হওয়া বক্স বাতিল হয়; চালু করলে বুকিংয়ে না থাকলেও বক্স হয় (গৃহিণীর পোস্ট ভরা থাকলে প্লেট বাড়ে)। গ্রাহক, গৃহিণী আর এলাকা ম্যানেজার জানবেন।')
+            ->fillForm(fn (Customer $c) => collect(MealSwitch::states($c))->mapWithKeys(fn ($st, $k) => [str_replace('.', '_', $k) => $st['on']])->all())
+            ->schema(fn (Customer $c) => [
+                ...collect(MealSwitch::states($c))->map(fn ($st, $k) => Toggle::make(str_replace('.', '_', $k))
+                    ->label(MealSwitch::DAYS[explode('.', $k)[0]].' '.MealSlot::from(explode('.', $k)[1])->label())
+                    ->helperText($st['text'])->disabled($st['locked']))->values()->all(),
+                TextInput::make('reason')->label('কারণ')->required()->minLength(3)->maxLength(200),
+            ])
+            ->modalSubmitActionLabel('বদলান')
+            ->action(function (Customer $c, array $data) {
+                [$done, $errors] = self::applyMeals(collect([$c]), $data, fn ($day, $slot) => $data[$day.'_'.$slot->value] ?? null);
+                self::mealsNotice($done, $errors);
+            });
+    }
+
+    /**
+     * @param  Collection<int, Customer>  $customers
+     * @return array{0: int, 1: list<string>}
+     */
+    private static function applyMeals(Collection $customers, array $data, \Closure $wanted): array
+    {
+        $done = 0;
+        $errors = [];
+        foreach ($customers as $c) {
+            foreach (MealSwitch::DAYS as $day => $dayLabel) {
+                foreach (MealSwitch::slots() as $slot) {
+                    $on = $wanted($day, $slot);
+                    if ($on === null) {
+                        continue;
+                    }
+                    try {
+                        $done += (int) app(MealSwitch::class)->set($c, $day, $slot, (bool) $on, auth()->user(), (string) $data['reason']);
+                    } catch (ValidationException $e) {
+                        $errors[] = ($c->user?->name ?: 'গ্রাহক').' · '.$dayLabel.' '.$slot->label().': '.collect($e->errors())->flatten()->first();
+                    }
+                }
+            }
+        }
+
+        return [$done, $errors];
+    }
+
+    private static function mealsNotice(int $done, array $errors): void
+    {
+        if ($errors) {
+            Notification::make()->title(Order::banglaDigits((string) $done).'টা বদলেছে, '.Order::banglaDigits((string) count($errors)).'টা হয়নি')
+                ->body(implode("\n", $errors))->warning()->persistent()->send();
+
+            return;
+        }
+        Notification::make()->title($done ? Order::banglaDigits((string) $done).'টা বেলা বদলানো হয়েছে — সবাইকে জানানো হয়েছে' : 'কিছু বদলানোর ছিল না')->success()->send();
+    }
+
+    private static function bulkMeals(): BulkAction
+    {
+        return BulkAction::make('bulkMeals')->label('বেলা চালু/বন্ধ')->icon(Heroicon::OutlinedAdjustmentsHorizontal)
+            ->visible(fn () => (bool) auth()->user()?->hasRole(Roles::ADMIN))
+            ->schema([
+                Radio::make('day')->label('কবে')->options(MealSwitch::DAYS)->default('today')->inline()->required(),
+                Radio::make('slot')->label('কোন বেলা')->options(collect(MealSwitch::slots())->mapWithKeys(fn (MealSlot $s) => [$s->value => $s->label()])->all())->inline()->required(),
+                Radio::make('on')->label('কী করবেন')->options(['off' => 'বন্ধ', 'on' => 'চালু'])->default('off')->inline()->required(),
+                TextInput::make('reason')->label('কারণ')->required()->minLength(3)->maxLength(200),
+            ])
+            ->deselectRecordsAfterCompletion()
+            ->action(function (Collection $records, array $data) {
+                [$done, $errors] = self::applyMeals($records, $data, fn ($day, MealSlot $slot) => $day === $data['day'] && $slot->value === $data['slot'] ? $data['on'] === 'on' : null);
+                self::mealsNotice($done, $errors);
+            });
+    }
+
     public function table(Table $table): Table
     {
         $paired = $this->tab !== 'unpaired';
@@ -244,6 +348,8 @@ class PairingsPage extends Page implements HasTable
                     ->description(fn (Customer $c) => $c->pairing?->shahidar?->phone)
                     ->url(fn (Customer $c) => Links::shahidar($c->pairing?->shahidar_id)),
                 $meals,
+                TextColumn::make('meals_now')->label('আজ / কাল')->state(fn (Customer $c) => self::mealChips($c))->html()
+                    ->action(self::mealsAction()),
                 TextColumn::make('distance')->label('দূরত্ব')->visibleFrom('md')->state(fn (Customer $c) => self::distance($c))->placeholder('—'),
                 TextColumn::make('pairing.started_at')->label('জুটি কবে থেকে')
                     ->formatStateUsing(fn ($state) => $state ? Order::banglaDigits($state->timezone('Asia/Dhaka')->format('j')).' '.DashboardData::monthName($state).' '.Order::banglaDigits($state->timezone('Asia/Dhaka')->format('Y')) : null),
@@ -256,6 +362,7 @@ class PairingsPage extends Page implements HasTable
                 ])->label('কল')->icon(Heroicon::OutlinedPhone)->color('success')->button(),
                 self::cookDetailsAction(),
                 CustomerResource::pairAction(),
-            ]);
+            ])
+            ->toolbarActions([self::bulkMeals()]);
     }
 }
