@@ -17,6 +17,7 @@ use App\Filament\RelationManagers\CustomerReviewsRelationManager;
 use App\Filament\Resources\Bills\BillResource;
 use App\Filament\Resources\Customers\Pages\ListCustomers;
 use App\Filament\Resources\Customers\Pages\ViewCustomer;
+use App\Filament\Support\DeclineFields;
 use App\Filament\Support\FeatureGate;
 use App\Filament\Support\LocationField;
 use App\Filament\Support\PhoneField;
@@ -28,10 +29,12 @@ use App\Models\Company;
 use App\Models\Customer;
 use App\Models\Kitchen;
 use App\Models\Order;
+use App\Models\Remark;
 use App\Models\User;
 use App\Services\Orders\Billing;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Otp\LoginHelp;
+use App\Services\Regular\Declines;
 use App\Services\Regular\PairingSuggester;
 use App\Support\ContactHours;
 use App\Support\Geo\Geocoder;
@@ -65,6 +68,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -348,17 +352,27 @@ class CustomerResource extends Resource
         );
     }
 
+    /** The person's nearest open follow-up day, for sorting. */
+    public static function nextFollowUpQuery(): \Illuminate\Database\Query\Builder
+    {
+        return Remark::query()->selectRaw('min(follow_up_on)')->whereColumn('remarks.user_id', 'customers.user_id')
+            ->whereNotNull('follow_up_on')->whereNull('done_at')->toBase();
+    }
+
+    /** Owner (21 Dec): "খাবার নেবেন না" — why, and when to reach them again (was "নিয়মিত খাবার বন্ধ"). */
     public static function stopAction(): Action
     {
         return Action::make('stop')
-            ->label('নিয়মিত খাবার বন্ধ')
+            ->label('খাবার নেবেন না')
             ->icon(Heroicon::OutlinedNoSymbol)
             ->color('danger')
             ->visible(fn (Customer $record) => $record->status !== CustomerStatus::Stopped)
-            ->schema([Textarea::make('reason')->label('কারণ')->required()->maxLength(300)])
+            ->modalHeading(fn (Customer $record) => ($record->user?->name ?: 'গ্রাহক').' — খাবার নেবেন না')
+            ->modalDescription('জুটি থাকলে খুলে যাবে। ইনি "খাবার নেবেন না" তালিকায় যাবেন; আবার যোগাযোগের দিন এলে "আজকের ফলো-আপ"-এ নাম আসবে।')
+            ->schema(DeclineFields::make())
             ->action(function (Customer $record, array $data) {
-                PairCustomer::stop($record, auth()->user(), $data['reason']);
-                Notification::make()->title('বন্ধ করা হয়েছে')->success()->send();
+                app(Declines::class)->decline($record, $data['decline_reason'], $data['decline_note'] ?? null, DeclineFields::followUpOn($data), auth()->user());
+                Notification::make()->title('"খাবার নেবেন না" তালিকায় রাখা হলো')->success()->send();
             });
     }
 
@@ -505,17 +519,48 @@ class CustomerResource extends Resource
                 TextColumn::make('booking')->label('বুকিং')->state(fn (Customer $record) => $record->bookingSummary())->wrap(),
                 TextColumn::make('billing')->label('টাকা')->badge()->color('gray')->formatStateUsing(fn (?string $state) => Customer::BILLING_LABELS[$state] ?? '—'),
                 TextColumn::make('created_at')->label('যোগ')->since()->sortable(),
+                // Owner (21 Dec): why they said no, and when to reach them again.
+                TextColumn::make('decline_reason')->label('কেন মানা')->placeholder('—')->wrap()
+                    ->formatStateUsing(fn (?string $state, Customer $record) => Declines::label($state).($record->decline_note ? ' — '.$record->decline_note : ''))
+                    ->description(fn (Customer $record) => $record->declined_at ? $record->declined_at->timezone('Asia/Dhaka')->format('j M Y').' বলেছেন' : null)
+                    ->visible(fn ($livewire) => in_array($livewire->activeTab ?? null, ['declined', 'followup', 'all'], true)),
+                TextColumn::make('next_follow_up')->label('আবার যোগাযোগ')->placeholder('—')
+                    ->state(fn (Customer $record) => $record->user?->remarks()->open()->min('follow_up_on'))
+                    ->formatStateUsing(fn ($state) => $state ? Carbon::parse($state)->format('j M Y') : null)
+                    ->color(fn ($state) => $state && $state <= BookingPlanner::today() ? 'danger' : null)
+                    ->visible(fn ($livewire) => in_array($livewire->activeTab ?? null, ['declined', 'followup', 'waiting', 'all'], true)),
                 // F63
                 RemarkActions::column('user.latestRemark'),
             ])
             ->filters([
                 SelectFilter::make('status')->label('অবস্থা')->options(CustomerStatus::class),
                 // F130: what the zones page counts as its customers.
-                Filter::make('current')->label('বন্ধ করেননি এমন')
+                Filter::make('current')->label('"খাবার নেবেন না" বাদে')
                     ->query(fn ($query) => $query->where('status', '!=', CustomerStatus::Stopped)),
                 SelectFilter::make('area_id')->label('এলাকা')->relationship('area', 'name'),
                 SelectFilter::make('company_id')->label('অফিস')->relationship('company', 'name'),
                 SelectFilter::make('billing')->label('টাকা দেন')->options(Customer::BILLING_LABELS),
+                // Owner (21 Dec)
+                SelectFilter::make('decline_reason')->label('কেন মানা')->options(Declines::REASONS),
+                SelectFilter::make('follow_up')->label('ফলো-আপের দিন')
+                    ->options(['due' => 'আজ বা আগে', 'week' => 'এই ৭ দিনে', 'month' => 'এই মাসে', 'later' => 'পরে'])
+                    ->query(function (Builder $query, array $data) {
+                        $today = BookingPlanner::today();
+                        $range = match ($data['value'] ?? null) {
+                            'due' => [null, $today],
+                            'week' => [$today, Carbon::parse($today)->addDays(7)->toDateString()],
+                            'month' => [$today, Carbon::parse($today)->endOfMonth()->toDateString()],
+                            'later' => [Carbon::parse($today)->addMonth()->toDateString(), null],
+                            default => false,
+                        };
+                        if ($range === false) {
+                            return $query;
+                        }
+
+                        return $query->whereHas('user.remarks', fn (Builder $r) => $r->open()
+                            ->when($range[0], fn ($r) => $r->whereDate('follow_up_on', '>=', $range[0]))
+                            ->when($range[1], fn ($r) => $r->whereDate('follow_up_on', '<=', $range[1])));
+                    }),
             ])
             ->recordActions([
                 ViewAction::make(),

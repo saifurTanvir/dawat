@@ -6,11 +6,14 @@ use App\Enums\CustomerStatus;
 use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Resources\Customers\CustomerResource;
 use App\Filament\Resources\FormLeads\Pages\ManageFormLeads;
+use App\Filament\Support\DeclineFields;
 use App\Filament\Support\FeatureGate;
+use App\Models\Area;
 use App\Models\Customer;
 use App\Models\FormLead;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\Regular\Declines;
 use App\Support\AdminFeatures;
 use App\Support\PhoneNumber;
 use App\Support\WhatsApp;
@@ -22,6 +25,9 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -121,15 +127,34 @@ class FormLeadResource extends Resource
                     ->url(fn (FormLead $l) => 'tel:'.$l->phone),
                 Action::make('update')->label('কী হলো')->icon(Heroicon::OutlinedPencilSquare)->color('primary')
                     ->fillForm(fn (FormLead $l) => ['status' => $l->status === 'new' ? 'called' : $l->status, 'follow_up_on' => $l->follow_up_on, 'note' => $l->note])
-                    ->schema([
-                        Select::make('status')->label('অবস্থা')->required()
-                            ->options(collect(FormLead::STATUSES)->except('new')->map(fn ($s) => $s[0])->all()),
-                        DatePicker::make('follow_up_on')->label('আবার কবে ফোন')->native(false)->displayFormat('j M Y'),
+                    ->schema(fn (FormLead $l) => [
+                        Select::make('status')->label('অবস্থা')->required()->live()
+                            ->options(collect(FormLead::STATUSES)->except('new')->map(fn ($s) => $s[0])->all())
+                            ->afterStateUpdated(fn ($state, Set $set) => in_array($state, self::NO, true)
+                                ? [$set('decline_reason', $state === 'outside' ? 'outside' : null), $set('when', Declines::defaultWhen($state === 'outside' ? 'outside' : null))] : null),
+                        DatePicker::make('follow_up_on')->label('আবার কবে ফোন')->native(false)->displayFormat('j M Y')
+                            ->hidden(fn (Get $get) => in_array($get('status'), self::NO, true)),
                         Textarea::make('note')->label('কী কথা হলো')->maxLength(500)->rows(3)
                             ->placeholder('যেমন: রবিবার থেকে চান, অফিসের আরও ৩ জন আগ্রহী; মাছ খান না'),
+                        // Owner (21 Dec): a no leaves the leads for the customers' "খাবার নেবেন না" list.
+                        Section::make('খাবার নেবেন না')->description('লিডটা এই তালিকা থেকে সরে গ্রাহকদের "খাবার নেবেন না" ট্যাবে যাবে; আবার যোগাযোগের দিন এলে "আজকের ফলো-আপ"-এ নাম আসবে।')
+                            ->visible(fn (Get $get) => in_array($get('status'), self::NO, true) && filled($l->phone) && ! $l->is_test)
+                            ->schema([
+                                ...DeclineFields::make(),
+                                Select::make('area_id')->label('এলাকা')->options(fn () => Area::active()->orderBy('name')->pluck('name', 'id'))->searchable()
+                                    ->default($l->guessAreaId())->required(fn (Get $get) => in_array($get('status'), self::NO, true)),
+                            ]),
                     ])
                     ->modalSubmitActionLabel('রাখুন')
                     ->action(function (FormLead $record, array $data) {
+                        if (in_array($data['status'], self::NO, true) && filled($record->phone) && ! $record->is_test) {
+                            $customer = app(Declines::class)->fromLead($record, $data['decline_reason'] ?? ($data['status'] === 'outside' ? 'outside' : 'other'),
+                                $data['decline_note'] ?? $data['note'] ?? null, DeclineFields::followUpOn($data), auth()->user(), (int) $data['area_id']);
+                            $record->forceFill(['note' => $data['note'] ?? $record->note])->save();
+                            Notification::make()->title($customer?->status === CustomerStatus::Stopped ? 'রাখা হলো — "খাবার নেবেন না" তালিকায় গেছেন' : 'রাখা হলো — ইনি আগে থেকেই গ্রাহক')->success()->send();
+
+                            return;
+                        }
                         $record->forceFill([
                             'status' => $data['status'],
                             'follow_up_on' => $data['follow_up_on'] ?? null,
@@ -155,6 +180,9 @@ class FormLeadResource extends Resource
                 ]),
             ]);
     }
+
+    /** Statuses that mean no (owner, 21 Dec). */
+    private const NO = ['not_interested', 'outside'];
 
     /**
      * F198 (owner, 15 Dec): a lead who agreed becomes a customer in one go — the customer form opens

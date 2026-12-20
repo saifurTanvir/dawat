@@ -21,7 +21,7 @@ class CustomerNoDaysTest extends TestCase
         $area = Area::factory()->create(['is_active' => true, 'for_customers' => true]);
         $c = Customer::factory()->create(['area_id' => $area->id, 'weekdays' => [0, 1, 2, 3, 4], 'meal_slots' => ['lunch'], 'address' => 'বাসা ৫']);
 
-        Livewire::test(ListCustomers::class)
+        Livewire::test(ListCustomers::class)->set('activeTab', 'all') // owner, 21 Dec: the list opens on paired customers
             ->callTableAction('edit', $c, ['weekdays' => []])
             ->assertHasNoTableActionErrors();
 

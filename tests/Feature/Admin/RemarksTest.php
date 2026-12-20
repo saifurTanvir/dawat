@@ -62,7 +62,7 @@ class RemarksTest extends TestCase
     public function test_remarks_on_customers_and_shahidars_and_the_history_shows(): void
     {
         $customer = Customer::factory()->create();
-        Livewire::test(ListCustomers::class)
+        Livewire::test(ListCustomers::class)->set('activeTab', 'all') // owner, 21 Dec: the list opens on paired customers
             ->callTableAction('remark', $customer, ['body' => 'দুপুরে ফোন ধরেন না'])
             ->assertHasNoTableActionErrors();
         $this->assertSame($customer->user_id, Remark::sole()->user_id);
