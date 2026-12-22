@@ -24,7 +24,12 @@ class AdminMenuTest extends TestCase
 
         foreach ($menus as $c) {
             $this->assertArrayHasKey($c, AdminMenu::items(), "$c has no place in App\\Support\\AdminMenu");
-            $this->assertArrayHasKey($c::getNavigationGroup(), AdminMenu::GROUPS, $c);
+            if (filled($c::getCluster())) { // a tab of one menu (owner, 22 Dec): the menu has the group
+                $this->assertArrayHasKey($c::getCluster(), AdminMenu::items(), $c);
+                $this->assertNull($c::getNavigationGroup(), $c);
+            } else {
+                $this->assertArrayHasKey($c::getNavigationGroup(), AdminMenu::GROUPS, $c);
+            }
             $this->assertNotEmpty(AdminMenu::about($c));
         }
         $this->assertSame('অ্যাকাউন্টস', Money::getNavigationGroup());

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\MealIngredients;
 
+use App\Filament\Clusters\Prices;
 use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Resources\MealIngredients\Pages\ManageMealIngredients;
 use App\Filament\Support\FeatureGate;
@@ -34,6 +35,8 @@ class MealIngredientResource extends Resource
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedShoppingCart;
 
     protected static string|UnitEnum|null $navigationGroup = 'সেটিংস';
+
+    protected static ?string $cluster = Prices::class; // owner, 22 Dec: a tab of "খাবারের দাম"
 
     protected static ?string $modelLabel = 'বাজারদর';
 

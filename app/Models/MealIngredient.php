@@ -11,6 +11,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['name', 'unit', 'price_paisa', 'kind', 'sort_order', 'is_active'])]
 class MealIngredient extends Model
 {
+    /** Owner (22 Dec): the cooks' price list follows market prices and dishes. */
+    protected static function booted(): void
+    {
+        static::saved(fn () => PriceGuide::refreshPrices());
+        static::deleted(fn () => PriceGuide::refreshPrices());
+    }
+
     public const UNITS = ['kg' => 'কেজি', 'litre' => 'লিটার', 'dozen' => 'ডজন', 'piece' => 'পিস'];
 
     public const KINDS = ['rice' => 'চাল', 'oil' => 'তেল', 'other' => 'অন্যান্য'];

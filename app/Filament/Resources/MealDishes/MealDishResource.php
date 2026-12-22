@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\MealDishes;
 
 use App\Filament\Actions\CloneAction;
+use App\Filament\Clusters\Prices;
 use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Resources\MealDishes\Pages\ManageMealDishes;
 use App\Filament\Support\FeatureGate;
@@ -38,6 +39,8 @@ class MealDishResource extends Resource
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedSquares2x2;
 
     protected static string|UnitEnum|null $navigationGroup = 'সেটিংস';
+
+    protected static ?string $cluster = Prices::class; // owner, 22 Dec: a tab of "খাবারের দাম"
 
     protected static ?string $modelLabel = 'খাবার (দাম হিসাব)';
 

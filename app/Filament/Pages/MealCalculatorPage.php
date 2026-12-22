@@ -2,14 +2,15 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Clusters\Prices;
 use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Support\FeatureGate;
 use App\Models\AppSetting;
 use App\Models\Kitchen;
 use App\Models\MealDish;
+use App\Models\PriceGuide;
 use App\Services\Money\MealCalculator;
 use BackedEnum;
-use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -37,6 +38,8 @@ class MealCalculatorPage extends Page
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCalculator;
 
     protected static string|UnitEnum|null $navigationGroup = 'সেটিংস';
+
+    protected static ?string $cluster = Prices::class; // owner, 22 Dec: a tab of "খাবারের দাম"
 
     protected static ?string $navigationLabel = 'খাবারের দাম হিসাব';
 
@@ -110,17 +113,8 @@ class MealCalculatorPage extends Page
             'round_to' => (int) $s['round_to'],
             'oil_id' => (int) $s['oil_id'],
         ], auth()->user());
-        Notification::make()->title('হিসাবের নিয়ম রাখা হয়েছে')->body('গৃহিণীর অ্যাপেও এখন এই নিয়মে হিসাব হবে।')->success()->send();
-    }
-
-    protected function getHeaderActions(): array
-    {
-        return [
-            Action::make('ingredients')->label('বাজারদর')->icon(Heroicon::OutlinedShoppingCart)->color('gray')
-                ->url(fn () => route('filament.admin.resources.meal-ingredients.index')),
-            Action::make('dishes')->label('খাবারের তালিকা')->icon(Heroicon::OutlinedSquares2x2)->color('gray')
-                ->url(fn () => route('filament.admin.resources.meal-dishes.index')),
-        ];
+        PriceGuide::refreshPrices(); // owner, 22 Dec: the cooks' price list follows the calculator
+        Notification::make()->title('হিসাবের নিয়ম রাখা হয়েছে')->body('গৃহিণীর অ্যাপেও এখন এই নিয়মে হিসাব হবে; সম্ভাব্য দামের তালিকাও বদলেছে।')->success()->send();
     }
 
     /** @return array<string, array<int, string>> dishes grouped "ভাত", "মূল তরকারি — মুরগি", … */

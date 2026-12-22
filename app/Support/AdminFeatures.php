@@ -114,7 +114,7 @@ final class AdminFeatures
      * F178: the only menus no role can give — who may log in and where Dawat runs.
      * A test checks that every other menu sits in PARTS.
      */
-    public const ADMIN_ONLY = [AreaResource::class, StaffResource::class, StaffRoleResource::class, ContactInfoPage::class,
+    public const ADMIN_ONLY = [PriceCalculatorPage::class, AreaResource::class, StaffResource::class, StaffRoleResource::class, ContactInfoPage::class,
         ActivityLogResource::class, StaffActivityPage::class, OfferResource::class, OfferCandidates::class]; // F201; F211 offers: admins only; F216
 
     /** Panel page/resource/widget class => feature key. */
@@ -163,7 +163,6 @@ final class AdminFeatures
         AreaManagerBoxesPage::class => 'money',
         DeliveryFeesPage::class => 'money',
         PriceGuideResource::class => 'money',
-        PriceCalculatorPage::class => 'money',
         MealCalculatorPage::class => 'money',
         MealIngredientResource::class => 'money',
         MealDishResource::class => 'money',

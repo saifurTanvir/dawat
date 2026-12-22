@@ -90,9 +90,10 @@ class PriceCalculatorTest extends TestCase
         $this->assertSame(PriceCalculator::defaults()['prices'], AppSetting::get(PriceCalculator::KEY)['prices']);
     }
 
-    public function test_it_is_part_of_money_and_closed_to_others(): void
+    /** Owner (22 Dec): an admin's helper now — admins only. */
+    public function test_it_is_for_admins_only(): void
     {
-        $this->assertSame('money', AdminFeatures::PARTS[PriceCalculatorPage::class]);
+        $this->assertContains(PriceCalculatorPage::class, AdminFeatures::ADMIN_ONLY);
 
         $cook = User::factory()->create();
         $cook->assignRole(Roles::COOK);

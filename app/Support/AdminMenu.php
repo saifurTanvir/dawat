@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Filament\Clusters;
 use App\Filament\Pages;
 use App\Filament\Resources;
 use Filament\Resources\Pages\ListRecords;
@@ -24,6 +25,7 @@ final class AdminMenu
         'রিপোর্ট' => 'কাজ কেমন চলছে, সংখ্যায়',
         'দাম ও সেটিংস' => 'দামের নিয়ম আর অ্যাপের সাধারণ সেটিং',
         'স্টাফ ও নিরাপত্তা' => 'কে অ্যাডমিনে কী দেখতে বা করতে পারেন',
+        'অ্যাডমিনের সহায়ক' => 'হিসাব-পরিকল্পনার টুল, শুধু অ্যাডমিনের জন্য', // owner, 22 Dec
     ];
 
     /** Groups that never fold. */
@@ -81,11 +83,12 @@ final class AdminMenu
             // ৭. দাম ও সেটিংস
             Pages\CookFeesPage::class => ['দাম ও সেটিংস', null, 'প্রতি বক্সে দাওয়াত গৃহিণীর কাছ থেকে কত রাখে'],
             Pages\DeliveryFeesPage::class => ['দাম ও সেটিংস', null, 'গ্রাহক ডেলিভারির জন্য কত দেবেন'],
-            Pages\MealCalculatorPage::class => ['দাম ও সেটিংস', null, 'বাজারদর ধরে একটা খাবারের খরচ আর ন্যায্য দাম বের করা'],
-            Pages\PriceCalculatorPage::class => ['দাম ও সেটিংস', 'দামের ক্যালকুলেটর', 'গৃহিণীর দাম দিলে গ্রাহক কত দেবেন আর কে কত পাবেন'],
-            Resources\MealIngredients\MealIngredientResource::class => ['দাম ও সেটিংস', null, 'চাল, ডাল, মাছ, মাংসের এখনকার দাম'],
-            Resources\MealDishes\MealDishResource::class => ['দাম ও সেটিংস', null, 'দাম হিসাবের জন্য খাবারের তালিকা আর উপকরণ'],
-            Resources\PriceGuides\PriceGuideResource::class => ['দাম ও সেটিংস', null, 'গৃহিণীরা অ্যাপে যে প্রস্তাবিত দাম দেখেন'],
+            // Owner (22 Dec): one menu with tabs (the order here is the tabs' order).
+            Clusters\Prices::class => ['দাম ও সেটিংস', 'খাবারের দাম', 'বাজারদর, খাবার আর ক্যালকুলেটর: একটা খাবারের খরচ আর ন্যায্য দাম; গৃহিণীদের সম্ভাব্য দামের তালিকা'],
+            Pages\MealCalculatorPage::class => ['দাম ও সেটিংস', 'ক্যালকুলেটর', 'বাজারদর ধরে একটা খাবারের খরচ আর ন্যায্য দাম বের করা'],
+            Resources\MealIngredients\MealIngredientResource::class => ['দাম ও সেটিংস', 'বাজারদর', 'চাল, ডাল, মাছ, মাংসের এখনকার দাম — বদলালে সব খাবারের খরচ আর সম্ভাব্য দাম নিজে থেকে বদলায়'],
+            Resources\MealDishes\MealDishResource::class => ['দাম ও সেটিংস', 'খাবার ও উপকরণ', 'কোন খাবারে কোন উপকরণ কতটুকু লাগে'],
+            Resources\PriceGuides\PriceGuideResource::class => ['দাম ও সেটিংস', 'সম্ভাব্য দামের তালিকা', 'গৃহিণীরা অ্যাপে যে প্রস্তাবিত দাম দেখেন; খাবার বেছে দিলে দাম ক্যালকুলেটর থেকে নিজে আসে'],
             Pages\CutoffsPage::class => ['দাম ও সেটিংস', null, 'কয়টার মধ্যে মেনু, বুকিং বা বাতিল করতে হবে'],
             Pages\ContactInfoPage::class => ['দাম ও সেটিংস', null, 'অ্যাপে দেখানো দাওয়াতের ফোন, ইমেইল, ঠিকানা'],
             Resources\Areas\AreaResource::class => ['দাম ও সেটিংস', null, 'কোন কোন এলাকায় দাওয়াত চলে'],
@@ -97,6 +100,8 @@ final class AdminMenu
             Resources\ActivityLogs\ActivityLogResource::class => ['স্টাফ ও নিরাপত্তা', null, 'অ্যাডমিনে কে কী বদলেছেন'],
             Pages\StaffActivityPage::class => ['স্টাফ ও নিরাপত্তা', null, 'যে স্টাফ বা গৃহিণী কয়েক দিন অ্যাপে ঢোকেননি'],
             Resources\Reports\ReportResource::class => ['স্টাফ ও নিরাপত্তা', 'রিপোর্ট (অভিযোগ)', 'অ্যাপ থেকে কারো বিরুদ্ধে আসা রিপোর্ট'],
+            // ৯. অ্যাডমিনের সহায়ক (owner, 22 Dec)
+            Pages\PriceCalculatorPage::class => ['অ্যাডমিনের সহায়ক', 'ফি-পরিকল্পনার ক্যালকুলেটর', 'দাওয়াতের ফি বা ডেলিভারি চার্জ বদলালে গ্রাহক, গৃহিণী, রাইডার আর দাওয়াত কত পাবে — শুধু হিসাব, কারো টাকা বদলায় না'],
         ];
     }
 

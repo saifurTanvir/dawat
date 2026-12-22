@@ -3,6 +3,7 @@
 namespace Tests\Feature\Money;
 
 use App\Filament\Pages\MealCalculatorPage;
+use App\Filament\Pages\PriceCalculatorPage;
 use App\Filament\Resources\MealDishes\Pages\ManageMealDishes;
 use App\Filament\Resources\MealIngredients\Pages\ManageMealIngredients;
 use App\Models\AppSetting;
@@ -10,10 +11,13 @@ use App\Models\BotFact;
 use App\Models\Kitchen;
 use App\Models\MealDish;
 use App\Models\MealIngredient;
+use App\Models\Order;
+use App\Models\PriceGuide;
 use App\Models\User;
 use App\Services\Money\CookFees;
 use App\Services\Money\DeliveryFees;
 use App\Services\Money\MealCalculator;
+use App\Support\AdminFeatures;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
@@ -125,9 +129,9 @@ class MealCalculatorTest extends TestCase
     public function test_admin_page_shows_the_plate_and_the_bot_knows_the_tab(): void
     {
         $this->actingAs(User::factory()->admin()->create());
-        $this->get('/admin/meal-calculator')->assertOk()->assertSee('খাবারের দাম হিসাব');
-        $this->get('/admin/meal-ingredients')->assertOk()->assertSee('ব্রয়লার মুরগি (জীবিত)');
-        $this->get('/admin/meal-dishes')->assertOk()->assertSee('ভাত (পাইজাম চাল)');
+        $this->get('/admin/prices/meal-calculator')->assertOk()->assertSee('খাবারের দাম হিসাব');
+        $this->get('/admin/prices/meal-ingredients')->assertOk()->assertSee('ব্রয়লার মুরগি (জীবিত)');
+        $this->get('/admin/prices/meal-dishes')->assertOk()->assertSee('ভাত (পাইজাম চাল)');
 
         Livewire::test(MealCalculatorPage::class)
             ->set('plate.dish_ids', $this->broilerPlate())
@@ -135,5 +139,32 @@ class MealCalculatorTest extends TestCase
             ->assertSee('৳১৪০');
 
         $this->assertStringContainsString('"দাম হিসাব"', BotFact::where('topic', 'দাম হিসাব (ক্যালকুলেটর)')->value('body'));
+    }
+
+    /** Owner (22 Dec): one "খাবারের দাম" menu with tabs; the cooks' price list made of dishes follows market prices. */
+    public function test_price_list_rows_made_of_dishes_follow_the_market(): void
+    {
+        $plate = $this->broilerPlate();
+        $guide = PriceGuide::create(['title' => 'ভাত, ব্রয়লার, ডাল', 'price_paisa' => 0, 'dish_ids' => $plate]);
+        $first = app(MealCalculator::class)->quote(null, $plate)['suggested']['price_paisa'];
+        $this->assertSame($first, $guide->fresh()->price_paisa);
+        $this->assertStringContainsString(Order::banglaDigits((string) intdiv($first, 100)), BotFact::where('topic', PriceGuide::BOT_TOPIC)->value('body'));
+
+        $chicken = MealIngredient::where('name', 'like', 'ব্রয়লার%')->firstOrFail();
+        $chicken->update(['price_paisa' => $chicken->price_paisa * 2]); // the market moves
+        $this->assertGreaterThan($first, $guide->fresh()->price_paisa);
+
+        $typed = PriceGuide::create(['title' => 'হাতে লেখা', 'price_paisa' => 15000]);
+        $chicken->update(['price_paisa' => 1]);
+        $this->assertSame(15000, $typed->fresh()->price_paisa); // a typed price stays as typed
+    }
+
+    public function test_one_menu_with_tabs_and_the_fee_planner_for_admins_only(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $this->get('/admin/prices/price-guides')->assertOk()->assertSee('বাজারদর')->assertSee('ক্যালকুলেটর')->assertSee('খাবার ও উপকরণ');
+        $this->get('/admin/price-calculator')->assertOk();
+        $this->assertSame('অ্যাডমিনের সহায়ক', PriceCalculatorPage::getNavigationGroup());
+        $this->assertContains(PriceCalculatorPage::class, AdminFeatures::ADMIN_ONLY);
     }
 }

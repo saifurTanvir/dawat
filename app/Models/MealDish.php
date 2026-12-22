@@ -14,6 +14,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['section', 'group', 'name', 'meal_ingredient_id', 'quantity', 'yield_percent', 'oil_ml', 'other_paisa', 'sort_order', 'is_active'])]
 class MealDish extends Model
 {
+    /** Owner (22 Dec): the cooks' price list follows market prices and dishes. */
+    protected static function booted(): void
+    {
+        static::saved(fn () => PriceGuide::refreshPrices());
+        static::deleted(fn () => PriceGuide::refreshPrices());
+    }
+
     public const SECTIONS = [
         'rice' => 'ভাত',
         'main' => 'মূল তরকারি',
