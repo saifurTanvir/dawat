@@ -5,7 +5,8 @@
 <x-filament-panels::page>
     {{-- Filament's CSS has only its own classes, so this page styles itself. --}}
     <style>
-        .meal-calc { display: grid; gap: 1.5rem; }
+        .meal-calc { display: grid; gap: 1.5rem; grid-template-columns: minmax(0, 1fr); }
+        .meal-calc > * { min-width: 0; } /* a phone: nothing wider than the screen */
         @media (min-width: 1280px) { .meal-calc { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } .meal-calc-result { position: sticky; top: 5rem; } }
         .meal-calc table { width: 100%; font-size: .875rem; border-collapse: collapse; }
         .meal-calc td { padding: .4rem 0; border-bottom: 1px solid rgb(229 231 235 / .7); }
@@ -52,9 +53,12 @@
                             <div class="big">{{ $tk($v['price_paisa']) }}</div>
                             <dl>
                                 <dt class="muted">দাওয়াতের ফি</dt><dd>− {{ $tk($v['fee_paisa']) }}</dd>
+                                @if (! empty($v['box_paisa']))
+                                    <dt class="muted">খাবারের বক্সের ভাগ</dt><dd>− {{ $tk($v['box_paisa']) }}</dd>
+                                @endif
                                 <dt class="muted">গৃহিণী পাবেন</dt><dd>{{ $tk($v['cook_paisa']) }}</dd>
                                 <dt class="muted">বাজার খরচের পর হাতে থাকে</dt><dd class="{{ $v['keep_paisa'] < 0 ? 'bad' : 'good' }}">{{ $tk($v['keep_paisa']) }}</dd>
-                                <dt class="muted">গ্রাহক দেখবেন (ডেলিভারিসহ)</dt><dd>{{ $tk($v['customer_paisa']) }}</dd>
+                                <dt class="muted">গ্রাহক দেখবেন (ডেলিভারি আর বক্সসহ)</dt><dd>{{ $tk($v['customer_paisa']) }}</dd>
                             </dl>
                         </div>
                     @endforeach

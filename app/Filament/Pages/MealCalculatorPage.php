@@ -89,7 +89,7 @@ class MealCalculatorPage extends Page
 
         return $schema->statePath('settings')->components([
             Section::make('হিসাবের নিয়ম')->collapsible()->collapsed()->columns(2)
-                ->description('প্রস্তাবিত দাম = খরচ + দাওয়াতের ফি + গৃহিণীর পরিশ্রম ও লাভ, তারপর ওপরের দিকে রাউন্ড। বাজারদর আর খাবার বদলাতে: সেটিংস → "বাজারদর" আর "দাম হিসাবের খাবার"।')
+                ->description('প্রস্তাবিত দাম = খরচ + দাওয়াতের ফি + গৃহিণীর পরিশ্রম ও লাভ, তারপর ওপরের দিকে রাউন্ড। বাজারদর আর খাবার বদলাতে: ওপরের "বাজারদর" আর "খাবার ও উপকরণ" ট্যাব।')
                 ->schema([
                     TextInput::make('profit_taka')->label('গৃহিণীর পরিশ্রম ও লাভ, প্রতি প্লেট (৳)')->numeric()->minValue(0)->maxValue(1000)->required(),
                     TextInput::make('gas_taka')->label('গ্যাস, প্রতি প্লেট (৳)')->numeric()->minValue(0)->maxValue(100)->step(0.5)->required(),
