@@ -4,6 +4,8 @@ name: Training demo (staging)
 #   ops      অপারেশন ম্যানেজার: 5 offices × 10 people, every kind of trip, nothing assigned yet
 #   cx       কাস্টমার এক্সপেরিয়েন্স: people to call, customers and cooks saying "no"
 #   delivery ডেলিভারি ম্যান: 3 trips each, set by the Operation Head with a notification
+#   journey  সব রোল একসাথে (F187): গৃহিণী, গ্রাহক, রাইডার, অপারেশন হেড, CX, টাকা — সন্ধ্যার অবস্থা (মেনু পাঠানো বাকি)
+#   journey-morning  একই সেট, রাত পার হয়ে সকাল: মেনু পোস্ট, বক্স বুক, ট্রিপ তৈরি
 # Never touches production: runs only in /var/www/dawat-staging, and the command refuses
 # unless APP_ENV is staging. The logins and office codes are in the run's summary.
 on:
@@ -12,8 +14,8 @@ on:
       scenario:
         description: which training
         type: choice
-        options: [ops, cx, delivery]
-        default: ops
+        options: [journey, journey-morning, ops, cx, delivery]
+        default: journey
 
 concurrency:
   group: staging-qa
@@ -48,12 +50,16 @@ jobs:
       - name: Fill staging
         run: |
           set -o pipefail
-          case "$SCENARIO" in ops|cx|delivery) ;; *) echo "unknown scenario"; exit 1 ;; esac
+          case "$SCENARIO" in
+            ops|cx|delivery|journey) CMD="php -d memory_limit=512M artisan demo:training $SCENARIO" ;;
+            journey-morning) CMD="php -d memory_limit=512M artisan demo:training journey && php artisan demo:training journey --night && php artisan demo:training journey --morning" ;;
+            *) echo "unknown scenario"; exit 1 ;;
+          esac
           # The server sometimes doesn't answer the first SSH knock from a runner: try again (the set wipes first, so a rerun is safe).
           for try in 1 2 3 4 5; do
             set +e
             ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" -o BatchMode=yes -o ConnectTimeout=25 "$DEPLOY_USER@$DEPLOY_HOST" \
-              "cd /var/www/dawat-staging/current && grep -q '^APP_ENV=staging' .env && php -d memory_limit=512M artisan demo:training $SCENARIO" | tee out.txt
+              "cd /var/www/dawat-staging/current && grep -q '^APP_ENV=staging' .env && $CMD" | tee out.txt
             code=${PIPESTATUS[0]}
             set -e
             [ "$code" = "255" ] || break
