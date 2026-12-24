@@ -242,6 +242,10 @@ router.beforeEach(async (to) => {
         if (to.path === '/regular') return { name: 'regular-join' };
         return { name: 'login', query: { next: to.fullPath } };
     }
+    // The delivery app for someone who is not an area manager yet: the page to apply.
+    if (FLAVOR_MODE === 'shahidar' && auth.isSignedIn && to.path.startsWith('/shahidar') && !(auth.user?.roles ?? []).includes('shahidar')) {
+        return { path: '/join/area-manager', replace: true };
+    }
     if (to.meta.guestOnly && auth.isSignedIn) {
         return { name: 'feed' };
     }
