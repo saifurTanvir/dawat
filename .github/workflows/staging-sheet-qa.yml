@@ -15,6 +15,9 @@ on:
         description: open every time window on staging first (owner, 24 Dec) so the day's work can be tested at any hour
         type: boolean
         default: true
+      box:
+        description: set staging's box price first, "paisa:cook_pct" (e.g. 1500:40), empty = leave it
+        default: ''
       only:
         description: only these case IDs (comma separated), empty = all
         default: ''
@@ -79,6 +82,7 @@ jobs:
           QA_BASE: https://staging.dawat.cloud
           QA_OUT: qa-out
           QA_ONLY: ${{ inputs.only }}
+          QA_BOX: ${{ inputs.box }}
           QA_WIDE_TIMES: ${{ inputs.wide_times && '1' || '0' }}
           STAGING_AUTH: ${{ secrets.STAGING_AUTH }}
         run: |
