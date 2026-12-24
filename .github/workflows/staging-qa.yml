@@ -1,19 +1,17 @@
 name: Staging QA
 
-# Owner (24 Dec): runs the automatable cases of the test-case sheet against staging.dawat.cloud
-# (qa/staging/qa.py, Playwright). First fills staging with the journey-morning training set unless told not to.
-# Server-side checks go over SSH to /var/www/dawat-staging only, and refuse unless APP_ENV=staging.
-# The log shows case IDs and পাস/ফেল only; details and screenshots are in the "staging-qa" artifact.
+# Owner's request (29 Nov): run the manual test sheet against staging.dawat.cloud.
+# Never touches production: the runner refuses any URL that is not staging, and every
+# server-side step runs in /var/www/dawat-staging only and refuses unless APP_ENV=staging.
 on:
   workflow_dispatch:
     inputs:
-      reset:
-        description: fill staging with the journey-morning set first
-        type: boolean
-        default: true
       only:
-        description: only these case IDs (comma separated), empty = all
-        default: ''
+        description: journeys to run (e.g. AUTH,COOK) or all
+        default: all
+      reset:
+        description: wipe the staging database first (true/false)
+        default: 'true'
 
 concurrency:
   group: staging-qa
@@ -23,13 +21,24 @@ jobs:
   qa:
     runs-on: ubuntu-24.04
     environment: production
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
       DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
       DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      STAGING_URL: ${{ vars.STAGING_URL || 'https://staging.dawat.cloud' }}
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Playwright
+        working-directory: qa/staging
+        run: |
+          npm install --no-save --no-package-lock playwright@1.57.0
+          npx playwright install --with-deps chromium
 
       - name: Configure SSH
         env:
@@ -37,49 +46,42 @@ jobs:
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
           install -m 700 -d ~/.ssh
+          # Accept the key as pasted (BEGIN … END) or as one base64 line
+          # (base64 -w0 key), which survives copying from browser terminals.
           key="$(printf '%s' "$DEPLOY_SSH_KEY" | tr -d '\r')"
           case "$key" in
             *"-----BEGIN"*) printf '%s\n' "$key" > ~/.ssh/deploy_key ;;
             *) printf '%s' "$key" | tr -d ' \n' | base64 -d > ~/.ssh/deploy_key 2>/dev/null || true ;;
           esac
           chmod 600 ~/.ssh/deploy_key
-          if [ -n "$DEPLOY_KNOWN_HOSTS" ]; then printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts; else ssh-keyscan -p "$DEPLOY_PORT" -H "$DEPLOY_HOST" > ~/.ssh/known_hosts; fi
+          if ! ssh-keygen -y -f ~/.ssh/deploy_key >/dev/null 2>&1; then
+            echo "::error::DEPLOY_SSH_KEY is not a valid private key. On the server run: base64 -w0 /root/dawat_deploy  and paste that one line as the secret."
+            exit 1
+          fi
+          if [ -n "$DEPLOY_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            echo "::warning::DEPLOY_KNOWN_HOSTS is not set; trusting the server key seen now (set it to pin the key)."
+            ssh-keyscan -p "$DEPLOY_PORT" -H "$DEPLOY_HOST" > ~/.ssh/known_hosts
+          fi
           chmod 600 ~/.ssh/known_hosts
-          echo "QA_SSH=ssh -i $HOME/.ssh/deploy_key -p $DEPLOY_PORT -o BatchMode=yes -o ConnectTimeout=25 -o ControlMaster=auto -o ControlPath=$HOME/.ssh/cm-%r@%h -o ControlPersist=20m $DEPLOY_USER@$DEPLOY_HOST" >> "$GITHUB_ENV"
 
-      - name: Fill staging (journey-morning)
-        if: inputs.reset
-        run: |
-          for try in 1 2 3 4 5; do
-            set +e
-            $QA_SSH "cd /var/www/dawat-staging/current && grep -q '^APP_ENV=staging' .env && php -d memory_limit=512M artisan demo:training journey && php artisan demo:training journey --night && php artisan demo:training journey --morning" > /dev/null
-            code=$?
-            set -e
-            [ "$code" = "255" ] || break
-            echo "SSH did not connect (try $try), waiting…"; sleep 20
-          done
-          [ "$code" = "0" ] || exit "$code"
-          echo "staging filled"
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-
-      - name: Playwright
-        run: |
-          pip install -q playwright==1.49.1
-          python -m playwright install --with-deps chromium > /dev/null
-
-      - name: Run the cases
+      - name: Run the test sheet on staging
+        working-directory: qa/staging
         env:
-          QA_BASE: https://staging.dawat.cloud
-          QA_OUT: qa-out
+          STAGING_AUTH: ${{ secrets.STAGING_AUTH }}
           QA_ONLY: ${{ inputs.only }}
-        run: python qa/staging/qa.py
+          QA_RESET: ${{ inputs.reset }}
+        run: |
+          [ -n "$STAGING_AUTH" ] || { echo "::error::STAGING_AUTH secret is missing"; exit 1; }
+          node run.mjs
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: staging-qa
-          path: qa-out/
+          path: |
+            qa/staging/qa-results.json
+            qa/staging/shots/
           retention-days: 14
