@@ -129,10 +129,15 @@ jobs:
           MESSENGER_APP_SECRET: ${{ secrets.MESSENGER_APP_SECRET }}
           MESSENGER_APP_ID: ${{ secrets.MESSENGER_APP_ID }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Store apps' notifications (F234): the JSON key Firebase gives, pasted as it is.
+          FCM_SERVICE_ACCOUNT: ${{ secrets.FCM_SERVICE_ACCOUNT }}
         run: |
           SSH="ssh -i ~/.ssh/deploy_key -p $DEPLOY_PORT -o BatchMode=yes"
           lines=""
-          for name in GOOGLE_MAPS_KEY MESSENGER_PAGE_TOKEN MESSENGER_APP_SECRET MESSENGER_APP_ID ANTHROPIC_API_KEY; do
+          if [ -n "$FCM_SERVICE_ACCOUNT" ] && [ "${FCM_SERVICE_ACCOUNT#*\{}" != "$FCM_SERVICE_ACCOUNT" ]; then
+            FCM_SERVICE_ACCOUNT="$(printf '%s' "$FCM_SERVICE_ACCOUNT" | base64 -w0)"; echo "::add-mask::$FCM_SERVICE_ACCOUNT"
+          fi
+          for name in GOOGLE_MAPS_KEY MESSENGER_PAGE_TOKEN MESSENGER_APP_SECRET MESSENGER_APP_ID ANTHROPIC_API_KEY FCM_SERVICE_ACCOUNT; do
             value="${!name}"
             if [ -n "$value" ]; then
               case "$value" in *[!A-Za-z0-9_.:/+=-]*) echo "::error::$name has characters that are not allowed"; exit 1 ;; esac
