@@ -10,6 +10,7 @@ use App\Http\Controllers\Web\MoneyProofController;
 use App\Http\Controllers\Web\OpsHeartbeatController;
 use App\Http\Controllers\Web\PinController;
 use App\Http\Controllers\Web\PinlessOutsideMessengerController;
+use App\Http\Controllers\Web\PriceCalculatorController;
 use App\Http\Controllers\Web\SeoController;
 use App\Http\Controllers\Web\SpaController;
 use App\Http\Controllers\Web\WebLeadController;
@@ -123,6 +124,10 @@ Route::get('/privacy', fn () => view('legal.privacy', ['meta' => [
 Route::get('/office', [WebLeadController::class, 'show'])->name('lead.form');
 Route::post('/office', [WebLeadController::class, 'store'])->middleware('throttle:10,1')->name('lead.store');
 Route::get('/office/thanks', [WebLeadController::class, 'thanks'])->name('lead.thanks');
+
+// Owner (24 Dec): the price calculator for customers — how a plate's price is made, box and delivery inside.
+Route::get('/calculator', PriceCalculatorController::class)->middleware('throttle:60,1')->name('price-calculator');
+Route::redirect('/dam', '/calculator');
 
 // Shared post links get Open Graph tags so chat apps show the share card.
 Route::get('/p/{id}', [SpaController::class, 'post'])->name('spa.post');
