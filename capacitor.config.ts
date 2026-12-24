@@ -14,6 +14,8 @@ const config = {
     ios: { path: `mobile/${app}/ios` },
     server: { androidScheme: 'https' },
     plugins: {
+        // Dark icons on our light page; the page keeps clear of the bars itself (app.css).
+        SystemBars: { style: 'LIGHT', insetsHandling: 'css', initialViewportFitValueHint: 'cover' },
         SplashScreen: { launchShowDuration: 800, backgroundColor: '#FBF8F1' },
         PushNotifications: { presentationOptions: ['badge', 'sound', 'alert'] },
         // The newest screens come from our own server after every deploy (no store update needed).

@@ -1,6 +1,6 @@
 <template>
     <Teleport to="body">
-        <div v-if="asking.open" class="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-4 sm:items-center" @click.self="answer(false)">
+        <div v-if="asking.open" class="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center" @click.self="answer(false)">
             <div
                 ref="box"
                 class="w-full max-w-sm rounded-[var(--radius-plate)] bg-plate p-5 shadow-xl"
