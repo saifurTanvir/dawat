@@ -75,7 +75,10 @@ jobs:
           QA_BASE: https://staging.dawat.cloud
           QA_OUT: qa-out
           QA_ONLY: ${{ inputs.only }}
-        run: python qa/staging/qa.py
+          STAGING_AUTH: ${{ secrets.STAGING_AUTH }}
+        run: |
+          [ -n "$STAGING_AUTH" ] || { echo "::error::STAGING_AUTH secret is missing"; exit 1; }
+          python qa/staging/qa.py
 
       - uses: actions/upload-artifact@v4
         if: always()

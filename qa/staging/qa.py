@@ -7,7 +7,9 @@ from playwright.sync_api import sync_playwright
 BASE = os.environ.get('QA_BASE', 'https://staging.dawat.cloud').rstrip('/')
 OUT = os.environ.get('QA_OUT', 'qa-out')
 os.makedirs(OUT + '/shots', exist_ok=True)
-SSH = os.environ.get('QA_SSH')  # "ssh -i … user@host" — empty = no server checks
+SSH = os.environ.get('QA_SSH')
+_auth = os.environ.get('STAGING_AUTH', '')  # staging sits behind basic auth ("user:password"); never printed
+HTTP_CREDS = {'username': _auth.split(':', 1)[0], 'password': _auth.split(':', 1)[1]} if ':' in _auth else None  # "ssh -i … user@host" — empty = no server checks
 ADMIN, CX, OPS = '01300000001', '01500000001', '01600000001'
 COOK, CUST, RIDER = '01700000001', '01800000001', '01400000001'
 PW = '123456'
@@ -511,7 +513,7 @@ def main():
                 continue
             phone = not any(x.startswith(('AD', 'ADM', 'CX', 'OH', 'PM', 'TM')) for x in t.ids)
             ctx = b.new_context(viewport={'width': 390, 'height': 844} if phone else {'width': 1280, 'height': 900},
-                                locale='bn-BD', timezone_id='Asia/Dhaka', ignore_https_errors=False)
+                                locale='bn-BD', timezone_id='Asia/Dhaka', http_credentials=HTTP_CREDS)
             page = ctx.new_page(); page.set_default_timeout(25000)
             try:
                 t({'page': page})
