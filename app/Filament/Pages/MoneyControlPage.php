@@ -114,7 +114,7 @@ class MoneyControlPage extends Page implements HasTable
                     ->description(fn (Order $o) => 'বক্স '.$o->code().($o->status === OrderStatus::Failed ? ' · পৌঁছায়নি' : '')),
                 TextColumn::make('customer_name')->label('গ্রাহক')->state(fn (Order $o) => $o->recipient()?->name ?: 'গ্রাহক')
                     ->description(fn (Order $o) => $o->recipient()?->phone)
-                    ->searchable(query: fn (Builder $q, string $search) => $q->where(fn (Builder $q) => $q
+                    ->searchable(query: fn (Builder $query, string $search) => $query->where(fn (Builder $q) => $q
                         ->whereHas('customer.user', fn (Builder $u) => $u->where('name', 'like', "%{$search}%")->orWhere('phone', 'like', "%{$search}%"))
                         ->orWhereHas('kitchen', fn (Builder $k) => $k->where('display_name', 'like', "%{$search}%"))
                         ->orWhereHas('shahidar', fn (Builder $u) => $u->where('name', 'like', "%{$search}%"))

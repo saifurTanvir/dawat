@@ -54,6 +54,10 @@ class Fail(Exception):
     pass
 
 
+class NotApplicable(Exception):
+    """The feature was taken out on purpose (e.g. F238 stickers) — the case is 'প্রযোজ্য নয়'."""
+
+
 def check(cond, msg):
     if not cond:
         raise Fail(msg)
@@ -70,8 +74,14 @@ def case(ids, title, full=True):
                 status = 'পাস'
             except Fail as e:
                 status, note = 'ফেল', str(e)
+            except NotApplicable as e:
+                status, note = 'প্রযোজ্য নয়', str(e)
             except Exception as e:
                 status, note = 'আটকে আছে', f'{type(e).__name__}: {str(e)[:300]}'
+                if os.environ.get('QA_TRACE'):
+                    import traceback
+                    tb = [f for f in traceback.extract_tb(e.__traceback__) if 'staging' in f.filename]
+                    note += ' @ ' + ' > '.join(f'{os.path.basename(f.filename)}:{f.lineno}' for f in tb[-3:])
             shot = None
             if status != 'পাস':
                 shot = f'shots/{ids[0]}.png'
@@ -111,18 +121,29 @@ def app_login(page, phone):
     page.wait_for_selector('#code', timeout=20000)
     page.fill('#code', '123456')
     page.click('button[type=submit]')
-    page.wait_for_url(lambda u: '/login' not in u, timeout=25000)
+    page.wait_for_url(lambda u: '/login' not in u, timeout=40000, wait_until='commit')
     page.wait_for_load_state('networkidle')
 
 
+_ADMIN_COOKIES = {}
+
+
 def admin_login(page, who):
+    """Filament lets one address try to log in only a few times a minute, so reuse a session per person."""
     page.context.clear_cookies()
+    if who in _ADMIN_COOKIES:
+        page.context.add_cookies(_ADMIN_COOKIES[who])
+        goto(page, '/admin')
+        if '/admin/login' not in page.url:
+            return
+        page.context.clear_cookies()
     goto(page, '/admin/login')
     page.fill('input[id$="email"]', who)
     page.fill('input[type=password]', PW)
     page.click('button[type=submit]')
-    page.wait_for_url(lambda u: '/admin/login' not in u, timeout=25000)
+    page.wait_for_url(lambda u: '/admin/login' not in u, timeout=40000, wait_until='commit')
     page.wait_for_load_state('networkidle')
+    _ADMIN_COOKIES[who] = page.context.cookies()
 
 
 def body(page):
@@ -670,12 +691,20 @@ def main():
                             " echo json_encode(App\\Services\\Money\\BoxCost::setting() + App\\Services\\Money\\BoxCost::perPlate());"), flush=True)
     with sync_playwright() as pw:
         b = pw.chromium.launch()
-        for t in TESTS:
+        suite = os.environ.get('QA_SUITE', '')
+        tests = TESTS
+        if suite:
+            import importlib, sys
+            sys.modules.setdefault('qa', sys.modules['__main__'])  # the suites use this run's helpers and results
+            tests = importlib.import_module(f'{suite}_suite').TESTS
+        for t in tests:
             if only and not (set(t.ids) & only):
                 continue
             phone = not any(x.startswith(('AD', 'ADM', 'CX', 'OH', 'PM', 'TM')) for x in t.ids)
             ctx = b.new_context(viewport={'width': 390, 'height': 844} if phone else {'width': 1280, 'height': 900},
                                 locale='bn-BD', timezone_id='Asia/Dhaka', http_credentials=HTTP_CREDS)
+            if os.environ.get('QA_LOCAL_APP'):
+                ctx.route(re.compile(r'fonts\.bunny\.net|fonts\.googleapis|arcgisonline|tile\.openstreetmap'), lambda r: r.abort())  # blocked in the sandbox
             page = ctx.new_page(); page.set_default_timeout(25000)
             try:
                 t({'page': page})

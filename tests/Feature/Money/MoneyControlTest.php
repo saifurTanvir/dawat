@@ -159,6 +159,9 @@ class MoneyControlTest extends TestCase
         $this->get('/admin/taka/control')->assertOk()->assertSee('টাকার নিয়ন্ত্রণ')->assertSee('দাওয়াত পেয়েছে');
         $this->get('/admin/money')->assertRedirect('/admin/taka/money');
         $this->get('/admin/taka/history')->assertOk();
+        // Sheet QA (25 Dec): searching by the customer's name gave a server error.
+        Livewire::test(MoneyControlPage::class)->searchTable($o->customer->user->name)->assertCanSeeTableRecords([$o])
+            ->searchTable('কেউ-নেই-এমন-নাম')->assertCountTableRecords(0);
 
         Livewire::test(MoneyControlPage::class)
             ->callTableAction('edit', $o, ['plates' => 1, 'food_paisa' => 160, 'delivery_fee_paisa' => 20, 'box_customer_paisa' => $o->box_customer_paisa / 100,
