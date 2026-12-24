@@ -81,7 +81,8 @@ def case(ids, title, full=True):
                     shot = None
             RESULTS.append({'ids': ids, 'title': title, 'status': status, 'note': note, 'full': full,
                             'shot': shot, 'secs': round(time.time() - t0, 1)})
-            print(f"{'/'.join(ids)}: {status}", flush=True)
+            # the note too: the artifact may be out of reach; staging holds dummy data only, and no secret goes in a note
+            print(f"{'/'.join(ids)}: {status}" + (f" — {note[:400]}" if note else ''), flush=True)
         run.ids = ids
         return run
     return wrap
