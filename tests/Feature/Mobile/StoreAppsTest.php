@@ -77,9 +77,11 @@ class StoreAppsTest extends TestCase
         $dir = AppController::bundlesDir('customer');
         File::ensureDirectoryExists($dir);
         file_put_contents("$dir/latest.json", json_encode(['version' => '20261224100000', 'file' => '20261224100000.zip', 'native_min' => '1.0']));
+        file_put_contents("$dir/20261224100000.zip", 'zip');
         try {
             $this->postJson('/api/v1/app-update/customer', ['version_name' => 'builtin', 'version_build' => '1.0'])
-                ->assertOk()->assertJson(['version' => '20261224100000'])->assertJsonPath('url', url('app-bundles/customer/20261224100000.zip'));
+                ->assertOk()->assertJson(['version' => '20261224100000'])->assertJsonPath('url', url('app-bundles/customer/20261224100000.zip'))
+                ->assertJsonPath('checksum', hash('sha256', 'zip')); // the app refuses a bundle without it
             $this->postJson('/api/v1/app-update/customer', ['version_name' => '20261224100000', 'version_build' => '1.0'])
                 ->assertJson(['error' => 'no_new_version_available']);
             $this->postJson('/api/v1/app-update/customer', ['version_name' => 'builtin', 'version_build' => '0.9'])
