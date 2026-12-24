@@ -1,0 +1,108 @@
+name: Build Android app
+
+# The Play Store app (owner, 24 Dec): builds android/ (a Trusted Web Activity of dawat.cloud) into
+#   dawat-<version>.aab  → upload this to Play Console
+#   dawat-<version>.apk  → install directly on a phone to try it
+# The upload key lives only on the server (/var/www/dawat/shared/android/, made on the first run);
+# it never enters the repo or the logs. Its SHA-256 fingerprint is public and is printed below — it goes
+# in config/android.php so /.well-known/assetlinks.json lets the app open full screen.
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'version shown on Play, e.g. 1.0.0'
+        default: '1.0.0'
+
+concurrency:
+  group: android-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 30
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      KEYDIR: /var/www/dawat/shared/android
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: Android SDK 36
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          key="$(printf '%s' "$DEPLOY_SSH_KEY" | tr -d '\r')"
+          case "$key" in
+            *"-----BEGIN"*) printf '%s\n' "$key" > ~/.ssh/deploy_key ;;
+            *) printf '%s' "$key" | tr -d ' \n' | base64 -d > ~/.ssh/deploy_key 2>/dev/null || true ;;
+          esac
+          chmod 600 ~/.ssh/deploy_key
+          if [ -n "$DEPLOY_KNOWN_HOSTS" ]; then printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts; else ssh-keyscan -p "$DEPLOY_PORT" -H "$DEPLOY_HOST" > ~/.ssh/known_hosts; fi
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Upload key (from the server; made once)
+        run: |
+          set -e
+          SSH="ssh -i $HOME/.ssh/deploy_key -p $DEPLOY_PORT -o BatchMode=yes -o ConnectTimeout=25 $DEPLOY_USER@$DEPLOY_HOST"
+          SCP="scp -i $HOME/.ssh/deploy_key -P $DEPLOY_PORT -o BatchMode=yes -o ConnectTimeout=25 -q"
+          mkdir -p "$RUNNER_TEMP/key" && chmod 700 "$RUNNER_TEMP/key"
+          for try in 1 2 3 4 5; do $SSH true && break; echo "SSH did not connect (try $try)"; sleep 20; done
+          if $SSH "test -s $KEYDIR/upload.jks && test -s $KEYDIR/upload.pass"; then
+            $SCP "$DEPLOY_USER@$DEPLOY_HOST:$KEYDIR/upload.jks" "$DEPLOY_USER@$DEPLOY_HOST:$KEYDIR/upload.pass" "$RUNNER_TEMP/key/"
+            echo "Using the upload key kept on the server."
+          else
+            echo "First build: making the upload key and keeping it on the server."
+            head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' > "$RUNNER_TEMP/key/upload.pass"
+            keytool -genkeypair -v -keystore "$RUNNER_TEMP/key/upload.jks" -alias upload -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$(cat "$RUNNER_TEMP/key/upload.pass")" -keypass "$(cat "$RUNNER_TEMP/key/upload.pass")" \
+              -dname "CN=Dawat, O=Dawat, L=Dhaka, C=BD" > /dev/null 2>&1
+            $SSH "mkdir -p $KEYDIR && chmod 700 $KEYDIR"
+            $SCP "$RUNNER_TEMP/key/upload.jks" "$RUNNER_TEMP/key/upload.pass" "$DEPLOY_USER@$DEPLOY_HOST:$KEYDIR/"
+            $SSH "chmod 600 $KEYDIR/upload.jks $KEYDIR/upload.pass"
+          fi
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/key/upload.jks" >> "$GITHUB_ENV"
+          echo "::add-mask::$(cat "$RUNNER_TEMP/key/upload.pass")"
+          echo "KEYSTORE_PASSWORD=$(cat "$RUNNER_TEMP/key/upload.pass")" >> "$GITHUB_ENV"
+
+      - name: Build
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: ${{ inputs.version_name }}
+        run: |
+          gradle -p android --no-daemon bundleRelease assembleRelease
+          mkdir -p out
+          cp android/app/build/outputs/bundle/release/app-release.aab "out/dawat-$VERSION_NAME-$VERSION_CODE.aab"
+          cp android/app/build/outputs/apk/release/app-release.apk "out/dawat-$VERSION_NAME-$VERSION_CODE.apk"
+          fp=$(keytool -list -v -keystore "$KEYSTORE_FILE" -alias upload -storepass "$KEYSTORE_PASSWORD" | sed -n 's/.*SHA256: //p')
+          {
+            echo "### দাওয়াত অ্যান্ড্রয়েড অ্যাপ $VERSION_NAME (versionCode $VERSION_CODE)"
+            echo "- \`dawat-$VERSION_NAME-$VERSION_CODE.aab\` → Play Console-এ আপলোড"
+            echo "- \`dawat-$VERSION_NAME-$VERSION_CODE.apk\` → সরাসরি ফোনে বসিয়ে দেখা"
+            echo "- upload key SHA-256 (config/android.php): \`$fp\`"
+            echo "- androidbrowserhelper: $(grep -ho 'androidbrowserhelper:[0-9.]*' -r ~/.gradle/caches/modules-2/files-2.1/com.google.androidbrowserhelper 2>/dev/null | head -1; ls ~/.gradle/caches/modules-2/files-2.1/com.google.androidbrowserhelper/androidbrowserhelper 2>/dev/null)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "UPLOAD_SHA256=$fp"
+          rm -f "$KEYSTORE_FILE"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dawat-android-${{ inputs.version_name }}-${{ github.run_number }}
+          path: out/
+          retention-days: 30
