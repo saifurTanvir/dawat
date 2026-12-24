@@ -83,3 +83,23 @@
 
 /* F209: details whose summary draws its own arrow */
 summary.list-none::-webkit-details-marker { display: none; }
+
+/*
+ * Phones that draw the page under the status bar and the bottom buttons (the store apps,
+ * an installed iPhone app): keep the page clear of them. On a normal browser these are 0.
+ */
+body {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+body::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: env(safe-area-inset-top, 0px);
+    background: var(--color-steel);
+    z-index: 60;
+}
+.sticky.top-0 {
+    top: env(safe-area-inset-top, 0px);
+}
