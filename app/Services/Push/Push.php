@@ -2,8 +2,10 @@
 
 namespace App\Services\Push;
 
+use App\Jobs\SendFcmPush;
 use App\Jobs\SendWebPush;
 use App\Models\AppNotification;
+use App\Models\DeviceToken;
 use App\Models\User;
 
 /**
@@ -31,6 +33,10 @@ class Push
 
         if (self::enabled()) {
             SendWebPush::dispatch($id, $title, $body, $url, $tag, $note->id)->afterCommit();
+        }
+        // Owner (24 Dec): the store apps too, to the app the page belongs in.
+        if (Fcm::enabled() && DeviceToken::where('user_id', $id)->exists()) {
+            SendFcmPush::dispatch($id, $title, $body, $url, $tag)->afterCommit();
         }
     }
 }

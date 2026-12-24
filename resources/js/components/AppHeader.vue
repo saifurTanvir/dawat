@@ -29,12 +29,15 @@ import ModeMenu from '@/components/ModeMenu.vue';
 import NotificationBell from '@/components/NotificationBell.vue';
 import { useNotificationsStore } from '@/stores/notifications';
 import { useAuthStore } from '@/stores/auth';
+import { NATIVE } from '@/lib/native';
 
 const auth = useAuthStore();
 const route = useRoute();
 const router = useRouter();
 
 async function logout() {
+    // A store app: the account page (sign out, delete the account — the stores ask for both).
+    if (NATIVE) return router.push('/account');
     await auth.logout();
     useNotificationsStore().setUnread(0);
     router.push('/');

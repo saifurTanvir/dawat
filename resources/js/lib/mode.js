@@ -1,6 +1,7 @@
 // F48: which role the app is being used as — গ্রাহক, গৃহিণী, এলাকা ম্যানেজার or অ্যাডমিন —
 // and the pages of each. Someone with several roles switches between them.
 import { ref } from 'vue';
+import { FLAVOR_MODE } from './native';
 
 const KEY = 'dawat.mode';
 
@@ -51,6 +52,7 @@ export const MODES = {
 
 /** Where to land after signing in, when no page asked: an area manager's day list, a cook's kitchen, else the feed. */
 export function homeAfterLogin(user) {
+    if (FLAVOR_MODE) return FLAVOR_MODE === 'customer' && user?.is_regular ? '/regular' : MODES[FLAVOR_MODE].home; // a store app opens on its own side
     const roles = user?.roles ?? [];
     if (roles.includes('shahidar')) return '/shahidar';
     if (roles.includes('cook') || user?.kitchen) return '/cook';
@@ -61,6 +63,7 @@ export function homeAfterLogin(user) {
 /** Roles this user can view the app as, in a fixed order. */
 export function availableModes(user) {
     if (!user) return [];
+    if (FLAVOR_MODE) return [FLAVOR_MODE]; // each store app is one side only (the others are their own apps)
     const roles = user.roles ?? [];
     const out = ['customer'];
     if (roles.includes('cook') || user.kitchen) out.push('cook');
@@ -98,6 +101,7 @@ export function rememberMode(mode) {
 
 /** What to show now: the page's own role, else the last chosen one, else the most specific role. */
 export function currentMode(user, path) {
+    if (FLAVOR_MODE) return FLAVOR_MODE;
     const modes = availableModes(user);
     const fromRoute = modeOfRoute(path);
     if (fromRoute && modes.includes(fromRoute)) return fromRoute;
