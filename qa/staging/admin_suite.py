@@ -459,7 +459,7 @@ def a055(c):
         return 'বিল করার মতো বক্স নেই — বাটন লুকানো (যেমন হওয়ার কথা)'
     before = int(one(f"App\\Models\\Bill::where('customer_id',{cid})->count()"))
     admin(p, f'/admin/customers/{cid}')
-    fil.act(p, 'issueBill', None, {'to': time.strftime('%Y-%m-%d')})
+    fil.act(p, 'issueBill', None, {'to': one("now('Asia/Dhaka')->toDateString()")})
     after = int(one(f"App\\Models\\Bill::where('customer_id',{cid})->count()"))
     check(after >= before, 'বিল তৈরিতে ভুল')
     return 'নতুন বিল' if after > before else 'বিল করার মতো বক্স ছিল না (সতর্কবার্তা)'
@@ -478,7 +478,7 @@ def a056(c):
 def a057(c):
     p = c['page']; x = j("$pr = App\\Models\\Pairing::whereNull('ended_at')->orderBy('id')->first(); $k = App\\Models\\Kitchen::where('status','approved')->where('id','!=',$pr->kitchen_id)->orderBy('id')->value('id'); echo json_encode(['c' => $pr->customer_id, 'k' => $k, 's' => $pr->shahidar_id]);")
     admin(p, f"/admin/customers/{x['c']}")
-    fil.act(p, 'tempCook', None, {'kitchen_id': x['k'], 'shahidar_id': x['s'], 'from': (time.strftime('%Y-%m-%d')), 'days': 2, 'move_today': False, 'cover_price': False, 'reason': 'QA গৃহিণী অসুস্থ'})
+    fil.act(p, 'tempCook', None, {'kitchen_id': x['k'], 'shahidar_id': x['s'], 'from': one("now('Asia/Dhaka')->toDateString()"), 'days': 2, 'move_today': False, 'cover_price': False, 'reason': 'QA গৃহিণী অসুস্থ'})
     check(one(f"{DB}::table('pairing_temps')->where('customer_id',{x['c']})->count()") != '0', 'অস্থায়ী গৃহিণী বসেনি')
 
 
@@ -486,7 +486,7 @@ def a057(c):
 def a059(c):
     p = c['page']; x = j("$of = App\\Models\\Offer::firstOrCreate(['name' => 'QA খাবারে ৫০%'], ['food_pct' => 50, 'delivery_pct' => 0, 'cook_fee_pct' => 0, 'active' => 1]); $c = App\\Models\\Customer::where('status','active')->orderBy('id')->value('id'); echo json_encode(['c' => $c, 'of' => $of->id]);")
     admin(p, f"/admin/customers/{x['c']}")
-    fil.act(p, 'grantOffer', None, {'offer_id': x['of'], 'from': time.strftime('%Y-%m-%d'), 'days': 3})
+    fil.act(p, 'grantOffer', None, {'offer_id': x['of'], 'from': one("now('Asia/Dhaka')->toDateString()"), 'days': 3})
     g = one(f"App\\Models\\OfferGrant::where('customer_id',{x['c']})->latest('id')->value('id')")
     check(g, 'অফার বসেনি')
     goto(p, f"/admin/customers/{x['c']}")
@@ -584,7 +584,7 @@ def a069(c):
 
 @case(['ADM-072'], 'গৃহিণীর হয়ে: প্লেট বদলান')
 def a072(c):
-    p = c['page']; po = j("$p = App\\Models\\Post::where('status','live')->where('plates_left','>',0)->orderByDesc('id')->first(); echo json_encode($p ? ['k' => $p->kitchen_id, 'id' => $p->id, 'left' => $p->plates_left] : []);")
+    p = c['page']; po = j("$p = App\\Models\\Post::where('status','live')->where('plates_left','>',0)->orderByDesc('id')->first() ?? tap(App\\Models\\Post::orderByDesc('id')->first(), fn($p) => $p?->forceFill(['status' => 'live', 'plates_left' => 3, 'available_until' => now()->addHours(3)])->save()); echo json_encode($p ? ['k' => $p->kitchen_id, 'id' => $p->id, 'left' => $p->plates_left] : []);")
     check(po, 'চালু পোস্ট নেই')
     admin(p, f"/admin/posts/{po['id']}")
     fil.act(p, 'platesFor', None, {'plates_left': max(0, po['left'] - 1)})
@@ -622,7 +622,7 @@ def a075(c):
 def a076(c):
     p = c['page']; x = j("$of = App\\Models\\Offer::firstOrCreate(['name' => 'QA ফিতে ২০%'], ['food_pct' => 0, 'delivery_pct' => 0, 'cook_fee_pct' => 20, 'active' => 1]); echo json_encode(['k' => App\\Models\\Kitchen::where('status','approved')->orderBy('id')->value('id'), 'of' => $of->id]);")
     admin(p, f"/admin/kitchens/{x['k']}")
-    fil.act(p, 'grantOffer', None, {'offer_id': x['of'], 'from': time.strftime('%Y-%m-%d'), 'days': 2})
+    fil.act(p, 'grantOffer', None, {'offer_id': x['of'], 'from': one("now('Asia/Dhaka')->toDateString()"), 'days': 2})
     check(one(f"App\\Models\\OfferGrant::where('kitchen_id',{x['k']})->count()") != '0', 'গৃহিণীর অফার বসেনি')
 
 
@@ -722,7 +722,7 @@ def a102(c):
     name = next((re.search(r"mountAction\('([^']+)'", w).group(1) for w in acts if re.search(r"expense|spend|খরচ|add", w, re.I)), None)
     check(name, 'খরচ যোগের বাটন নেই')
     before = int(one(f"{DB}::table('cash_entries')->count()"))
-    fil.act(p, name, None, {'on': time.strftime('%Y-%m-%d'), 'category': 'boxes', 'method': 'cash', 'taka': 50, 'note': 'QA বক্স কেনা'})
+    fil.act(p, name, None, {'on': one("now('Asia/Dhaka')->toDateString()"), 'category': 'boxes', 'method': 'cash', 'taka': 50, 'note': 'QA বক্স কেনা'})
     check(int(one(f"{DB}::table('cash_entries')->count()")) > before, 'খরচ যোগ হয়নি')
 
 
