@@ -21,6 +21,9 @@ on:
       only:
         description: only these case IDs (comma separated), empty = all
         default: ''
+      suite:
+        description: which set of cases — empty = the first rounds, "admin" = the admin panel menu by menu
+        default: ''
 
 concurrency:
   group: staging-qa
@@ -83,6 +86,7 @@ jobs:
           QA_OUT: qa-out
           QA_ONLY: ${{ inputs.only }}
           QA_BOX: ${{ inputs.box }}
+          QA_SUITE: ${{ inputs.suite }}
           QA_WIDE_TIMES: ${{ inputs.wide_times && '1' || '0' }}
           STAGING_AUTH: ${{ secrets.STAGING_AUTH }}
         run: |

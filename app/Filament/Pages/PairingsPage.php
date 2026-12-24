@@ -300,19 +300,19 @@ class PairingsPage extends Page implements HasTable
                     ->options(fn () => Area::query()->orderBy('name')->pluck('name', 'id')),
                 SelectFilter::make('kitchen')->label('গৃহিণী')->searchable()->visible($paired)
                     ->options(fn () => Kitchen::query()->whereIn('id', Pairing::open()->select('kitchen_id'))->orderBy('display_name')->pluck('display_name', 'id'))
-                    ->query(fn (Builder $q, array $state) => filled($state['value'] ?? null)
-                        ? $q->whereHas('pairings', fn ($p) => $p->whereNull('ended_at')->where('kitchen_id', $state['value'])) : $q),
+                    ->query(fn (Builder $query, array $state) => filled($state['value'] ?? null)
+                        ? $query->whereHas('pairings', fn ($p) => $p->whereNull('ended_at')->where('kitchen_id', $state['value'])) : $query),
                 SelectFilter::make('shahidar')->label('এলাকা ম্যানেজার')->searchable()->visible($paired)
                     ->options(fn () => User::role(Roles::SHAHIDAR)->orderBy('name')->pluck('name', 'id'))
-                    ->query(fn (Builder $q, array $state) => filled($state['value'] ?? null)
-                        ? $q->whereHas('pairings', fn ($p) => $p->whereNull('ended_at')->where('shahidar_id', $state['value'])) : $q),
+                    ->query(fn (Builder $query, array $state) => filled($state['value'] ?? null)
+                        ? $query->whereHas('pairings', fn ($p) => $p->whereNull('ended_at')->where('shahidar_id', $state['value'])) : $query),
             ])
             ->searchable()
             ->emptyStateHeading($paired ? 'কোনো জুটি নেই' : 'সব গ্রাহকের গৃহিণী আছে')
             ->emptyStateIcon($paired ? Heroicon::OutlinedLink : Heroicon::OutlinedCheckCircle);
 
         $customer = TextColumn::make('user.name')->wrap()->label('গ্রাহক')->weight('semibold')
-            ->searchable(query: fn (Builder $q, string $search) => $q->whereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%")->orWhere('phone', 'like', '%'.(PhoneNumber::normalize($search) ?? $search).'%')))
+            ->searchable(query: fn (Builder $query, string $search) => $query->whereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%")->orWhere('phone', 'like', '%'.(PhoneNumber::normalize($search) ?? $search).'%')))
             ->description(fn (Customer $c) => self::customerLine($c, $paired))
             ->url(fn (Customer $c) => CustomerResource::getUrl('view', ['record' => $c]));
         $meals = TextColumn::make('meals')->label('খাবার')->state(fn (Customer $c) => $c->bookingSummary())->wrap()->visibleFrom($paired ? 'md' : null);
@@ -342,7 +342,7 @@ class PairingsPage extends Page implements HasTable
             ->columns([
                 $customer,
                 TextColumn::make('pairing.kitchen.display_name')->label('গৃহিণী')->weight('semibold')->visibleFrom('md')
-                    ->searchable(query: fn (Builder $q, string $search) => $q->orWhereHas('pairings', fn ($p) => $p->whereNull('ended_at')->whereHas('kitchen', fn ($k) => $k->where('display_name', 'like', "%{$search}%"))))
+                    ->searchable(query: fn (Builder $query, string $search) => $query->orWhereHas('pairings', fn ($p) => $p->whereNull('ended_at')->whereHas('kitchen', fn ($k) => $k->where('display_name', 'like', "%{$search}%"))))
                     ->description(fn (Customer $c) => new HtmlString(e(collect([$c->pairing?->kitchen?->user?->phone, $c->pairing?->kitchen?->area?->name])->filter()->implode(' · '))
                         .(($t = TempCookActions::open($c)) ? '<br><span style="color:#b45309">'.e($t->line()).'</span>' : '')))
                     ->url(fn (Customer $c) => Links::kitchen($c->pairing?->kitchen_id)),

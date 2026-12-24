@@ -70,6 +70,20 @@ class PairingsPageTest extends TestCase
         Livewire::withQueryParams(['zone' => $other])->test(PairingsPage::class)->assertCountTableRecords(0);
     }
 
+    /** Sheet QA (25 Dec) found these two filters gave a server error. */
+    public function test_filter_by_cook_and_by_area_manager(): void
+    {
+        $other = Kitchen::factory()->approved()->create(['area_id' => $this->kitchen->area_id]);
+        $am = Pairing::where('customer_id', $this->paired->id)->value('shahidar_id');
+
+        Livewire::test(PairingsPage::class)
+            ->filterTable('kitchen', $this->kitchen->id)->assertCountTableRecords(1)->assertCanSeeTableRecords([$this->paired])
+            ->filterTable('kitchen', $other->id)->assertCountTableRecords(0)
+            ->resetTableFilters()
+            ->filterTable('shahidar', $am)->assertCountTableRecords(1)
+            ->resetTableFilters()->searchTable('সালমার')->assertCountTableRecords(1);
+    }
+
     public function test_dashboard_card_links_to_the_page(): void
     {
         $this->get('/admin')->assertOk()->assertSeeLivewire(PairsCard::class);
