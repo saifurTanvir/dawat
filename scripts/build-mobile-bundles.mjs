@@ -1,5 +1,6 @@
 // Owner (24 Dec): after every deploy build, the newest screens of each store app as a zip the apps
 // download by themselves (live update — api/v1/app-update/<app>). Same code as the website.
+import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
@@ -13,6 +14,8 @@ for (const [app, cfg] of Object.entries(apps)) {
     mkdirSync(out, { recursive: true });
     const file = `${version}.zip`;
     execSync(`cd mobile/dist/${app} && zip -qr ../../../${out}/${file} .`);
-    writeFileSync(`${out}/latest.json`, JSON.stringify({ version, file, native_min: cfg.nativeMin ?? '1.0' }));
+    // The apps refuse a bundle without its SHA-256.
+    const checksum = createHash('sha256').update(readFileSync(`${out}/${file}`)).digest('hex');
+    writeFileSync(`${out}/latest.json`, JSON.stringify({ version, file, checksum, native_min: cfg.nativeMin ?? '1.0' }));
     console.log(`${app}: ${out}/${file}`);
 }
