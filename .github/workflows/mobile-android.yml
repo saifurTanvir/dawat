@@ -1,8 +1,10 @@
 # Owner (24 Dec): builds a store app for Android from the website's code.
 # Run it from Actions → "Build Android app". Without signing secrets it makes a test APK
 # (install it on a phone to try); with them, the signed .aab for the Play Store as well.
-# Secrets (repo settings, never in the code): ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
-# ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD; FIREBASE_ANDROID_<APP> = google-services.json (base64).
+# Signing: each app's upload key lives on the server (shared/android-signing/<app>.jks and its
+# password file, made by this workflow the first time) and is fetched over the deploy SSH key — it
+# never goes into the code, the chat or the logs. ANDROID_KEYSTORE_* secrets, if set, are used instead.
+# FIREBASE_ANDROID_<APP> = google-services.json (base64).
 name: Build Android app
 
 on:
@@ -22,8 +24,10 @@ jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    concurrency: android-signing
     env:
       MOBILE_APP: ${{ inputs.app }}
+      APP_VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
 
@@ -56,23 +60,67 @@ jobs:
           ./gradlew --no-daemon assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/dawat-$MOBILE_APP-test.apk"
 
-      - name: Signed Play Store bundle
+      - name: Upload key (from the server; made there the first time)
         env:
           KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '/var/www/dawat' }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          ks="$RUNNER_TEMP/upload.jks"
+          if [ -n "$KS" ]; then
+            printf '%s' "$KS" | base64 -d > "$ks"
+            { echo "KS_FILE=$ks"; echo "KEY_ALIAS=$KEY_ALIAS"; } >> "$GITHUB_ENV"
+            echo "::add-mask::$KS_PASS"; echo "::add-mask::$KEY_PASS"
+            { echo "KS_PASS=$KS_PASS"; echo "KEY_PASS=$KEY_PASS"; } >> "$GITHUB_ENV"
+            exit 0
+          fi
+          if [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_SSH_KEY" ]; then echo "::notice::No way to the signing key — only the test APK."; exit 0; fi
+          install -m 700 -d ~/.ssh
+          key="$(printf '%s' "$DEPLOY_SSH_KEY" | tr -d '\r')"
+          case "$key" in
+            *"-----BEGIN"*) printf '%s\n' "$key" > ~/.ssh/deploy_key ;;
+            *) printf '%s' "$key" | tr -d ' \n' | base64 -d > ~/.ssh/deploy_key 2>/dev/null || true ;;
+          esac
+          chmod 600 ~/.ssh/deploy_key
+          if [ -n "$DEPLOY_KNOWN_HOSTS" ]; then printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts; else ssh-keyscan -p "$DEPLOY_PORT" -H "$DEPLOY_HOST" > ~/.ssh/known_hosts 2>/dev/null; fi
+          SSH="ssh -i $HOME/.ssh/deploy_key -p $DEPLOY_PORT -o BatchMode=yes -o ConnectTimeout=30 $DEPLOY_USER@$DEPLOY_HOST"
+          dir="$DEPLOY_PATH/shared/android-signing"
+          if $SSH "test -s '$dir/$MOBILE_APP.jks' && test -s '$dir/$MOBILE_APP.pass'"; then
+            $SSH "cat '$dir/$MOBILE_APP.jks'" > "$ks"
+            pass="$($SSH "cat '$dir/$MOBILE_APP.pass'")"
+          else
+            # First time for this app: a new upload key, kept only on the server (not readable by the web).
+            pass="$(openssl rand -hex 24)"
+            echo "::add-mask::$pass"
+            keytool -genkeypair -keystore "$ks" -storetype PKCS12 -storepass "$pass" -keypass "$pass" \
+              -alias upload -keyalg RSA -keysize 4096 -validity 10000 \
+              -dname "CN=Dawat, O=Dawat, L=Dhaka, C=BD" >/dev/null 2>&1
+            $SSH "umask 077 && mkdir -p '$dir' && cat > '$dir/$MOBILE_APP.jks'" < "$ks"
+            printf '%s' "$pass" | $SSH "umask 077 && cat > '$dir/$MOBILE_APP.pass'"
+            echo "::notice::A new upload key for $MOBILE_APP was made and kept on the server."
+          fi
+          echo "::add-mask::$pass"
+          { echo "KS_FILE=$ks"; echo "KEY_ALIAS=upload"; echo "KS_PASS=$pass"; echo "KEY_PASS=$pass"; } >> "$GITHUB_ENV"
+          rm -f ~/.ssh/deploy_key
+
+      - name: Signed Play Store bundle
         working-directory: mobile/${{ inputs.app }}/android
         run: |
-          if [ -z "$KS" ]; then echo "::notice::No signing secrets yet — only the test APK was made."; exit 0; fi
-          printf '%s' "$KS" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          if [ -z "$KS_FILE" ]; then echo "::notice::No signing key — only the test APK was made."; exit 0; fi
           ./gradlew --no-daemon bundleRelease \
-            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/upload.jks" \
+            -Pandroid.injected.signing.store.file="$KS_FILE" \
             -Pandroid.injected.signing.store.password="$KS_PASS" \
             -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
             -Pandroid.injected.signing.key.password="$KEY_PASS"
           cp app/build/outputs/bundle/release/app-release.aab "$GITHUB_WORKSPACE/dawat-$MOBILE_APP.aab"
-          rm -f "$RUNNER_TEMP/upload.jks"
+          rm -f "$KS_FILE"
 
       - uses: actions/upload-artifact@v4
         with:
