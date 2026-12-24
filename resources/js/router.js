@@ -196,9 +196,10 @@ const routes = [
         meta: { requiresAuth: true },
     },
     {
+        // Owner (24 Dec): box stickers are gone; an old sticker's link opens the home page.
         path: '/s/:code',
         name: 'sticker',
-        component: () => import('./pages/StickerPage.vue'),
+        redirect: '/',
     },
     // Owner (24 Dec): sign out and delete the account (the store apps' "বের হন" opens this)
     { path: '/account', name: 'account', component: () => import('./pages/AccountPage.vue'), meta: { requiresAuth: true } },
@@ -241,6 +242,10 @@ router.beforeEach(async (to) => {
         if (to.path === '/cook') return { name: 'cook-join' };
         if (to.path === '/regular') return { name: 'regular-join' };
         return { name: 'login', query: { next: to.fullPath } };
+    }
+    // The delivery app for someone who is not an area manager yet: the page to apply.
+    if (FLAVOR_MODE === 'shahidar' && auth.isSignedIn && to.path.startsWith('/shahidar') && !(auth.user?.roles ?? []).includes('shahidar')) {
+        return { path: '/join/area-manager', replace: true };
     }
     if (to.meta.guestOnly && auth.isSignedIn) {
         return { name: 'feed' };

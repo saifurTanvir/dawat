@@ -20,6 +20,13 @@ class StickerResource extends Resource
 {
     // owner, 19 Dec: group, order, name from App\Support\AdminMenu
     use FeatureGate;
+
+    /** Owner (24 Dec): box stickers and scanning are not used any more — hidden from the panel. */
+    public static function canAccess(): bool
+    {
+        return false;
+    }
+
     use InAdminMenu;
 
     protected static ?string $model = Sticker::class;

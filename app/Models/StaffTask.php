@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\StaffTaskStatus;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
+
+/** Owner (24 Dec): one task for one team member on one day. A task not finished comes again the next day (carried_from_id). */
+class StaffTask extends Model
+{
+    protected $guarded = [];
+
+    protected function casts(): array
+    {
+        return [
+            'day' => 'date',
+            'first_day' => 'date',
+            'status' => StaffTaskStatus::class,
+            'progress' => 'integer',
+            'position' => 'integer',
+            'carried_at' => 'datetime',
+            'status_at' => 'datetime',
+        ];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function assigner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_by');
+    }
+
+    public function updates(): HasMany
+    {
+        return $this->hasMany(StaffTaskUpdate::class)->latest('id');
+    }
+
+    public function isCarried(): bool
+    {
+        return $this->carried_from_id !== null;
+    }
+
+    /** How many days it has been on the list before this one. */
+    public function daysLate(): int
+    {
+        return (int) Carbon::parse($this->first_day)->diffInDays(Carbon::parse($this->day));
+    }
+}

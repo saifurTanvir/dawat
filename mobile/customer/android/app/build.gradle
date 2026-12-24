@@ -13,7 +13,7 @@ android {
     defaultConfig {
         applicationId "cloud.dawat.customer"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
+        versionCode((System.getenv("APP_VERSION_CODE") ?: "1").toInteger()) // the Play Store needs a bigger number on every upload (workflow run number)
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {

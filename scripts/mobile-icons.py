@@ -16,8 +16,13 @@ for d, px in {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192
     os.makedirs(out, exist_ok=True)
     icon.resize((px, px), Image.LANCZOS).save(f'{out}/ic_launcher.png')
     icon.resize((px, px), Image.LANCZOS).save(f'{out}/ic_launcher_round.png')
+    # Android shows only the middle 72 of the 108 units of an adaptive icon, so the whole
+    # maskable icon goes inside that part (as Chrome does for the installed website).
     fg = int(px * 108 / 48)
-    mask.resize((fg, fg), Image.LANCZOS).save(f'{out}/ic_launcher_foreground.png')
+    inner = round(fg * 72 / 108)
+    layer = Image.new('RGB', (fg, fg), cream)
+    layer.paste(mask.resize((inner, inner), Image.LANCZOS), ((fg - inner) // 2,) * 2)
+    layer.save(f'{out}/ic_launcher_foreground.png')
 
 def splash(w, h):
     s = Image.new('RGB', (w, h), cream)
@@ -37,4 +42,16 @@ for f in os.listdir(f'{ios}/Splash.imageset'):
     if f.endswith('.png'):
         w, h = Image.open(f'{ios}/Splash.imageset/{f}').size
         splash(w, h).save(f'{ios}/Splash.imageset/{f}')
-print('icons and splash written for', app)
+# The name under the icon on the phone: the short one (the long one is for the store listing).
+short = json.load(open('mobile/apps.json'))[app]['short']
+strings = f'{res}/values/strings.xml'
+x = open(strings, encoding='utf-8').read()
+import re
+x = re.sub(r'(<string name="(?:app_name|title_activity_main)">)[^<]*(</string>)', lambda m: m.group(1) + short + m.group(2), x)
+open(strings, 'w', encoding='utf-8').write(x)
+plist = f'{base}/ios/App/App/Info.plist'
+if os.path.isfile(plist):
+    y = open(plist, encoding='utf-8').read()
+    y = re.sub(r'(<key>CFBundleDisplayName</key>\s*<string>)[^<]*(</string>)', lambda m: m.group(1) + short + m.group(2), y)
+    open(plist, 'w', encoding='utf-8').write(y)
+print('icons, splash and name written for', app)

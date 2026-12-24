@@ -71,7 +71,7 @@
         <!-- F110: evening — the empty boxes back to the cooks, and their money -->
         <!-- Owner, 3 Dec: one-time boxes — no return round. -->
 
-        <!-- Pickup, cook by cook: one tap (and one bag sticker) for all her boxes -->
+        <!-- Pickup, cook by cook: one tap for all her boxes (owner, 24 Dec: no stickers) -->
         <div v-for="k in drop.kitchens" :key="k.id" class="mt-3 border-t border-rule pt-3">
             <div class="flex items-start justify-between gap-3">
                 <div>
@@ -89,13 +89,12 @@
                 </ul>
             </details>
         </div>
-        <p v-if="drop.bags.length" class="mt-2 text-xs text-muted">ব্যাগের স্টিকার: {{ drop.bags.join(', ') }}</p>
 
         <!-- Handover: once, with the contact person's code -->
         <p v-if="drop.done" class="mt-3 rounded-lg bg-leaf-soft px-3 py-2 text-sm">সব বুঝিয়ে দেওয়া হয়েছে<template v-if="drop.method_label"> · {{ drop.method_label }}</template></p>
         <template v-else-if="drop.picked">
             <p v-if="hasSpots" class="mt-3 rounded-lg bg-turmeric-soft px-3 py-2 text-sm">
-                বক্সগুলো স্টিকারের "সারি · কলাম" মিলিয়ে সাজিয়ে রাখুন — সারি ১ সামনে, কলাম ১ বাঁ থেকে। বুঝিয়ে দিলে প্রত্যেক কর্মী নিজের সারি-কলাম নোটিফিকেশনে পাবেন।
+                বক্সগুলো "সারি · কলাম" মিলিয়ে সাজিয়ে রাখুন — সারি ১ সামনে, কলাম ১ বাঁ থেকে। বুঝিয়ে দিলে প্রত্যেক কর্মী নিজের সারি-কলাম নোটিফিকেশনে পাবেন।
             </p>
             <form v-if="handing" class="mt-3" @submit.prevent="deliver(code)">
                 <label :for="`dc-${drop.id}`" class="mb-1 block text-sm font-semibold">{{ drop.contact?.name || 'দায়িত্বপ্রাপ্ত লোক' }}-এর SMS-এর ৪ অঙ্কের কোড</label>
@@ -108,13 +107,11 @@
                     {{ taka(drop.cash_paisa) }} নগদ পেয়েছি<span v-if="drop.cash_offer_paisa" class="text-xs font-semibold text-leaf-deep"> (🎁 অফারে {{ taka(drop.cash_offer_paisa) }} ছাড় বাদ দিয়ে)</span>
                 </label>
                 <button type="button" class="mt-2 text-sm font-semibold text-leaf" :disabled="busy" @click="deliver('')">কোড ছাড়া বুঝিয়ে দিয়েছি</button>
-                <p class="mt-1 text-xs text-muted">দায়িত্বপ্রাপ্ত লোক নিজে ব্যাগের QR স্ক্যান করেও বুঝে নিতে পারেন।</p>
             </form>
             <button v-else type="button" class="btn-primary mt-3" @click="openHand">অফিসে {{ bn(drop.picked) }}টা বক্স বুঝিয়ে দিচ্ছি</button>
         </template>
         <p v-if="error" class="mt-3 rounded-xl border-2 border-chili bg-chili/10 p-3 font-semibold text-chili" role="alert">{{ error }}</p>
 
-        <StickerScanner v-if="picking" title="ব্যাগের স্টিকার স্ক্যান করুন" allow-skip @close="picking = null" @found="finishPickup" />
     </section>
 </template>
 
@@ -122,7 +119,6 @@
 import { ask } from '@/lib/ask';
 import { computed, ref } from 'vue';
 import CallButtons from '@/components/CallButtons.vue';
-import StickerScanner from '@/components/StickerScanner.vue';
 import { api, errorMessage } from '@/lib/api';
 import { bn } from '@/lib/bn';
 import { taka } from '@/lib/format';
@@ -172,6 +168,7 @@ async function post(path, body) {
 
 function startPickup(k) {
     picking.value = k;
+    finishPickup(null); // owner, 24 Dec: no stickers — one tap picks up
 }
 
 async function finishPickup(sticker) {

@@ -3,7 +3,6 @@
 namespace Tests\Feature\Admin;
 
 use App\Filament\Pages\CutoffsPage;
-use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\OpsStatus;
 use App\Filament\Pages\PairingsPage;
 use App\Filament\Pages\PhoneContactsPage;
@@ -26,7 +25,7 @@ class EveryMenuInStaffRolesTest extends TestCase
     {
         $panel = Filament::getPanel('admin');
         $missing = collect([...$panel->getPages(), ...$panel->getResources()])
-            ->reject(fn ($c) => $c === Dashboard::class)
+            ->reject(fn ($c) => in_array($c, AdminFeatures::EVERY_STAFF, true))
             ->filter(fn ($c) => $c::shouldRegisterNavigation())
             ->reject(fn ($c) => isset(AdminFeatures::PARTS[$c]) || in_array($c, AdminFeatures::ADMIN_ONLY, true))
             ->values()->all();

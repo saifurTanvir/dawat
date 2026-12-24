@@ -1,0 +1,219 @@
+<?php
+
+namespace App\Services\Staff;
+
+use App\Enums\StaffTaskStatus;
+use App\Filament\Resources\Staff\StaffResource;
+use App\Models\Order;
+use App\Models\StaffSession;
+use App\Models\StaffTask;
+use App\Models\User;
+use App\Services\Push\Push;
+use App\Support\ContactHours;
+use App\Support\DhakaTime;
+use App\Support\Roles;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Owner (24 Dec): the team's daily tasks. The admin gives each person a numbered list in the morning;
+ * the person says "অনলাইন" when they sit down and "অফলাইন" on a break, and moves each task along
+ * (চলছে, কতটা হলো, শেষ) — the admins get a push for every change. What is not finished by night comes
+ * again on the next day's list, marked red, until it is done or the admin takes it off.
+ */
+final class StaffTasks
+{
+    public static function today(): string
+    {
+        return now(DhakaTime::TZ)->toDateString();
+    }
+
+    /** Everyone on the team who can sign in to the panel. @return Collection<int, User> */
+    public static function team(): Collection
+    {
+        return StaffResource::getEloquentQuery()->orderBy('name')->get()->reject(fn (User $u) => $u->isBlocked())->values();
+    }
+
+    /**
+     * One task per line ("১. …", "- …" and blank lines are fine), after the person's tasks already on that day.
+     *
+     * @return Collection<int, StaffTask>
+     */
+    public static function assign(User $to, string $day, string $lines, ?User $by, ?string $details = null): Collection
+    {
+        $titles = collect(preg_split('/\R/u', $lines))
+            ->map(fn ($l) => trim(preg_replace('/^\s*(?:[0-9০-৯]+\s*[.)।:-]|[-*•])\s*/u', '', (string) $l)))
+            ->filter(fn ($l) => $l !== '')->values();
+        $pos = (int) StaffTask::where('user_id', $to->id)->whereDate('day', $day)->max('position');
+
+        $tasks = collect();
+        foreach ($titles as $t) {
+            $tasks->push(StaffTask::create([
+                'user_id' => $to->id, 'day' => $day, 'first_day' => $day, 'position' => ++$pos, 'title' => mb_substr($t, 0, 500),
+                'details' => $titles->count() === 1 ? $details : null, 'status' => StaffTaskStatus::Todo, 'assigned_by' => $by?->id,
+            ]));
+        }
+
+        if ($tasks->isNotEmpty() && $by?->id !== $to->id) {
+            Push::toUser($to, 'নতুন কাজ: '.Order::banglaDigits($tasks->count()).'টা', $tasks->pluck('title')->take(3)->implode(' · '), '/admin/my-tasks', 'staff-tasks-'.$to->id);
+        }
+
+        return $tasks;
+    }
+
+    /** The person (or an admin) moves a task along. Admins hear about it. */
+    public static function update(StaffTask $task, User $by, StaffTaskStatus $status, ?int $progress = null, ?string $note = null): StaffTask
+    {
+        $progress = $status === StaffTaskStatus::Done ? 100 : max(0, min(100, $progress ?? $task->progress));
+        if ($status === StaffTaskStatus::Doing && $progress >= 100) {
+            $progress = 90;
+        }
+        $note = filled($note) ? trim($note) : null;
+
+        $task->forceFill(['status' => $status, 'progress' => $progress, 'note' => $note ?? $task->note, 'status_at' => now()])->save();
+        $task->updates()->create(['user_id' => $by->id, 'status' => $status, 'progress' => $progress, 'note' => $note]);
+
+        if ($by->id === $task->user_id) {
+            $line = Order::banglaDigits($task->position).'. '.$task->title;
+            self::tellAdmins($by, ($by->name ?: $by->phone).': '.$status->label().($status === StaffTaskStatus::Doing ? ' ('.Order::banglaDigits($progress).'%)' : ''),
+                $line.($note ? ' — '.$note : ''), 'staff-task-'.$task->id);
+        }
+
+        return $task;
+    }
+
+    /**
+     * Every open task of an earlier day comes onto today's list, first, marked as carried.
+     * Safe to run again: a task is carried once (carried_at), so one the admin took off stays off.
+     */
+    public static function carryForward(?string $today = null): int
+    {
+        $today ??= self::today();
+        $n = 0;
+        $old = StaffTask::whereDate('day', '<', $today)->whereNull('carried_at')
+            ->whereIn('status', [StaffTaskStatus::Todo->value, StaffTaskStatus::Doing->value])
+            ->orderBy('day')->orderBy('position')->get();
+
+        foreach ($old->groupBy('user_id') as $userId => $tasks) {
+            DB::transaction(function () use ($tasks, $today, $userId, &$n) {
+                $mine = StaffTask::where('user_id', $userId)->whereDate('day', $today)->orderBy('position')->get();
+                $kept = [];
+                foreach ($tasks as $t) {
+                    if (StaffTask::whereKey($t->id)->whereNull('carried_at')->update(['carried_at' => now()]) !== 1) {
+                        continue;
+                    }
+                    $kept[] = StaffTask::create([
+                        'user_id' => $userId, 'day' => $today, 'first_day' => $t->first_day, 'position' => 0, 'title' => $t->title, 'details' => $t->details,
+                        'status' => $t->status, 'progress' => $t->progress, 'note' => $t->note, 'assigned_by' => $t->assigned_by, 'carried_from_id' => $t->id,
+                    ]);
+                    $n++;
+                }
+                // Carried ones first, then today's, numbered 1, 2, 3 …
+                $pos = 0;
+                foreach ([...$kept, ...$mine] as $t) {
+                    $t->forceFill(['position' => ++$pos])->saveQuietly();
+                }
+            });
+        }
+
+        self::closeOldSessions();
+
+        return $n;
+    }
+
+    public static function openSession(User $user): ?StaffSession
+    {
+        return StaffSession::where('user_id', $user->id)->whereNull('ended_at')->latest('started_at')->first();
+    }
+
+    public static function goOnline(User $user): StaffSession
+    {
+        self::closeOldSessions();
+        if ($open = self::openSession($user)) {
+            return $open;
+        }
+        $s = StaffSession::create(['user_id' => $user->id, 'started_at' => now()]);
+        self::tellAdmins($user, ($user->name ?: $user->phone).' অনলাইন', 'কাজ শুরু করলেন · '.self::clock(now()), 'staff-online-'.$user->id);
+
+        return $s;
+    }
+
+    public static function goOffline(User $user): void
+    {
+        if (! $open = self::openSession($user)) {
+            return;
+        }
+        $open->forceFill(['ended_at' => now()])->save();
+        self::tellAdmins($user, ($user->name ?: $user->phone).' অফলাইন', 'বিরতি/শেষ · '.self::clock(now()).' · আজ মোট '.self::duration(self::minutesOn($user->id, self::today())), 'staff-online-'.$user->id);
+    }
+
+    /** Somebody who forgot "অফলাইন" is taken off at the end of that day. */
+    public static function closeOldSessions(): void
+    {
+        $todayStart = Carbon::parse(self::today(), DhakaTime::TZ)->startOfDay()->utc();
+        StaffSession::whereNull('ended_at')->where('started_at', '<', $todayStart)->get()->each(function (StaffSession $s) {
+            $s->forceFill(['ended_at' => $s->started_at->copy()->timezone(DhakaTime::TZ)->endOfDay()->utc()])->save();
+        });
+    }
+
+    /** Minutes online on a day (Dhaka). */
+    public static function minutesOn(int $userId, string $day): int
+    {
+        $from = Carbon::parse($day, DhakaTime::TZ)->startOfDay()->utc();
+        $to = $from->copy()->addDay();
+
+        return (int) StaffSession::where('user_id', $userId)->where('started_at', '<', $to)
+            ->where(fn ($q) => $q->whereNull('ended_at')->orWhere('ended_at', '>', $from))->get()
+            ->sum(fn (StaffSession $s) => max(0, (int) floor(($s->started_at->max($from))->diffInSeconds(($s->ended_at ?? now())->min($to, now())) / 60)));
+    }
+
+    /**
+     * One line per team member for the admin's board.
+     *
+     * @return Collection<int, array{user: User, online: bool, since: ?Carbon, minutes: int, total: int, done: int, carried: int, first: ?Carbon}>
+     */
+    public static function board(string $day): Collection
+    {
+        $tasks = StaffTask::whereDate('day', $day)->get()->groupBy('user_id');
+        $firsts = StaffSession::query()->selectRaw('user_id, min(started_at) as first')
+            ->whereBetween('started_at', [Carbon::parse($day, DhakaTime::TZ)->startOfDay()->utc(), Carbon::parse($day, DhakaTime::TZ)->endOfDay()->utc()])
+            ->groupBy('user_id')->pluck('first', 'user_id');
+        $isToday = $day === self::today();
+
+        return self::team()->map(function (User $u) use ($tasks, $day, $isToday, $firsts) {
+            $mine = $tasks->get($u->id, collect())->reject(fn (StaffTask $t) => $t->status === StaffTaskStatus::Dropped);
+            $open = $isToday ? self::openSession($u) : null;
+
+            return [
+                'user' => $u,
+                'online' => (bool) $open,
+                'since' => $open?->started_at,
+                'first' => isset($firsts[$u->id]) ? Carbon::parse($firsts[$u->id]) : null,
+                'minutes' => self::minutesOn($u->id, $day),
+                'total' => $mine->count(),
+                'done' => $mine->where('status', StaffTaskStatus::Done)->count(),
+                'carried' => $mine->filter->isCarried()->count(),
+            ];
+        })->filter(fn (array $r) => $r['total'] > 0 || $r['minutes'] > 0 || $r['online'] || ! $r['user']->isAdmin())->values();
+    }
+
+    public static function duration(int $minutes): string
+    {
+        $h = intdiv($minutes, 60);
+        $m = $minutes % 60;
+
+        return ($h ? Order::banglaDigits($h).' ঘণ্টা ' : '').Order::banglaDigits($m).' মিনিট';
+    }
+
+    public static function clock(Carbon $at): string
+    {
+        return ContactHours::clock($at->copy()->timezone(DhakaTime::TZ)->format('H:i'));
+    }
+
+    private static function tellAdmins(User $from, string $title, string $body, string $tag): void
+    {
+        User::role(Roles::ADMIN)->pluck('id')->reject(fn ($id) => $id === $from->id)
+            ->each(fn ($id) => Push::toUser($id, $title, $body, '/admin/staff-tasks', $tag));
+    }
+}

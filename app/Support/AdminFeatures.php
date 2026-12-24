@@ -18,6 +18,7 @@ use App\Filament\Pages\MealCalculatorPage;
 use App\Filament\Pages\Money;
 use App\Filament\Pages\MoneyControlPage;
 use App\Filament\Pages\MoneyHistoryPage;
+use App\Filament\Pages\MyTasksPage;
 use App\Filament\Pages\OfferCandidates;
 use App\Filament\Pages\OpsCashPage;
 use App\Filament\Pages\OpsHeadIncomePage;
@@ -28,7 +29,9 @@ use App\Filament\Pages\PriceCalculatorPage;
 use App\Filament\Pages\ReconcilePage;
 use App\Filament\Pages\RoundRoutes;
 use App\Filament\Pages\StaffActivityPage;
+use App\Filament\Pages\StaffTasksPage;
 use App\Filament\Pages\StatsReports;
+use App\Filament\Pages\StoreReviewPage;
 use App\Filament\Pages\ZoneMap;
 use App\Filament\PageWidgets\DeliveryQualityTable;
 use App\Filament\Resources\ActivityLogs\ActivityLogResource;
@@ -94,7 +97,7 @@ final class AdminFeatures
         'contacts' => ['যোগাযোগ ও ফলো-আপ', 'যোগাযোগ করতে হবে, আজকের ফলো-আপ, রিমার্কস, Messenger চ্যাট, বটের জ্ঞান (স্টাফের বদল অ্যাডমিনের অনুমোদনে), উত্তরের অবস্থা, ফোনে কন্টাক্ট'],
         'kitchens' => ['গৃহিণী ও পোস্ট', 'গৃহিণী (রান্নাঘর), পোস্ট, ট্যাগ, জোন, পিন যাচাই'],
         'customers' => ['নিয়মিত গ্রাহক ও অফিস', 'নিয়মিত গ্রাহক, অফিস, গ্রাহক–গৃহিণী জুটি, অন্য খাবার ও অতিথির খাবারের অনুরোধ'],
-        'orders' => ['অর্ডার ও ডেলিভারি', 'অর্ডার (বক্স), বক্স স্টিকার, ডেলিভারির হিসাব, রাউন্ডের পথের হিসাব, আজকের প্লেট, ড্যাশবোর্ডের "আজ" ও "এখনই দেখুন"'],
+        'orders' => ['অর্ডার ও ডেলিভারি', 'অর্ডার (বক্স), ডেলিভারির হিসাব, রাউন্ডের পথের হিসাব, আজকের প্লেট, ড্যাশবোর্ডের "আজ" ও "এখনই দেখুন"'],
         'shahidars' => ['এলাকা ম্যানেজার', 'এলাকা ম্যানেজার, এলাকা ম্যানেজার আবেদন'],
         'money' => ['টাকা ও বিল', 'টাকার হিসাব, বিল, বক্সের হিসাব, গৃহিণীর ফি ও কাটা, গ্রাহকের ডেলিভারি চার্জ, দামের হিসাব (ক্যালকুলেটর), খাবারের দাম হিসাব, বাজারদর, দাম হিসাবের খাবার, সম্ভাব্য দামের তালিকা'],
         'import' => ['নতুন মানুষ যোগ', 'তালিকা থেকে যোগ, ড্যাশবোর্ডের দ্রুত যোগের বাটন'],
@@ -115,7 +118,7 @@ final class AdminFeatures
      * A test checks that every other menu sits in PARTS.
      */
     public const ADMIN_ONLY = [PriceCalculatorPage::class, AreaResource::class, StaffResource::class, StaffRoleResource::class, ContactInfoPage::class,
-        ActivityLogResource::class, StaffActivityPage::class, OfferResource::class, OfferCandidates::class]; // F201; F211 offers: admins only; F216
+        ActivityLogResource::class, StaffActivityPage::class, OfferResource::class, OfferCandidates::class, StaffTasksPage::class, StoreReviewPage::class]; // F237 store review login; F201; F211 offers: admins only; F216; owner 24 Dec: the team's tasks
 
     /** Panel page/resource/widget class => feature key. */
     public const PARTS = [
@@ -188,6 +191,9 @@ final class AdminFeatures
         FacebookMenuPage::class => 'facebook', // F193
     ];
 
+    /** Every staff member has these, whatever their role (owner, 24 Dec: their own task list). */
+    public const EVERY_STAFF = [Dashboard::class, MyTasksPage::class];
+
     public const PREFIX = 'feature:';
 
     /** May the signed-in person open this part of the panel? */
@@ -200,7 +206,7 @@ final class AdminFeatures
         if ($user->isAdmin()) {
             return true;
         }
-        if ($class === Dashboard::class) {
+        if (in_array($class, self::EVERY_STAFF, true)) {
             return $user->isStaff();
         }
         $key = self::PARTS[$class] ?? null;

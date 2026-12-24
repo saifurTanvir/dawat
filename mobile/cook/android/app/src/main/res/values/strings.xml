@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">রাঁধুনি</string>
+    <string name="title_activity_main">রাঁধুনি</string>
+    <string name="package_name">cloud.dawat.cook</string>
+    <string name="custom_url_scheme">cloud.dawat.cook</string>
+</resources>

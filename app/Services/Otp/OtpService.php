@@ -6,6 +6,7 @@ use App\Enums\UserStatus;
 use App\Models\OtpCode;
 use App\Models\User;
 use App\Support\Roles;
+use App\Support\StoreReview;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
@@ -33,6 +34,9 @@ class OtpService
      */
     public function request(string $phone, ?string $ip = null, OtpPurpose $purpose = OtpPurpose::Login, array $context = []): void
     {
+        if (StoreReview::isReviewPhone($phone)) {
+            return; // F237: the store reviewer types the fixed code; no SMS
+        }
         $latest = OtpCode::where('phone', $phone)->latest('id')->first();
         // Staging test numbers (owner, 3 and 11 Dec: 013 admin, 014 delivery, 015 Customer Experience, 016 Operation Head, 017 cooks, 018 customers — 01X000000NN) may ask as often as they like.
         $tester = app()->environment('staging') && preg_match('/^01[3-8]000000\d\d$/', $phone);
@@ -99,6 +103,9 @@ class OtpService
      */
     public function consume(string $phone, string $code): bool
     {
+        if (StoreReview::accepts($phone, $code)) {
+            return true;
+        }
         if (self::anyCodeAccepted()) {
             // Local shortcut: use up whatever code was sent and accept any code of the right length.
             OtpCode::where('phone', $phone)->usable()->update(['consumed_at' => now()]);

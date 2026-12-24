@@ -10,6 +10,7 @@ use App\Http\Controllers\Web\MoneyProofController;
 use App\Http\Controllers\Web\OpsHeartbeatController;
 use App\Http\Controllers\Web\PinController;
 use App\Http\Controllers\Web\PinlessOutsideMessengerController;
+use App\Http\Controllers\Web\PriceCalculatorController;
 use App\Http\Controllers\Web\SeoController;
 use App\Http\Controllers\Web\SpaController;
 use App\Http\Controllers\Web\WebLeadController;
@@ -124,12 +125,9 @@ Route::get('/office', [WebLeadController::class, 'show'])->name('lead.form');
 Route::post('/office', [WebLeadController::class, 'store'])->middleware('throttle:10,1')->name('lead.store');
 Route::get('/office/thanks', [WebLeadController::class, 'thanks'])->name('lead.thanks');
 
-// The Play Store app (owner, 24 Dec): lets Android open dawat.cloud full screen in the app (Trusted Web Activity).
-// Fingerprints are public: the upload key's and, once Play signs the app, Play's — config/android.php.
-Route::get('/.well-known/assetlinks.json', fn () => response()->json(collect(config('android.fingerprints'))->isEmpty() ? [] : [[
-    'relation' => ['delegate_permission/common.handle_all_urls'],
-    'target' => ['namespace' => 'android_app', 'package_name' => config('android.package'), 'sha256_cert_fingerprints' => array_values(config('android.fingerprints'))],
-]])->header('Cache-Control', 'public, max-age=3600'))->name('assetlinks');
+// Owner (24 Dec): the price calculator for customers — how a plate's price is made, box and delivery inside.
+Route::get('/calculator', PriceCalculatorController::class)->middleware('throttle:60,1')->name('price-calculator');
+Route::redirect('/dam', '/calculator');
 
 // Shared post links get Open Graph tags so chat apps show the share card.
 Route::get('/p/{id}', [SpaController::class, 'post'])->name('spa.post');
