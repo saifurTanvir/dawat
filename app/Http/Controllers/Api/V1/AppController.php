@@ -66,7 +66,14 @@ class AppController extends Controller
             return response()->json(['error' => 'no_new_version_available', 'message' => 'This app build needs a store update for the newest screens']);
         }
 
-        return response()->json(['version' => $latest['version'], 'url' => url('app-bundles/'.$app.'/'.$latest['file'])]);
+        // The app refuses a bundle without its SHA-256 (Capgo updater), so the checksum always goes with it.
+        $zip = self::bundlesDir($app).'/'.$latest['file'];
+        $checksum = $latest['checksum'] ?? (is_file($zip) ? hash_file('sha256', $zip) : null);
+        if (! $checksum) {
+            return response()->json(['error' => 'no_new_version_available', 'message' => 'Bundle missing']);
+        }
+
+        return response()->json(['version' => $latest['version'], 'url' => url('app-bundles/'.$app.'/'.$latest['file']), 'checksum' => $checksum]);
     }
 
     /**
