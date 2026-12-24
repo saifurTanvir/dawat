@@ -1,4 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router';
+import { FLAVOR_MODE, openOutside } from './lib/native';
+import { MODES, modeOfRoute } from './lib/mode';
 import { useAuthStore } from './stores/auth';
 import { pageView } from './lib/pixel';
 
@@ -198,6 +200,8 @@ const routes = [
         name: 'sticker',
         component: () => import('./pages/StickerPage.vue'),
     },
+    // Owner (24 Dec): sign out and delete the account (the store apps' "বের হন" opens this)
+    { path: '/account', name: 'account', component: () => import('./pages/AccountPage.vue'), meta: { requiresAuth: true } },
     {
         path: '/:pathMatch(.*)*',
         name: 'not-found',
@@ -217,6 +221,20 @@ router.afterEach(() => pageView());
 router.beforeEach(async (to) => {
     const auth = useAuthStore();
     await auth.load();
+
+    // Owner (24 Dec): a store app is one side of Dawat. Another side's page → its own home;
+    // a page that lives on the site only (a bill, /about) opens in the phone's browser.
+    if (FLAVOR_MODE) {
+        const home = MODES[FLAVOR_MODE].home;
+        if (to.name === 'not-found') {
+            openOutside(to.fullPath);
+            return { path: home, replace: true };
+        }
+        if (to.path === '/app') return { path: home, replace: true };
+        const side = modeOfRoute(to.path);
+        if (side && side !== FLAVOR_MODE) return { path: home, replace: true };
+        if (FLAVOR_MODE !== 'customer' && to.path === '/') return { path: home, replace: true };
+    }
 
     if (to.meta.requiresAuth && !auth.isSignedIn) {
         // F168: a newcomer to the cook or regular-food pages applies first; no SMS code yet.

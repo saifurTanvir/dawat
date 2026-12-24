@@ -4,9 +4,14 @@
     "type": "module",
     "scripts": {
         "build": "vite build",
-        "dev": "vite"
+        "dev": "vite",
+        "build:mobile": "vite build --config vite.mobile.config.js",
+        "build:mobile:all": "node scripts/build-mobile-bundles.mjs"
     },
     "devDependencies": {
+        "@capacitor/android": "^9.2.1",
+        "@capacitor/cli": "^9.2.1",
+        "@capacitor/ios": "^9.2.1",
         "@tailwindcss/vite": "^4.0.0",
         "@vitejs/plugin-vue": "^6.0.10",
         "concurrently": "^10.0.3",
@@ -20,6 +25,13 @@
         "@laravel/multiplex": "^0.4.1"
     },
     "dependencies": {
+        "@capacitor/app": "^9.0.3",
+        "@capacitor/browser": "^9.0.3",
+        "@capacitor/core": "^9.2.1",
+        "@capacitor/push-notifications": "^9.0.3",
+        "@capacitor/splash-screen": "^9.0.3",
+        "@capacitor/status-bar": "^9.0.3",
+        "@capgo/capacitor-updater": "^9.1.9",
         "@fontsource/noto-sans-bengali": "^5.3.0",
         "@fontsource/noto-serif-bengali": "^5.3.0",
         "axios": "^1.21.0",

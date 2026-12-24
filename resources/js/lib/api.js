@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { trackServerEvent } from './pixel';
 import { locateBest } from './locate';
+import { API_ORIGIN } from './native';
 
 const TOKEN_KEY = 'dawat.token';
 
@@ -25,7 +26,7 @@ export function setToken(token) {
 }
 
 export const api = axios.create({
-    baseURL: '/api/v1',
+    baseURL: `${API_ORIGIN}/api/v1`, // inside a store app: https://dawat.cloud/api/v1
     headers: { Accept: 'application/json' },
     timeout: 20000,
 });

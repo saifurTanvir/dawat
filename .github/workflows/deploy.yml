@@ -80,6 +80,8 @@ jobs:
         run: |
           npm ci
           npm run build
+          # Owner (24 Dec): the store apps' newest screens, picked up by the apps themselves
+          MOBILE_BUILD="$(date -u +%Y%m%d%H%M%S)" npm run build:mobile:all
 
       - name: Package release
         id: package

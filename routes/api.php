@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\MessengerWebhookController;
 use App\Http\Controllers\Api\V1\AiController;
+use App\Http\Controllers\Api\V1\AppController;
 use App\Http\Controllers\Api\V1\ApplyController;
 use App\Http\Controllers\Api\V1\AreaController;
 use App\Http\Controllers\Api\V1\Auth\OtpController;
@@ -61,6 +62,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::get('/areas', [AreaController::class, 'index'])->name('areas.index');
     Route::get('/tags', [TagController::class, 'index'])->name('tags.index');
     Route::get('/push/key', [PushController::class, 'key'])->name('push.key');
+    // Owner (24 Dec): the store apps
+    Route::get('/app-config', [AppController::class, 'config'])->name('app.config');
+    Route::match(['get', 'post'], '/app-update/{app}', [AppController::class, 'update'])->middleware('throttle:60,1')->name('app.update');
 
     // F12–F14: what buyers see. Public, so a QR scan works without signing in.
     // F53: apply to work as a shahidar (public)
@@ -114,6 +118,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
         Route::post('/notifications/{id}/read', [NotificationController::class, 'read'])->whereNumber('id')->name('notifications.read');
         Route::post('/push/subscribe', [PushController::class, 'subscribe'])->middleware('throttle:comments')->name('push.subscribe');
+        Route::post('/push/device', [AppController::class, 'device'])->middleware('throttle:comments')->name('push.device');
+        Route::delete('/push/device', [AppController::class, 'forgetDevice'])->name('push.device.forget');
+        Route::post('/me/delete-request', [AppController::class, 'requestDeletion'])->middleware('throttle:otp')->name('me.delete-request');
         Route::delete('/push/subscribe', [PushController::class, 'unsubscribe'])->name('push.unsubscribe');
         Route::patch('/me', [MeController::class, 'update'])->name('me.update');
         Route::put('/me/contact-hours', [MeController::class, 'contactHours'])->name('me.contact-hours');
