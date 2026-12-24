@@ -37,6 +37,7 @@ class MenuPostsTest extends TestCase
         $this->travelTo(Carbon::parse('2026-12-15 10:29', 'Asia/Dhaka'));
         config(['services.messenger.page_token' => 'page-token', 'services.messenger.graph' => 'https://graph.test/v21.0', 'app.url' => 'https://dawat.cloud']);
         $this->admin = User::factory()->admin()->create();
+        MenuPosts::saveSettings(['enabled' => true]); // F239 turned it off on the live site; these tests run it
         $area = Area::factory()->create(['name' => 'মধ্য বাড্ডা']);
         $kitchen = Kitchen::factory()->approved()->create(['area_id' => $area->id, 'display_name' => 'রহিমার রান্নাঘর']);
         $other = Kitchen::factory()->create(['area_id' => $area->id, 'display_name' => 'অনুমোদন হয়নি']);
