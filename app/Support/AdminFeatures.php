@@ -18,6 +18,7 @@ use App\Filament\Pages\MealCalculatorPage;
 use App\Filament\Pages\Money;
 use App\Filament\Pages\MoneyControlPage;
 use App\Filament\Pages\MoneyHistoryPage;
+use App\Filament\Pages\MyTasksPage;
 use App\Filament\Pages\OfferCandidates;
 use App\Filament\Pages\OpsCashPage;
 use App\Filament\Pages\OpsHeadIncomePage;
@@ -28,6 +29,7 @@ use App\Filament\Pages\PriceCalculatorPage;
 use App\Filament\Pages\ReconcilePage;
 use App\Filament\Pages\RoundRoutes;
 use App\Filament\Pages\StaffActivityPage;
+use App\Filament\Pages\StaffTasksPage;
 use App\Filament\Pages\StatsReports;
 use App\Filament\Pages\ZoneMap;
 use App\Filament\PageWidgets\DeliveryQualityTable;
@@ -115,7 +117,7 @@ final class AdminFeatures
      * A test checks that every other menu sits in PARTS.
      */
     public const ADMIN_ONLY = [PriceCalculatorPage::class, AreaResource::class, StaffResource::class, StaffRoleResource::class, ContactInfoPage::class,
-        ActivityLogResource::class, StaffActivityPage::class, OfferResource::class, OfferCandidates::class]; // F201; F211 offers: admins only; F216
+        ActivityLogResource::class, StaffActivityPage::class, OfferResource::class, OfferCandidates::class, StaffTasksPage::class]; // F201; F211 offers: admins only; F216; owner 24 Dec: the team's tasks
 
     /** Panel page/resource/widget class => feature key. */
     public const PARTS = [
@@ -188,6 +190,9 @@ final class AdminFeatures
         FacebookMenuPage::class => 'facebook', // F193
     ];
 
+    /** Every staff member has these, whatever their role (owner, 24 Dec: their own task list). */
+    public const EVERY_STAFF = [Dashboard::class, MyTasksPage::class];
+
     public const PREFIX = 'feature:';
 
     /** May the signed-in person open this part of the panel? */
@@ -200,7 +205,7 @@ final class AdminFeatures
         if ($user->isAdmin()) {
             return true;
         }
-        if ($class === Dashboard::class) {
+        if (in_array($class, self::EVERY_STAFF, true)) {
             return $user->isStaff();
         }
         $key = self::PARTS[$class] ?? null;

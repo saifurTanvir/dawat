@@ -38,6 +38,8 @@ Schedule::command('rounds:tick')->everyMinute()->withoutOverlapping();
 // Simple cook journey: days off after midnight; the menu reminder and the posting of unsent menus
 // run at the admin's times (admin → সময়সীমা; 9am and 10am by default).
 Schedule::command('cook-days apply')->dailyAt('00:01')->timezone('Asia/Dhaka')->withoutOverlapping();
+// Owner (24 Dec): the team's unfinished tasks go onto the new day's list.
+Schedule::command('staff-tasks:carry')->dailyAt('00:02')->timezone('Asia/Dhaka')->withoutOverlapping();
 Schedule::command('cook-days remind')->everyMinute()->when(fn () => Cutoffs::isNowForAnyone('menu_reminder'))->withoutOverlapping();
 Schedule::command('cook-days close')->everyMinute()->when(fn () => Cutoffs::isNowForAnyone('menu_until'))->withoutOverlapping();
 Schedule::command('cook-days publish')->everyMinute()->when(fn () => Cutoffs::isNowForAnyone('menu_publish'))->withoutOverlapping(); // F162
