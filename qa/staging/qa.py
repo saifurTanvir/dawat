@@ -664,6 +664,10 @@ def main():
     only = set(filter(None, os.environ.get('QA_ONLY', '').split(',')))
     if os.environ.get('QA_WIDE_TIMES') == '1':
         widen_times()
+    if re.fullmatch(r'\d+:\d+', os.environ.get('QA_BOX', '')):  # owner (24 Dec): box price on staging, "paisa:cook_pct"
+        paisa, pct = os.environ['QA_BOX'].split(':')
+        print('box: ' + srv(f"$a = App\\Models\\User::where('phone','{ADMIN}')->first(); App\\Models\\AppSetting::put(App\\Services\\Money\\BoxCost::KEY, ['paisa' => {int(paisa)}, 'cook_pct' => {int(pct)}], $a);"
+                            " echo json_encode(App\\Services\\Money\\BoxCost::setting() + App\\Services\\Money\\BoxCost::perPlate());"), flush=True)
     with sync_playwright() as pw:
         b = pw.chromium.launch()
         for t in TESTS:
