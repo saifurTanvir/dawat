@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>bn</string>
 	<key>CFBundleDisplayName</key>
-	<string>দাওয়াত — ঘরের খাবার</string>
+	<string>দাওয়াত</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
