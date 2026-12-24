@@ -93,6 +93,7 @@ final class AdminMenu
             Resources\PriceGuides\PriceGuideResource::class => ['দাম ও সেটিংস', 'সম্ভাব্য দামের তালিকা', 'গৃহিণীরা অ্যাপে যে প্রস্তাবিত দাম দেখেন; খাবার বেছে দিলে দাম ক্যালকুলেটর থেকে নিজে আসে'],
             Pages\CutoffsPage::class => ['দাম ও সেটিংস', null, 'কয়টার মধ্যে মেনু, বুকিং বা বাতিল করতে হবে'],
             Pages\ContactInfoPage::class => ['দাম ও সেটিংস', null, 'অ্যাপে দেখানো দাওয়াতের ফোন, ইমেইল, ঠিকানা'],
+            Pages\StoreReviewPage::class => ['দাম ও সেটিংস', null, 'প্লে স্টোর / অ্যাপ স্টোরের রিভিউয়ের জন্য একটা নম্বর আর নির্দিষ্ট কোড'],
             Resources\Areas\AreaResource::class => ['দাম ও সেটিংস', null, 'কোন কোন এলাকায় দাওয়াত চলে'],
             Resources\Tags\TagResource::class => ['দাম ও সেটিংস', null, 'মানুষকে চিহ্নিত করার লেবেল (যেমন "ভিআইপি")'],
             // ৮. স্টাফ ও নিরাপত্তা

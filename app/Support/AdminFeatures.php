@@ -31,6 +31,7 @@ use App\Filament\Pages\RoundRoutes;
 use App\Filament\Pages\StaffActivityPage;
 use App\Filament\Pages\StaffTasksPage;
 use App\Filament\Pages\StatsReports;
+use App\Filament\Pages\StoreReviewPage;
 use App\Filament\Pages\ZoneMap;
 use App\Filament\PageWidgets\DeliveryQualityTable;
 use App\Filament\Resources\ActivityLogs\ActivityLogResource;
@@ -117,7 +118,7 @@ final class AdminFeatures
      * A test checks that every other menu sits in PARTS.
      */
     public const ADMIN_ONLY = [PriceCalculatorPage::class, AreaResource::class, StaffResource::class, StaffRoleResource::class, ContactInfoPage::class,
-        ActivityLogResource::class, StaffActivityPage::class, OfferResource::class, OfferCandidates::class, StaffTasksPage::class]; // F201; F211 offers: admins only; F216; owner 24 Dec: the team's tasks
+        ActivityLogResource::class, StaffActivityPage::class, OfferResource::class, OfferCandidates::class, StaffTasksPage::class, StoreReviewPage::class]; // F237 store review login; F201; F211 offers: admins only; F216; owner 24 Dec: the team's tasks
 
     /** Panel page/resource/widget class => feature key. */
     public const PARTS = [
