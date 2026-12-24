@@ -1,0 +1,20 @@
+{
+    "customer": {
+        "appId": "cloud.dawat.customer",
+        "appName": "দাওয়াত — ঘরের খাবার",
+        "short": "দাওয়াত",
+        "nativeMin": "1.0"
+    },
+    "cook": {
+        "appId": "cloud.dawat.cook",
+        "appName": "দাওয়াত রাঁধুনি",
+        "short": "রাঁধুনি",
+        "nativeMin": "1.0"
+    },
+    "delivery": {
+        "appId": "cloud.dawat.delivery",
+        "appName": "দাওয়াত ডেলিভারি",
+        "short": "ডেলিভারি",
+        "nativeMin": "1.0"
+    }
+}

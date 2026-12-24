@@ -66,6 +66,11 @@ return [
         'timeout' => (int) env('AI_TIMEOUT', 30),
     ],
 
+    // Owner (24 Dec): store-app notifications. Base64 of the Firebase service-account JSON, in shared/.env only.
+    'fcm' => [
+        'service_account' => env('FCM_SERVICE_ACCOUNT'),
+    ],
+
     // F37: Web Push (free phone notifications). Keys are written to .env by `dawat:webpush-keys` on deploy.
     'webpush' => [
         'public_key' => env('WEBPUSH_PUBLIC_KEY'),

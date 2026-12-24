@@ -1,0 +1,84 @@
+# Owner (24 Dec): builds a store app for Android from the website's code.
+# Run it from Actions → "Build Android app". Without signing secrets it makes a test APK
+# (install it on a phone to try); with them, the signed .aab for the Play Store as well.
+# Secrets (repo settings, never in the code): ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
+# ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD; FIREBASE_ANDROID_<APP> = google-services.json (base64).
+name: Build Android app
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: 'Which app: customer, cook or delivery'
+        required: true
+        default: customer
+        type: choice
+        options: [customer, cook, delivery]
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      MOBILE_APP: ${{ inputs.app }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Build the app's screens
+        run: |
+          npm ci
+          MOBILE_BUILD="builtin-$(git rev-parse --short=7 HEAD)" npm run build:mobile
+          npx cap sync android
+
+      - name: Firebase (notifications)
+        env:
+          GS: ${{ secrets[format('FIREBASE_ANDROID_{0}', inputs.app)] }}
+        run: |
+          if [ -n "$GS" ]; then printf '%s' "$GS" | base64 -d > "mobile/$MOBILE_APP/android/app/google-services.json"; echo "notifications: on"; else echo "::warning::No FIREBASE_ANDROID_${MOBILE_APP} secret — the app builds, notifications stay off."; fi
+
+      - name: Test APK
+        working-directory: mobile/${{ inputs.app }}/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/dawat-$MOBILE_APP-test.apk"
+
+      - name: Signed Play Store bundle
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        working-directory: mobile/${{ inputs.app }}/android
+        run: |
+          if [ -z "$KS" ]; then echo "::notice::No signing secrets yet — only the test APK was made."; exit 0; fi
+          printf '%s' "$KS" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          ./gradlew --no-daemon bundleRelease \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/upload.jks" \
+            -Pandroid.injected.signing.store.password="$KS_PASS" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASS"
+          cp app/build/outputs/bundle/release/app-release.aab "$GITHUB_WORKSPACE/dawat-$MOBILE_APP.aab"
+          rm -f "$RUNNER_TEMP/upload.jks"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dawat-${{ inputs.app }}-android
+          path: |
+            dawat-*-test.apk
+            dawat-*.aab
+          if-no-files-found: error
+          retention-days: 14

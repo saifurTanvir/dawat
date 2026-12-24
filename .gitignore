@@ -34,3 +34,6 @@ Thumbs.db
 /public/js/filament
 /public/fonts/filament
 /public/robots.txt
+mobile/dist/
+mobile/.public-*/
+public/app-bundles/

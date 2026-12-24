@@ -19,6 +19,8 @@ class CxIssue extends Model
         'low_review' => ['খাবার পছন্দ হয়নি', 'danger'],
         'guest' => ['অতিথির খাবার', 'info'],
         'bill_due' => ['বিলের টাকা বাকি', 'warning'], // F219
+        'temp_cook' => ['অস্থায়ী গৃহিণী', 'warning'], // F230
+        'account_delete' => ['অ্যাকাউন্ট মোছার অনুরোধ', 'danger'], // owner, 24 Dec: store apps
         'price' => ['দাম সীমার বেশি — খাবার আটকে', 'danger'], // F225: dealt with first
     ];
 

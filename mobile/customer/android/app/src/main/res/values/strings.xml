@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">দাওয়াত — ঘরের খাবার</string>
+    <string name="title_activity_main">দাওয়াত — ঘরের খাবার</string>
+    <string name="package_name">cloud.dawat.customer</string>
+    <string name="custom_url_scheme">cloud.dawat.customer</string>
+</resources>

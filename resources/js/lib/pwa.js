@@ -8,7 +8,7 @@ const ua = navigator.userAgent || '';
 export const install = reactive({
     canPrompt: false,
     installed: false,
-    standalone: window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true,
+    standalone: Boolean(import.meta.env.VITE_APP_FLAVOR) || window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true, // a store app is installed already
     platform: /iphone|ipad|ipod/i.test(ua) ? 'ios' : /android/i.test(ua) ? 'android' : 'other',
     // Facebook, Messenger, WhatsApp and Instagram open links in their own browser, which cannot install.
     inAppBrowser: /FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Line\//i.test(ua),
