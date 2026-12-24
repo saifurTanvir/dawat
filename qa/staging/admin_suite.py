@@ -587,8 +587,11 @@ def a072(c):
     p = c['page']; po = j("$p = App\\Models\\Post::where('status','live')->where('plates_left','>',0)->orderByDesc('id')->first() ?? tap(App\\Models\\Post::orderByDesc('id')->first(), fn($p) => $p?->forceFill(['status' => 'live', 'plates_left' => 3, 'available_until' => now()->addHours(3)])->save()); echo json_encode($p ? ['k' => $p->kitchen_id, 'id' => $p->id, 'left' => $p->plates_left] : []);")
     check(po, 'চালু পোস্ট নেই')
     admin(p, f"/admin/posts/{po['id']}")
-    fil.act(p, 'platesFor', None, {'plates_left': max(0, po['left'] - 1)})
-    check(one(f"App\\Models\\Post::find({po['id']})->plates_left") == str(max(0, po['left'] - 1)), 'প্লেট বদলায়নি')
+    want = 0  # always within what the post allows (booked plates stay booked)
+    n = fil.act(p, 'platesFor', None, {'plates_left': want})
+    got = one(f"App\\Models\\Post::find({po['id']})->plates_left")
+    check(got == str(want), f"প্লেট বদলায়নি ({po['left']} → চাওয়া {want}, আছে {got}; {n})")
+    return f"{po['left']} → {want}"
 
 
 @case(['ADM-073'], 'প্রতিদিনের মেনু')

@@ -4,6 +4,8 @@ namespace App\Filament\Actions;
 
 use App\Enums\KitchenStatus;
 use App\Models\Kitchen;
+use App\Models\Order;
+use App\Services\Kitchens\SuspendKitchen;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
@@ -50,10 +52,12 @@ class KitchenModerationActions
                 ->schema([
                     Textarea::make('reason')->label('কারণ (গৃহিণী দেখতে পাবেন)')->required()->maxLength(255),
                 ])
+                ->modalDescription('আজ থেকে সামনের যত বক্স বুক আছে সব বাতিল হবে, ফিডের পোস্ট নেমে যাবে।')
                 ->visible(fn (Kitchen $record) => $record->status === KitchenStatus::Approved)
                 ->action(function (Kitchen $record, array $data) {
-                    $record->suspend(auth()->user(), $data['reason']);
-                    Notification::make()->title('সাময়িক বন্ধ করা হয়েছে')->send();
+                    $n = app(SuspendKitchen::class)($record, auth()->user(), $data['reason']);
+                    Notification::make()->title('সাময়িক বন্ধ করা হয়েছে')
+                        ->body($n ? Order::banglaDigits((string) $n).'টা বুক হওয়া বক্স বাতিল হলো; গ্রাহক আর এলাকা ম্যানেজার জানলেন।' : null)->send();
                 }),
 
             // F5: a cook asked to let buyers reach another number and chose admin approval.

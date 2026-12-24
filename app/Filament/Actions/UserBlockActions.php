@@ -4,6 +4,7 @@ namespace App\Filament\Actions;
 
 use App\Enums\UserStatus;
 use App\Models\User;
+use App\Services\Kitchens\SuspendKitchen;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 
@@ -27,7 +28,7 @@ class UserBlockActions
                     $record->tokens()->delete();
                     // A blocked cook must stop receiving calls at once.
                     if ($record->kitchen?->isApproved()) {
-                        $record->kitchen->suspend(auth()->user(), 'ইউজার বন্ধ করা হয়েছে');
+                        app(SuspendKitchen::class)($record->kitchen, auth()->user(), 'ইউজার বন্ধ করা হয়েছে');
                     }
                     Notification::make()->title('ইউজার বন্ধ করা হয়েছে')->send();
                 }),
