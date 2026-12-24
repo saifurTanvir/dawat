@@ -5,7 +5,6 @@ namespace Tests\Feature\Regular;
 use App\Actions\PairCustomer;
 use App\Enums\MealSlot;
 use App\Enums\OrderStatus;
-use App\Filament\Resources\Stickers\Pages\ManageStickers;
 use App\Models\Area;
 use App\Models\Customer;
 use App\Models\Kitchen;
@@ -18,7 +17,6 @@ use App\Support\Roles;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class DeliveryTest extends TestCase
@@ -194,30 +192,13 @@ class DeliveryTest extends TestCase
         $this->actingAs(User::factory()->create(), 'sanctum')->postJson('/api/v1/stickers/ABCDEFGH/received')->assertNotFound();
     }
 
-    public function test_admin_prints_a_sticker_sheet(): void
+    public function test_box_stickers_are_hidden_from_the_panel(): void
     {
+        // Owner (24 Dec): no box stickers or scanning any more.
         $this->actingAs(User::factory()->admin()->create());
 
-        Livewire::test(ManageStickers::class)->callAction('newSheet', ['paper' => 'a4', 'pages' => 1])->assertHasNoActionErrors();
-
-        $this->assertSame(32, Sticker::count());
-        $batch = Sticker::value('batch');
-        $this->get("/admin/stickers/sheet/{$batch}?paper=a4")->assertOk()->assertSee('<svg', false)->assertSee(Sticker::first()->displayCode())->assertSee('size: A4', false);
-        $this->get('/admin/stickers')->assertOk();
+        $this->get('/admin/stickers')->assertForbidden();
         $this->get('/admin/orders')->assertOk();
-    }
-
-    public function test_thermal_labels_hold_four_stickers_each(): void
-    {
-        $this->actingAs(User::factory()->admin()->create());
-
-        Livewire::test(ManageStickers::class)->callAction('newSheet', ['paper' => 'thermal', 'pages' => 5])->assertHasNoActionErrors();
-
-        $this->assertSame(20, Sticker::count());
-        $html = $this->get('/admin/stickers/sheet/'.Sticker::value('batch'))->assertOk()
-            ->assertSee('size: 75mm 100mm', false)->assertSee(Sticker::latest('id')->first()->displayCode())->getContent();
-        $this->assertSame(5, substr_count($html, '<section class="label">'));
-        $this->assertSame(20, substr_count($html, '<div class="sticker">'));
     }
 
     public function test_sticker_codes_avoid_look_alike_characters(): void

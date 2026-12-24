@@ -196,9 +196,10 @@ const routes = [
         meta: { requiresAuth: true },
     },
     {
+        // Owner (24 Dec): box stickers are gone; an old sticker's link opens the home page.
         path: '/s/:code',
         name: 'sticker',
-        component: () => import('./pages/StickerPage.vue'),
+        redirect: '/',
     },
     // Owner (24 Dec): sign out and delete the account (the store apps' "বের হন" opens this)
     { path: '/account', name: 'account', component: () => import('./pages/AccountPage.vue'), meta: { requiresAuth: true } },
