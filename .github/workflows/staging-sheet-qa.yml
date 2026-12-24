@@ -11,6 +11,10 @@ on:
         description: fill staging with the journey-morning set first
         type: boolean
         default: true
+      wide_times:
+        description: open every time window on staging first (owner, 24 Dec) so the day's work can be tested at any hour
+        type: boolean
+        default: true
       only:
         description: only these case IDs (comma separated), empty = all
         default: ''
@@ -75,6 +79,7 @@ jobs:
           QA_BASE: https://staging.dawat.cloud
           QA_OUT: qa-out
           QA_ONLY: ${{ inputs.only }}
+          QA_WIDE_TIMES: ${{ inputs.wide_times && '1' || '0' }}
           STAGING_AUTH: ${{ secrets.STAGING_AUTH }}
         run: |
           [ -n "$STAGING_AUTH" ] || { echo "::error::STAGING_AUTH secret is missing"; exit 1; }
