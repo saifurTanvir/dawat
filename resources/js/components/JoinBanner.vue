@@ -8,7 +8,7 @@
         >
             <div
                 v-if="open"
-                class="fixed inset-0 z-50 flex items-end justify-center bg-ink/55 sm:items-center sm:p-6"
+                class="fixed inset-0 z-50 flex items-end justify-center bg-ink/55 pb-[env(safe-area-inset-bottom)] sm:items-center sm:p-6"
                 @click.self="close"
             >
                 <div

@@ -18,3 +18,22 @@ export async function openOutside(url) {
     const { Browser } = await import('@capacitor/browser');
     await Browser.open({ url: siteUrl(url) });
 }
+
+/**
+ * The phone's back button (Android): close an open box first, then go back a page; on the first
+ * page it puts the app away, as other apps do.
+ */
+export async function startNativeBack(router) {
+    const { SystemBars, SystemBarsStyle } = await import('@capacitor/core');
+    SystemBars.setStyle({ style: SystemBarsStyle.Light }).catch(() => {}); // dark icons on our light page
+    const { App } = await import('@capacitor/app');
+    App.addListener('backButton', () => {
+        const open = document.querySelector('[aria-modal="true"]');
+        if (open) {
+            open.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            return;
+        }
+        if (window.history.state?.back) router.back();
+        else App.minimizeApp();
+    });
+}
