@@ -27,10 +27,10 @@ class UserBlockActions
                     $record->update(['status' => UserStatus::Blocked]);
                     $record->tokens()->delete();
                     // A blocked cook must stop receiving calls at once.
-                    if ($record->kitchen?->isApproved()) {
-                        app(SuspendKitchen::class)($record->kitchen, auth()->user(), 'ইউজার বন্ধ করা হয়েছে');
-                    }
-                    Notification::make()->title('ইউজার বন্ধ করা হয়েছে')->send();
+                    // Her regular customers go on the "জুটির অপেক্ষায়" list (F243); pick their new cook there.
+                    $r = $record->kitchen?->isApproved()
+                        ? app(SuspendKitchen::class)($record->kitchen, auth()->user(), 'ইউজার বন্ধ করা হয়েছে') : null;
+                    Notification::make()->title('ইউজার বন্ধ করা হয়েছে')->body($r ? SuspendKitchen::summary($r) : null)->send();
                 }),
 
             Action::make('unblock')
