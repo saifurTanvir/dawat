@@ -16,6 +16,10 @@ on:
         default: customer
         type: choice
         options: [customer, cook, delivery]
+      publish:
+        description: 'Put the signed APK on dawat.cloud/app for people to install (until the Play Store has it)'
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -122,13 +126,49 @@ jobs:
             -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
             -Pandroid.injected.signing.key.password="$KEY_PASS"
           cp app/build/outputs/bundle/release/app-release.aab "$GITHUB_WORKSPACE/dawat-$MOBILE_APP.aab"
+          # Owner (26 Dec, F244): the same signed build as an APK, for installing from our own site.
+          ./gradlew --no-daemon assembleRelease \
+            -Pandroid.injected.signing.store.file="$KS_FILE" \
+            -Pandroid.injected.signing.store.password="$KS_PASS" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASS"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/dawat-$MOBILE_APP.apk"
           rm -f "$KS_FILE"
 
       - uses: actions/upload-artifact@v4
         with:
           name: dawat-${{ inputs.app }}-android
           path: |
-            dawat-*-test.apk
+            dawat-*.apk
             dawat-*.aab
           if-no-files-found: error
           retention-days: 14
+
+      - name: Put the APK on dawat.cloud/app
+        if: ${{ inputs.publish }}
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '/var/www/dawat' }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          apk="dawat-$MOBILE_APP.apk"
+          if [ ! -s "$apk" ]; then echo "::warning::No signed APK (no signing key) — nothing put on the site."; exit 0; fi
+          install -m 700 -d ~/.ssh
+          key="$(printf '%s' "$DEPLOY_SSH_KEY" | tr -d '\r')"
+          case "$key" in
+            *"-----BEGIN"*) printf '%s\n' "$key" > ~/.ssh/deploy_key ;;
+            *) printf '%s' "$key" | tr -d ' \n' | base64 -d > ~/.ssh/deploy_key 2>/dev/null || true ;;
+          esac
+          chmod 600 ~/.ssh/deploy_key
+          if [ -n "$DEPLOY_KNOWN_HOSTS" ]; then printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts; else ssh-keyscan -p "$DEPLOY_PORT" -H "$DEPLOY_HOST" > ~/.ssh/known_hosts 2>/dev/null; fi
+          SSH="ssh -i $HOME/.ssh/deploy_key -p $DEPLOY_PORT -o BatchMode=yes -o ConnectTimeout=30 $DEPLOY_USER@$DEPLOY_HOST"
+          # shared storage (storage/app/private), so every deploy keeps it; written whole, then swapped in
+          dir="$DEPLOY_PATH/shared/storage/app/private/app-downloads"
+          $SSH "mkdir -p '$dir' && cat > '$dir/.$apk.part' && mv '$dir/.$apk.part' '$dir/$apk'" < "$apk"
+          printf '{"version":"1.0 (%s)","built_at":"%s","commit":"%s"}' "$APP_VERSION_CODE" "$(TZ=Asia/Dhaka date '+%Y-%m-%d %H:%M')" "$(git rev-parse --short=7 HEAD)" \
+            | $SSH "cat > '$dir/dawat-$MOBILE_APP.json'"
+          rm -f ~/.ssh/deploy_key
+          echo "::notice::https://dawat.cloud/app/android/$MOBILE_APP.apk is now the new build."
