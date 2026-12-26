@@ -8,10 +8,19 @@
             <p class="font-semibold">✅ অ্যাপ ফোনে আছে — হোম স্ক্রিনে "দাওয়াত" চাপুন।</p>
         </div>
         <template v-else>
+            <!-- Owner (26 Dec, F244): until the Play Store has it, Android phones get the real app as an APK. -->
+            <template v-if="apk && install.platform !== 'ios'">
+                <a :href="apk.url" class="btn-primary mt-5 w-full gap-2 text-lg" download>
+                    <span aria-hidden="true">🤖</span> Android অ্যাপ নামান
+                </a>
+                <p class="mt-2 text-sm text-muted">{{ apkLine }}</p>
+                <p class="mt-1 text-sm">নামানো শেষে ফাইলটা খুলে "ইনস্টল" চাপুন। ফোন "অজানা অ্যাপ" বললে "অনুমতি দিন"।</p>
+                <p class="mt-4 text-sm text-muted">অথবা অ্যাপ না নামিয়ে:</p>
+            </template>
             <a v-if="install.inAppBrowser && install.platform === 'android'" :href="chromeIntent" class="btn-primary mt-5 w-full gap-2 text-lg">
                 <span aria-hidden="true">📲</span> অ্যাপ ইনস্টল করুন
             </a>
-            <button v-else type="button" class="btn-primary mt-5 w-full gap-2 text-lg" @click="installNow">
+            <button v-else type="button" :class="apk && install.platform !== 'ios' ? 'btn-quiet mt-2 w-full gap-2 border border-rule' : 'btn-primary mt-5 w-full gap-2 text-lg'" @click="installNow">
                 <span aria-hidden="true">📲</span> অ্যাপ ইনস্টল করুন
             </button>
             <p v-if="hint" class="mt-3 text-sm" role="status">{{ hint }}</p>
@@ -29,7 +38,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { install, promptInstall } from '@/lib/pwa';
 
 // Android opens this in Chrome (not Facebook's or WhatsApp's own browser, which cannot install).
@@ -38,6 +47,17 @@ const chromeIntent = `intent://${window.location.host}/app#Intent;scheme=https;p
 const appUrl = `${window.location.origin}/app`;
 const whatsappShare = 'https://wa.me/?text=' + encodeURIComponent(`দাওয়াত অ্যাপ ফোনে রাখুন — পাড়ার ঘরের খাবার: ${appUrl}`);
 const copied = ref(false);
+const apk = ref(null);
+const bn = (v) => String(v).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[d]);
+const apkLine = computed(() => (apk.value ? `ফাইলের আকার ${bn(apk.value.size_mb)} MB · Play Store-এ আসার আগ পর্যন্ত এখান থেকে` : ''));
+onMounted(async () => {
+    try {
+        const r = await fetch('/app/android/customer.json', { headers: { Accept: 'application/json' } });
+        apk.value = r.ok ? (await r.json()).android : null;
+    } catch {
+        apk.value = null;
+    }
+});
 const hint = ref('');
 
 // One button for everyone: the browser's own install dialog where it has one, else one short line.

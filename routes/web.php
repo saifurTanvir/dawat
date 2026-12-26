@@ -2,6 +2,7 @@
 
 use App\Filament\Resources\CallRecordings\CallRecordingResource;
 use App\Http\Controllers\Web\AdLeadController;
+use App\Http\Controllers\Web\AppDownloadController;
 use App\Http\Controllers\Web\BillController;
 use App\Http\Controllers\Web\BoxLabelController;
 use App\Http\Controllers\Web\CallListController;
@@ -41,6 +42,10 @@ Route::get('/app/qr.svg', fn () => response(QrImage::svg(url('/app')), 200, [
     'Content-Type' => 'image/svg+xml',
     'Cache-Control' => 'public, max-age=86400',
 ]))->name('app.qr');
+
+// F244: the Android app as an APK from our own site, until the Play Store has it.
+Route::get('/app/android/{app}.json', [AppDownloadController::class, 'show'])->whereIn('app', AppDownloadController::APPS)->name('app.android.info');
+Route::get('/app/android/{app}.apk', [AppDownloadController::class, 'download'])->whereIn('app', AppDownloadController::APPS)->name('app.android.apk');
 
 // F50: the admin shows a one-time login link as a QR on their own screen.
 Route::get('/admin-tools/login-qr', function (Request $request) {
