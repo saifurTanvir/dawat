@@ -4,7 +4,8 @@
 # Signing: each app's upload key lives on the server (shared/android-signing/<app>.jks and its
 # password file, made by this workflow the first time) and is fetched over the deploy SSH key — it
 # never goes into the code, the chat or the logs. ANDROID_KEYSTORE_* secrets, if set, are used instead.
-# FIREBASE_ANDROID_<APP> = google-services.json, pasted as it is.
+# FIREBASE_ANDROID = google-services.json, pasted as it is: one Firebase project holds all three apps,
+# so one file serves them all (FIREBASE_ANDROID_<APP>, if set, wins for that app).
 name: Build Android app
 
 on:
@@ -53,7 +54,7 @@ jobs:
 
       - name: Firebase (notifications)
         env:
-          GS: ${{ secrets[format('FIREBASE_ANDROID_{0}', inputs.app)] }}
+          GS: ${{ secrets[format('FIREBASE_ANDROID_{0}', inputs.app)] || secrets.FIREBASE_ANDROID }}
         run: |
           out="mobile/$MOBILE_APP/android/app/google-services.json"
           # the file Firebase gives, pasted as it is (or as base64)
