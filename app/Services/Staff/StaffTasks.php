@@ -204,6 +204,21 @@ final class StaffTasks
         })->filter(fn (array $r) => $r['total'] > 0 || $r['minutes'] > 0 || $r['online'] || ! $r['user']->isAdmin())->values();
     }
 
+    /** F247: a task as it stands now — the last day it was carried to. */
+    public static function latest(?int $taskId): ?StaffTask
+    {
+        $task = $taskId ? StaffTask::find($taskId) : null;
+        for ($i = 0; $task && $i < 400; $i++) {
+            $next = StaffTask::where('carried_from_id', $task->id)->first();
+            if (! $next) {
+                break;
+            }
+            $task = $next;
+        }
+
+        return $task;
+    }
+
     /**
      * F245: a time typed by hand — "৩০", "৩০মি", "১ঘ", "১ঘ ৩০মি", "1.5h", "২ ঘণ্টা" — in minutes.
      * A bare number is minutes. Null when nothing (or nothing sensible) was written.
