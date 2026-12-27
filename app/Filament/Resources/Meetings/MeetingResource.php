@@ -54,7 +54,7 @@ class MeetingResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserGroup;
 
-    protected static string|UnitEnum|null $navigationGroup = 'আজকের কাজ';
+    protected static string|UnitEnum|null $navigationGroup = 'মিটিং ও পরিকল্পনা';
 
     protected static ?string $modelLabel = 'মিটিং';
 
@@ -132,7 +132,7 @@ class MeetingResource extends Resource
                             ->afterStateHydrated(fn ($component, $record) => $component->state($record?->estimate_minutes ? StaffTasks::short($record->estimate_minutes) : null)),
                         DatePicker::make('due_on')->label('কবের মধ্যে')->native(false),
                         Placeholder::make('sent')->hiddenLabel()->columnSpan(4)
-                            ->content(fn ($record) => $record?->task ? new HtmlString('✅ কাজে পাঠানো হয়েছে · এখন: <b>'.e($record->task->status->label()).'</b>') : null)
+                            ->content(fn ($record) => ($now = StaffTasks::latest($record?->staff_task_id)) ? new HtmlString('✅ কাজে পাঠানো হয়েছে · এখন: <b>'.e($now->status->label()).'</b>') : null)
                             ->visible(fn ($record) => (bool) $record?->staff_task_id),
                     ])
                     ->mutateRelationshipDataBeforeCreateUsing(fn (array $data) => self::actionData($data))
