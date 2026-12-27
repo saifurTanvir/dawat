@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\StaffTaskStatus;
+use App\Services\Staff\StaffTasks;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -23,6 +24,11 @@ class StaffTask extends Model
             'position' => 'integer',
             'carried_at' => 'datetime',
             'status_at' => 'datetime',
+            'estimate_minutes' => 'integer',
+            'spent_minutes' => 'integer',
+            'due_on' => 'date',
+            'started_at' => 'datetime',
+            'ended_at' => 'datetime',
         ];
     }
 
@@ -39,6 +45,18 @@ class StaffTask extends Model
     public function updates(): HasMany
     {
         return $this->hasMany(StaffTaskUpdate::class)->latest('id');
+    }
+
+    /** F245: past its due date and not finished. */
+    public function isOverdue(): bool
+    {
+        return $this->due_on !== null && $this->status->isOpen() && $this->due_on->toDateString() < StaffTasks::today();
+    }
+
+    /** F245: took longer than the estimate. */
+    public function isOverEstimate(): bool
+    {
+        return $this->estimate_minutes && $this->spent_minutes && $this->spent_minutes > $this->estimate_minutes;
     }
 
     public function isCarried(): bool

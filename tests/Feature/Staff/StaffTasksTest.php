@@ -130,4 +130,48 @@ class StaffTasksTest extends TestCase
             ->assertHasNoActionErrors();
         $this->assertSame(3, StaffTask::where('user_id', $riya->id)->count());
     }
+
+    /** F245: open tasks first; estimate and due date from the assigner; times from the person. */
+    public function test_tabs_and_hand_written_times(): void
+    {
+        $admin = $this->admin();
+        $riya = $this->cx();
+
+        $this->actingAs($admin);
+        Livewire::test(StaffTasksPage::class)
+            ->callAction('assign', ['user_id' => $riya->id, 'day' => StaffTasks::today(), 'lines' => "লিফলেট প্রিন্ট — ১ঘ ৩০মি\nলিডে ফোন", 'estimate' => '৩০মি', 'due_on' => '2026-12-30'])
+            ->assertHasNoActionErrors();
+        [$print, $call] = StaffTask::where('user_id', $riya->id)->orderBy('position')->get()->all();
+        $this->assertSame('লিফলেট প্রিন্ট', $print->title);
+        $this->assertSame(90, $print->estimate_minutes);
+        $this->assertSame(30, $call->estimate_minutes);
+        $this->assertSame('2026-12-30', $call->due_on->toDateString());
+
+        $this->actingAs($riya);
+        StaffTasks::update($call, $riya, StaffTaskStatus::Done);
+        $page = Livewire::test(MyTasksPage::class)->assertOk()
+            ->assertSee('লিফলেট প্রিন্ট')->assertDontSee('লিডে ফোন') // opens on the open ones
+            ->call('pickTab', 'done')->assertSee('লিডে ফোন')->assertDontSee('লিফলেট প্রিন্ট')
+            ->call('pickTab', 'all')->assertSee('লিফলেট প্রিন্ট')->assertSee('লিডে ফোন')->assertSee('আনুমানিক ১ঘ ৩০মি');
+
+        // after it was closed, she writes the times
+        $page->callTableAction('times', $call, ['started_at' => '2026-12-27 10:00:00', 'ended_at' => '2026-12-27 11:00:00', 'spent' => '৪৫মি'])
+            ->assertHasNoTableActionErrors();
+        $call->refresh();
+        $this->assertSame(45, $call->spent_minutes);
+        $this->assertSame('2026-12-27 04:00:00', $call->started_at->utc()->toDateTimeString()); // typed in Dhaka time
+        $this->assertTrue($call->spent_minutes > $call->estimate_minutes && $call->isOverEstimate());
+
+        // a wrong time is refused, nothing saved
+        $page->callTableAction('times', $print, ['started_at' => null, 'ended_at' => null, 'spent' => 'অনেক'])->assertHasTableActionErrors(['spent']);
+        $this->assertNull($print->fresh()->spent_minutes);
+
+        // the times go with a task carried to the next day
+        $print->forceFill(['estimate_minutes' => 90, 'due_on' => '2026-12-01', 'spent_minutes' => 20])->save();
+        $this->assertTrue($print->fresh()->isOverdue());
+        $this->travel(1)->days();
+        StaffTasks::carryForward();
+        $next = StaffTask::where('carried_from_id', $print->id)->first();
+        $this->assertSame([90, 20, '2026-12-01'], [$next->estimate_minutes, $next->spent_minutes, $next->due_on->toDateString()]);
+    }
 }
