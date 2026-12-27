@@ -40,7 +40,7 @@ final class StaffTasks
      *
      * @return Collection<int, StaffTask>
      */
-    public static function assign(User $to, string $day, string $lines, ?User $by, ?string $details = null): Collection
+    public static function assign(User $to, string $day, string $lines, ?User $by, ?string $details = null, ?int $estimate = null, ?string $dueOn = null): Collection
     {
         $titles = collect(preg_split('/\R/u', $lines))
             ->map(fn ($l) => trim(preg_replace('/^\s*(?:[0-9০-৯]+\s*[.)।:-]|[-*•])\s*/u', '', (string) $l)))
@@ -49,9 +49,12 @@ final class StaffTasks
 
         $tasks = collect();
         foreach ($titles as $t) {
+            // F245: "লিফলেট প্রিন্ট — ১ঘ" — a time at the end of a line is that task's own estimate
+            [$t, $own] = self::splitEstimate($t);
             $tasks->push(StaffTask::create([
                 'user_id' => $to->id, 'day' => $day, 'first_day' => $day, 'position' => ++$pos, 'title' => mb_substr($t, 0, 500),
                 'details' => $titles->count() === 1 ? $details : null, 'status' => StaffTaskStatus::Todo, 'assigned_by' => $by?->id,
+                'estimate_minutes' => $own ?? $estimate, 'due_on' => $dueOn,
             ]));
         }
 
@@ -106,6 +109,9 @@ final class StaffTasks
                     $kept[] = StaffTask::create([
                         'user_id' => $userId, 'day' => $today, 'first_day' => $t->first_day, 'position' => 0, 'title' => $t->title, 'details' => $t->details,
                         'status' => $t->status, 'progress' => $t->progress, 'note' => $t->note, 'assigned_by' => $t->assigned_by, 'carried_from_id' => $t->id,
+                        // F245: the ticket's times go with it
+                        'estimate_minutes' => $t->estimate_minutes, 'due_on' => $t->due_on, 'spent_minutes' => $t->spent_minutes,
+                        'started_at' => $t->started_at, 'ended_at' => $t->ended_at,
                     ]);
                     $n++;
                 }
@@ -196,6 +202,52 @@ final class StaffTasks
                 'carried' => $mine->filter->isCarried()->count(),
             ];
         })->filter(fn (array $r) => $r['total'] > 0 || $r['minutes'] > 0 || $r['online'] || ! $r['user']->isAdmin())->values();
+    }
+
+    /**
+     * F245: a time typed by hand — "৩০", "৩০মি", "১ঘ", "১ঘ ৩০মি", "1.5h", "২ ঘণ্টা" — in minutes.
+     * A bare number is minutes. Null when nothing (or nothing sensible) was written.
+     */
+    public static function parseMinutes(?string $text): ?int
+    {
+        $t = trim(strtr((string) $text, ['০' => '0', '১' => '1', '২' => '2', '৩' => '3', '৪' => '4', '৫' => '5', '৬' => '6', '৭' => '7', '৮' => '8', '৯' => '9']));
+        $t = mb_strtolower($t);
+        if ($t === '') {
+            return null;
+        }
+        if (preg_match('/^\d+$/', $t)) {
+            $m = (int) $t;
+        } else {
+            if (! preg_match('/^(?:(\d+(?:\.\d+)?)\s*(?:ঘণ্টা|ঘন্টা|ঘ|h|hr|hrs|hour|hours))?\s*(?:(\d+)\s*(?:মিনিট|মি|m|min|mins))?$/u', $t, $x) || ($x[1] ?? '') === '' && ($x[2] ?? '') === '') {
+                return null;
+            }
+            $m = (int) round(((float) ($x[1] ?? 0)) * 60) + (int) ($x[2] ?? 0);
+        }
+
+        return $m > 0 && $m <= 60000 ? $m : null;
+    }
+
+    /** "কাজ — ১ঘ" → ["কাজ", 60]; a line without a time at its end stays as it is. */
+    public static function splitEstimate(string $line): array
+    {
+        if (preg_match('/^(.*\S)\s*[—–-]\s*([০-৯0-9.]+\s*(?:ঘণ্টা|ঘন্টা|ঘ|h|hr|মিনিট|মি|m|min)(?:\s*[০-৯0-9]+\s*(?:মিনিট|মি|m|min))?)\s*$/u', $line, $x)
+            && ($m = self::parseMinutes($x[2])) !== null) {
+            return [$x[1], $m];
+        }
+
+        return [$line, null];
+    }
+
+    /** "১ঘ ৩০মি" — short, for the task card. */
+    public static function short(?int $minutes): string
+    {
+        if (! $minutes) {
+            return '—';
+        }
+        $h = intdiv($minutes, 60);
+        $m = $minutes % 60;
+
+        return trim(($h ? Order::banglaDigits($h).'ঘ ' : '').($m ? Order::banglaDigits($m).'মি' : ''));
     }
 
     public static function duration(int $minutes): string
