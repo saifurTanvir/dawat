@@ -35,5 +35,7 @@
         @endforeach
     </div>
 
+    @include('filament.pages.partials.staff-task-tabs')
+
     {{ $this->table }}
 </x-filament-panels::page>

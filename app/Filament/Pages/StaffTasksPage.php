@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Enums\StaffTaskStatus;
 use App\Filament\Concerns\InAdminMenu;
+use App\Filament\Concerns\StaffTaskTabs;
 use App\Filament\Support\StaffTaskColumns;
 use App\Models\Order;
 use App\Models\StaffTask;
@@ -25,6 +26,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Url;
@@ -39,6 +41,7 @@ class StaffTasksPage extends Page implements HasTable
 {
     use InAdminMenu;
     use InteractsWithTable;
+    use StaffTaskTabs;
 
     protected string $view = 'filament.pages.staff-tasks';
 
@@ -102,9 +105,15 @@ class StaffTasksPage extends Page implements HasTable
                         ->placeholder("১. গতকালের অভিযোগগুলো ফোন করে মেটানো\n২. নতুন ৫ জন গৃহিণীর পিন নেওয়া\n৩. বাড্ডার লিডে ফোন")
                         ->helperText('নম্বর লিখলেও হবে, না লিখলেও হবে — ক্রম ঠিক থাকবে। আগের কাজের পরে যোগ হয়।'),
                     Textarea::make('details')->label('বিস্তারিত (একটা কাজ দিলে, ঐচ্ছিক)')->rows(2),
+                    // F245: agreed with the person before giving the work
+                    TextInput::make('estimate')->label('আনুমানিক সময় (প্রতিটা কাজের, ঐচ্ছিক)')->placeholder('যেমন ৩০মি, ১ঘ, ১ঘ ৩০মি')
+                        ->helperText('কোনো কাজের আলাদা সময় হলে লাইনের শেষে লিখুন, যেমন "লিফলেট প্রিন্ট — ১ঘ"।')
+                        ->rule(fn () => fn (string $attribute, $value, \Closure $fail) => filled($value) && StaffTasks::parseMinutes($value) === null ? $fail('সময়টা এভাবে লিখুন: ৩০মি, ১ঘ বা ১ঘ ৩০মি') : null),
+                    DatePicker::make('due_on')->label('কবের মধ্যে শেষ করতে হবে (ঐচ্ছিক)')->native(false),
                 ])
                 ->action(function (array $data) {
-                    $tasks = StaffTasks::assign(User::findOrFail($data['user_id']), Carbon::parse($data['day'])->toDateString(), $data['lines'], auth()->user(), $data['details'] ?? null);
+                    $tasks = StaffTasks::assign(User::findOrFail($data['user_id']), Carbon::parse($data['day'])->toDateString(), $data['lines'], auth()->user(), $data['details'] ?? null,
+                        StaffTasks::parseMinutes($data['estimate'] ?? null), filled($data['due_on'] ?? null) ? Carbon::parse($data['due_on'])->toDateString() : null);
                     Notification::make()->title(Order::banglaDigits($tasks->count()).'টা কাজ দেওয়া হয়েছে')->body('উনি পুশ নোটিফিকেশন পাবেন, আর "আমার কাজ"-এ দেখবেন।')->success()->send();
                 }),
             Action::make('prev')->label('আগের দিন')->icon(Heroicon::OutlinedChevronLeft)->color('gray')->url(static::getUrl(['day' => $d->copy()->subDay()->toDateString()])),
@@ -116,10 +125,15 @@ class StaffTasksPage extends Page implements HasTable
         ];
     }
 
+    protected function dayTasks(): Builder
+    {
+        return StaffTask::query()->whereDate('day', $this->theDay());
+    }
+
     public function table(Table $table): Table
     {
         return $table
-            ->query(fn () => StaffTask::query()->with('user')->whereDate('day', $this->theDay()))
+            ->query(fn () => $this->showTasks($this->dayTasks()->with('user')))
             ->defaultGroup(Group::make('user.name')->label('')->collapsible())
             ->defaultSort('position')
             ->paginated(false)
@@ -130,13 +144,22 @@ class StaffTasksPage extends Page implements HasTable
                     StaffTaskColumns::historyAction(),
                     StaffTaskColumns::updateAction()->label('অবস্থা বদলান'),
                     Action::make('edit')->label('লেখা বদলান')->icon(Heroicon::OutlinedPencil)
-                        ->fillForm(fn (StaffTask $t) => ['title' => $t->title, 'details' => $t->details, 'position' => $t->position])
+                        ->fillForm(fn (StaffTask $t) => ['title' => $t->title, 'details' => $t->details, 'position' => $t->position,
+                            'estimate' => $t->estimate_minutes ? StaffTasks::short($t->estimate_minutes) : null, 'due_on' => $t->due_on?->toDateString()])
                         ->schema([
                             TextInput::make('title')->label('কাজ')->required()->maxLength(500),
                             Textarea::make('details')->label('বিস্তারিত')->rows(2),
                             TextInput::make('position')->label('ক্রম (নম্বর)')->numeric()->integer()->minValue(1)->maxValue(99)->required(),
+                            TextInput::make('estimate')->label('আনুমানিক সময়')->placeholder('যেমন ৩০মি, ১ঘ, ১ঘ ৩০মি')
+                                ->rule(fn () => fn (string $attribute, $value, \Closure $fail) => filled($value) && StaffTasks::parseMinutes($value) === null ? $fail('সময়টা এভাবে লিখুন: ৩০মি, ১ঘ বা ১ঘ ৩০মি') : null),
+                            DatePicker::make('due_on')->label('কবের মধ্যে শেষ করতে হবে')->native(false),
                         ])
-                        ->action(fn (StaffTask $t, array $data) => $t->update($data)),
+                        ->action(fn (StaffTask $t, array $data) => $t->update([
+                            'title' => $data['title'], 'details' => $data['details'] ?? null, 'position' => $data['position'],
+                            'estimate_minutes' => StaffTasks::parseMinutes($data['estimate'] ?? null),
+                            'due_on' => filled($data['due_on'] ?? null) ? Carbon::parse($data['due_on'])->toDateString() : null,
+                        ])),
+                    StaffTaskColumns::timeAction()->label('সময় (কাজের লোকের হয়ে)'),
                     Action::make('drop')->label('বাদ দিন')->icon(Heroicon::OutlinedXMark)->color('danger')->requiresConfirmation()
                         ->modalDescription('কাজটা এই দিনের তালিকা থেকে উঠে যাবে, পরের দিনেও আসবে না। আগের দিনগুলোর ইতিহাস থাকবে।')
                         ->action(fn (StaffTask $t) => $t->carried_from_id || $t->updates()->exists() ? StaffTasks::update($t, auth()->user(), StaffTaskStatus::Dropped, null, 'অ্যাডমিন বাদ দিলেন') : $t->delete()),

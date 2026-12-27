@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Enums\StaffTaskStatus;
 use App\Filament\Concerns\InAdminMenu;
+use App\Filament\Concerns\StaffTaskTabs;
 use App\Filament\Support\StaffTaskColumns;
 use App\Models\Order;
 use App\Models\StaffTask;
@@ -18,6 +19,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Livewire\Attributes\Url;
 use UnitEnum;
@@ -30,6 +32,7 @@ class MyTasksPage extends Page implements HasTable
 {
     use InAdminMenu;
     use InteractsWithTable;
+    use StaffTaskTabs;
 
     protected string $view = 'filament.pages.my-tasks';
 
@@ -117,14 +120,23 @@ class MyTasksPage extends Page implements HasTable
         ];
     }
 
+    protected function dayTasks(): Builder
+    {
+        return StaffTask::query()->where('user_id', auth()->id())->whereDate('day', $this->theDay())
+            ->where('status', '!=', StaffTaskStatus::Dropped->value);
+    }
+
     public function table(Table $table): Table
     {
         return $table
-            ->query(fn () => StaffTask::query()->where('user_id', auth()->id())->whereDate('day', $this->theDay())
-                ->where('status', '!=', StaffTaskStatus::Dropped->value))
+            ->query(fn () => $this->showTasks($this->dayTasks()))
             ->defaultSort('position')
             ->paginated(false)
-            ->emptyStateHeading($this->isToday() ? 'আজ এখনো কাজ দেওয়া হয়নি' : 'এই দিনে কোনো কাজ ছিল না')
+            ->emptyStateHeading(fn () => match ($this->show) {
+                'done' => 'এখনো কোনো কাজ শেষ হয়নি',
+                'open' => $this->tabCounts()['all'] ? 'সব কাজ শেষ 🎉' : ($this->isToday() ? 'আজ এখনো কাজ দেওয়া হয়নি' : 'এই দিনে কোনো কাজ ছিল না'),
+                default => $this->isToday() ? 'আজ এখনো কাজ দেওয়া হয়নি' : 'এই দিনে কোনো কাজ ছিল না',
+            })
             ->columns(StaffTaskColumns::columns())
             ->recordActions([
                 Action::make('start')->label('শুরু করলাম')->icon(Heroicon::OutlinedPlay)->color('warning')->button()
@@ -134,6 +146,7 @@ class MyTasksPage extends Page implements HasTable
                     ->visible(fn (StaffTask $t) => $this->isToday() && $t->status !== StaffTaskStatus::Done)
                     ->action(fn (StaffTask $t) => StaffTasks::update($t, auth()->user(), StaffTaskStatus::Done)),
                 StaffTaskColumns::updateAction()->visible(fn () => $this->isToday()),
+                StaffTaskColumns::timeAction()->iconButton()->tooltip('সময় লিখুন'),
                 StaffTaskColumns::historyAction()->iconButton(),
             ]);
     }

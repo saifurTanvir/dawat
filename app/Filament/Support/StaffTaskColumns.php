@@ -8,13 +8,18 @@ use App\Models\StaffTask;
 use App\Models\StaffTaskUpdate;
 use App\Services\Staff\StaffTasks;
 use App\Support\BnDate;
+use App\Support\DhakaTime;
 use Filament\Actions\Action;
+use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\Layout\Split;
 use Filament\Tables\Columns\Layout\Stack;
 use Filament\Tables\Columns\TextColumn;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\HtmlString;
 
 /** Owner (24 Dec): the task columns and the "আপডেট দিন" form, the same for the person and the admin. */
@@ -36,10 +41,73 @@ final class StaffTaskColumns
                         ->state(fn (StaffTask $t) => $t->isCarried() ? 'আগের দিনের · '.Order::banglaDigits($t->daysLate()).' দিন ধরে' : null)
                         ->tooltip(fn (StaffTask $t) => $t->isCarried() ? 'প্রথম দেওয়া হয়েছিল '.BnDate::day($t->first_day) : null),
                 ])->extraAttributes(['style' => 'margin-top:.35rem']),
+                // F245: estimate · real · start · end · due — red when late or over the estimate
+                TextColumn::make('times')->html()->wrap()->size('sm')->state(fn (StaffTask $t) => self::timesLine($t)),
                 TextColumn::make('note')->wrap()->size('sm')->color('gray')
                     ->formatStateUsing(fn (StaffTask $t, $state) => '💬 '.$state.($t->status_at ? ' · '.StaffTasks::clock($t->status_at) : '')),
             ])->space(1),
         ];
+    }
+
+    /** F245: one short line of the ticket's times; null when none was written yet. */
+    public static function timesLine(StaffTask $t): ?string
+    {
+        $red = fn (string $x) => '<span style="color:rgb(220 38 38);font-weight:600">'.$x.'</span>';
+        $parts = [];
+        if ($t->estimate_minutes) {
+            $parts[] = 'আনুমানিক '.e(StaffTasks::short($t->estimate_minutes));
+        }
+        if ($t->spent_minutes) {
+            $x = 'আসল '.e(StaffTasks::short($t->spent_minutes));
+            $parts[] = $t->isOverEstimate() ? $red($x) : $x;
+        }
+        if ($t->started_at) {
+            $parts[] = 'শুরু '.e(BnDate::dayTime($t->started_at));
+        }
+        if ($t->ended_at) {
+            $parts[] = 'শেষ '.e(BnDate::dayTime($t->ended_at));
+        }
+        if ($t->due_on) {
+            $x = 'শেষ করতে হবে '.e(BnDate::day($t->due_on)).'-এর মধ্যে';
+            $parts[] = $t->isOverdue() ? $red($x.' — দেরি হয়েছে') : $x;
+        }
+
+        return $parts ? '⏱ '.implode(' · ', $parts) : null;
+    }
+
+    /**
+     * F245: the person writes when the task started and ended and how long it really took —
+     * before or after it is closed. Empty times open filled with "now", to change if needed.
+     */
+    public static function timeAction(): Action
+    {
+        return Action::make('times')->label('সময় লিখুন')->icon(Heroicon::OutlinedClock)->color('gray')
+            ->modalHeading(fn (StaffTask $t) => Order::banglaDigits($t->position).'. '.$t->title)
+            ->modalDescription(fn (StaffTask $t) => trim(($t->estimate_minutes ? 'আনুমানিক সময় '.StaffTasks::short($t->estimate_minutes).'। ' : '').($t->due_on ? 'শেষ করতে হবে '.BnDate::day($t->due_on).'-এর মধ্যে।' : '')) ?: null)
+            ->fillForm(fn (StaffTask $t) => [
+                // stored in UTC; the pickers show and take Dhaka time
+                'started_at' => ($t->started_at ?? now())->utc()->format('Y-m-d H:i:s'),
+                'ended_at' => ($t->ended_at ?? now())->utc()->format('Y-m-d H:i:s'),
+                'spent' => $t->spent_minutes ? StaffTasks::short($t->spent_minutes) : null,
+            ])
+            ->schema([
+                DateTimePicker::make('started_at')->label('কখন শুরু করলেন')->native(false)->seconds(false)->timezone(DhakaTime::TZ),
+                DateTimePicker::make('ended_at')->label('কখন শেষ করলেন')->native(false)->seconds(false)->timezone(DhakaTime::TZ)
+                    ->helperText('এখনো শেষ না হলে খালি করে দিন।'),
+                TextInput::make('spent')->label('আসলে কত সময় লাগল')->placeholder('যেমন ৪৫মি, ১ঘ, ১ঘ ৩০মি')
+                    ->rule(fn () => fn (string $attribute, $value, \Closure $fail) => filled($value) && StaffTasks::parseMinutes($value) === null ? $fail('সময়টা এভাবে লিখুন: ৪৫মি, ১ঘ বা ১ঘ ৩০মি') : null),
+            ])
+            ->action(function (StaffTask $t, array $data) {
+                $start = filled($data['started_at'] ?? null) ? Carbon::parse($data['started_at'], 'UTC') : null;
+                $end = filled($data['ended_at'] ?? null) ? Carbon::parse($data['ended_at'], 'UTC') : null;
+                if ($start && $end && $end->lt($start)) {
+                    Notification::make()->title('শেষের সময় শুরুর আগে হতে পারে না')->danger()->send();
+
+                    return;
+                }
+                $t->forceFill(['started_at' => $start, 'ended_at' => $end, 'spent_minutes' => StaffTasks::parseMinutes($data['spent'] ?? null)])->save();
+                Notification::make()->title('সময় রাখা হয়েছে')->success()->send();
+            });
     }
 
     /** Status, how far, a line — the person's update (an admin can use it too). */
