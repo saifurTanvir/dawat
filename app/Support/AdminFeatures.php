@@ -48,6 +48,7 @@ use App\Filament\Resources\FormLeads\FormLeadResource;
 use App\Filament\Resources\Kitchens\KitchenResource;
 use App\Filament\Resources\MealDishes\MealDishResource;
 use App\Filament\Resources\MealIngredients\MealIngredientResource;
+use App\Filament\Resources\Meetings\MeetingResource;
 use App\Filament\Resources\MessengerThreads\MessengerThreadResource;
 use App\Filament\Resources\Offers\OfferResource;
 use App\Filament\Resources\Orders\OrderResource;
@@ -192,7 +193,7 @@ final class AdminFeatures
     ];
 
     /** Every staff member has these, whatever their role (owner, 24 Dec: their own task list). */
-    public const EVERY_STAFF = [Dashboard::class, MyTasksPage::class];
+    public const EVERY_STAFF = [Dashboard::class, MyTasksPage::class, MeetingResource::class]; // F246: each sees the meetings they are in
 
     public const PREFIX = 'feature:';
 
