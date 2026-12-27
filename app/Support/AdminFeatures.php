@@ -9,6 +9,7 @@ use App\Filament\Pages\ContactInfoPage;
 use App\Filament\Pages\CookFeesPage;
 use App\Filament\Pages\CutoffsPage;
 use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\DecisionsPage;
 use App\Filament\Pages\DeliveryFeesPage;
 use App\Filament\Pages\DeliveryQuality;
 use App\Filament\Pages\DispatchPage;
@@ -28,6 +29,7 @@ use App\Filament\Pages\PhoneContactsPage;
 use App\Filament\Pages\PriceCalculatorPage;
 use App\Filament\Pages\ReconcilePage;
 use App\Filament\Pages\RoundRoutes;
+use App\Filament\Pages\SchedulePage;
 use App\Filament\Pages\StaffActivityPage;
 use App\Filament\Pages\StaffTasksPage;
 use App\Filament\Pages\StatsReports;
@@ -52,6 +54,7 @@ use App\Filament\Resources\Meetings\MeetingResource;
 use App\Filament\Resources\MessengerThreads\MessengerThreadResource;
 use App\Filament\Resources\Offers\OfferResource;
 use App\Filament\Resources\Orders\OrderResource;
+use App\Filament\Resources\Plans\PlanResource;
 use App\Filament\Resources\Posts\PostResource;
 use App\Filament\Resources\PriceGuides\PriceGuideResource;
 use App\Filament\Resources\QrCodes\QrCodeResource;
@@ -193,7 +196,7 @@ final class AdminFeatures
     ];
 
     /** Every staff member has these, whatever their role (owner, 24 Dec: their own task list). */
-    public const EVERY_STAFF = [Dashboard::class, MyTasksPage::class, MeetingResource::class]; // F246: each sees the meetings they are in
+    public const EVERY_STAFF = [Dashboard::class, MyTasksPage::class, MeetingResource::class, PlanResource::class, SchedulePage::class, DecisionsPage::class]; // F246/F247: each sees the meetings and plans they are in
 
     public const PREFIX = 'feature:';
 

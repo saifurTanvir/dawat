@@ -80,7 +80,7 @@ final class Meetings
             return null;
         }
         $sent = $all->whereNotNull('staff_task_id');
-        $done = $sent->filter(fn (MeetingAction $a) => $a->task?->status?->value === 'done')->count();
+        $done = $sent->filter(fn (MeetingAction $a) => StaffTasks::latest($a->staff_task_id)?->status?->value === 'done')->count(); // a carried task counts where it is now
 
         return Order::banglaDigits($all->count()).'টা করণীয়'.($sent->count() ? ' · '.Order::banglaDigits($done).'/'.Order::banglaDigits($sent->count()).' কাজ শেষ' : '');
     }
