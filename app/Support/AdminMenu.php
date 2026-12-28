@@ -41,6 +41,7 @@ final class AdminMenu
             Pages\Dashboard::class => ['আজকের কাজ', null, 'আজ কত বক্স, কী বাকি, কোথায় সমস্যা — এক নজরে'],
             Pages\MyTasksPage::class => ['আজকের কাজ', null, 'আজ আমাকে যে কাজগুলো দেওয়া হয়েছে; অনলাইন/অফলাইন আর প্রতিটা কাজ কতদূর হলো জানানো'],
             Pages\StaffTasksPage::class => ['আজকের কাজ', null, 'টিমের প্রত্যেককে দিনের কাজ দেওয়া; কে অনলাইন, কোন কাজ কতদূর, আগের দিনের বাকি কাজ (লাল)'],
+            Resources\StaffTaskRepeats\StaffTaskRepeatResource::class => ['আজকের কাজ', null, 'যে কাজ নিজে থেকে বারবার আসে — কোন দিন, দিনে একবার নাকি কয়েক ঘণ্টা পরপর'],
             Resources\Orders\OrderResource::class => ['আজকের কাজ', 'সব বক্স (অর্ডার)', 'প্রতিটা বক্স: কার, কোন বেলা, দাম, এখন কোথায়; খোঁজা, বাতিল, অফার দেওয়া'],
             Resources\Posts\PostResource::class => ['আজকের কাজ', null, 'গৃহিণীরা আজ কী রান্না করছেন, দাম আর কত প্লেট'],
             Pages\DispatchPage::class => ['আজকের কাজ', null, 'আজকের বক্স কোন রাইডার নেবেন, ঠিক করা'],

@@ -67,6 +67,12 @@ final class StaffTaskColumns
         if ($t->ended_at) {
             $parts[] = 'শেষ '.e(BnDate::dayTime($t->ended_at));
         }
+        if ($t->ongoing) {
+            $parts[] = 'চলমান কাজ'; // F248: no deadline
+        }
+        if ($t->repeat_id) {
+            $parts[] = '🔁 নিয়মিত';
+        }
         if ($t->due_on) {
             $x = 'শেষ করতে হবে '.e(BnDate::day($t->due_on)).'-এর মধ্যে';
             $parts[] = $t->isOverdue() ? $red($x.' — দেরি হয়েছে') : $x;

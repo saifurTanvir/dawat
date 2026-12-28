@@ -27,6 +27,8 @@ class StaffTask extends Model
             'estimate_minutes' => 'integer',
             'spent_minutes' => 'integer',
             'due_on' => 'date',
+            'ongoing' => 'boolean',
+            'repeat_slot' => 'datetime',
             'started_at' => 'datetime',
             'ended_at' => 'datetime',
         ];
@@ -45,6 +47,12 @@ class StaffTask extends Model
     public function updates(): HasMany
     {
         return $this->hasMany(StaffTaskUpdate::class)->latest('id');
+    }
+
+    /** F248: the repeat it came from. */
+    public function repeat(): BelongsTo
+    {
+        return $this->belongsTo(StaffTaskRepeat::class, 'repeat_id');
     }
 
     /** F245: past its due date and not finished. */
