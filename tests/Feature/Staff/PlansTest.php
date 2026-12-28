@@ -13,11 +13,14 @@ use App\Filament\Resources\Plans\Pages\ViewPlan;
 use App\Models\Meeting;
 use App\Models\Plan;
 use App\Models\StaffTask;
+use App\Models\StaffTaskRepeat;
 use App\Models\User;
+use App\Services\Staff\Plans;
 use App\Services\Staff\StaffTasks;
 use App\Support\Roles;
 use App\Support\ShareText;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -118,5 +121,46 @@ class PlansTest extends TestCase
         $this->actingAs($admin);
         Livewire::test(ViewPlan::class, ['record' => $plan->id])->assertActionVisible('shareText')->mountAction('shareText')->assertHasNoErrors();
         Livewire::test(ViewMeeting::class, ['record' => $m->id])->assertActionVisible('shareText')->mountAction('shareText')->assertHasNoErrors();
+    }
+
+    /** F250: a step every day (or every few hours) while the plan runs, until its date. */
+    public function test_a_step_that_comes_every_day(): void
+    {
+        $admin = $this->staff('01300000001', 'মালিক', Roles::ADMIN);
+        $riya = $this->staff('01500000001', 'রিয়া');
+        $this->travelTo(Carbon::parse('2026-12-28 05:00', 'UTC')); // Monday 11:00 Dhaka
+
+        $this->actingAs($admin);
+        Livewire::test(CreatePlan::class)->fillForm([
+            'title' => 'কম্বো প্যাক', 'starts_on' => '2026-12-28', 'ends_on' => '2026-12-31', 'status' => 'active',
+            'steps' => [
+                ['title' => 'বাদাম-খেজুর প্যাক', 'user_id' => $riya->id, 'due_on' => '2026-12-30', 'estimate' => '1h', 'done' => false, 'repeat_days' => 'daily', 'times' => 'once', 'at' => '10:00'],
+                ['title' => 'Messenger দেখা', 'user_id' => $riya->id, 'due_on' => null, 'estimate' => null, 'done' => false, 'repeat_days' => 'daily', 'times' => 'hourly', 'from' => '10:00', 'until' => '14:00', 'every_hours' => 2],
+            ],
+        ])->call('create')->assertHasNoFormErrors();
+        $plan = Plan::firstOrFail();
+        [$pack, $msgr] = $plan->steps()->get()->all();
+
+        // today's 10:00 pack and the 10:00 Messenger came right away; 12:00 later
+        $this->assertSame(1, StaffTask::where('title', 'বাদাম-খেজুর প্যাক')->count());
+        $this->assertSame(60, StaffTask::where('title', 'বাদাম-খেজুর প্যাক')->first()->estimate_minutes);
+        $this->assertSame(1, StaffTask::where('title', 'like', 'Messenger দেখা (%')->count());
+        $this->travelTo(Carbon::parse('2026-12-28 06:01', 'UTC'));
+        StaffTasks::runRepeats();
+        $this->assertSame(2, StaffTask::where('title', 'like', 'Messenger দেখা (%')->count());
+
+        // the next days until the step's date, then no more; not sent by hand
+        foreach (['2026-12-29', '2026-12-30', '2026-12-31'] as $day) {
+            $this->travelTo(Carbon::parse($day.' 05:00', 'UTC'));
+            StaffTasks::runRepeats();
+        }
+        $this->assertSame(3, StaffTask::where('title', 'বাদাম-খেজুর প্যাক')->count()); // 28, 29, 30 — not 31
+        $this->assertStringContainsString('৩ দিনের ০ দিন হয়েছে', $pack->fresh()->repeatLine());
+        $this->assertFalse(Plans::sendSteps($plan, $admin) > 0);
+
+        // the plan done → nothing more comes
+        $plan->update(['status' => 'done']);
+        $this->assertFalse(StaffTaskRepeat::where('plan_step_id', $msgr->id)->first()->active);
+        $this->assertStringContainsString('🔁', ShareText::plan($plan->fresh()));
     }
 }

@@ -131,7 +131,7 @@ class StaffTaskRepeatResource extends Resource
                     ->color(fn (StaffTaskRepeat $r) => ($w = $r->lastWeek())['total'] && $w['done'] < $w['total'] ? 'warning' : null),
                 ToggleColumn::make('active')->label('চালু'),
             ])
-            ->modifyQueryUsing(fn ($query) => $query->with('user'))
+            ->modifyQueryUsing(fn ($query) => $query->with('user')->whereNull('plan_step_id')) // F250: a plan's steps are changed on the plan
             ->recordActions([
                 EditAction::make()->mutateDataUsing(fn (array $data) => self::clean($data)),
                 DeleteAction::make()->modalDescription('এরপর আর আসবে না। আগে আসা কাজগুলো যেমন আছে থাকবে।'),

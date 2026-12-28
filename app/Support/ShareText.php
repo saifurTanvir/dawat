@@ -75,7 +75,8 @@ final class ShareText
             $parts[] = 'কতদূর: '.Order::banglaDigits($pr['done']).'/'.Order::banglaDigits($pr['total']).' ধাপ ('.Order::banglaDigits($pr['percent']).'%)';
             $parts[] = "\n*ধাপ*\n".$p->steps->map(fn (PlanStep $s) => ($s->isDone() ? '✅ ' : '⬜ ').$s->title
                 .collect([self::who($s->user), $s->due_on ? BnDate::day($s->due_on).'-এর মধ্যে' : null, $s->estimate_minutes ? StaffTasks::short($s->estimate_minutes) : null])
-                    ->filter()->whenNotEmpty(fn ($c) => collect([' — '.$c->implode(' · ')]))->implode(''))->implode("\n");
+                    ->filter()->whenNotEmpty(fn ($c) => collect([' — '.$c->implode(' · ')]))->implode('')
+                .(($r = $s->repeatLine()) ? "\n   ".$r : ''))->implode("\n");
         }
         if (filled($p->notes)) {
             $parts[] = "\n*নোট*\n".trim($p->notes);
