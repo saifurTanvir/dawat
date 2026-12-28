@@ -16,6 +16,7 @@ use App\Services\Staff\Plans;
 use App\Services\Staff\StaffTasks;
 use App\Support\AdminFeatures;
 use App\Support\BnDate;
+use App\Support\ShareText;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -141,6 +142,7 @@ class PlanResource extends Resource
     public static function planActions(): array
     {
         return [
+            ShareText::action(fn (Plan $p) => ShareText::plan($p)),
             Action::make('sendSteps')->label('ধাপগুলো কাজে পাঠান')->icon(Heroicon::OutlinedPaperAirplane)->color('success')
                 ->visible(fn (Plan $record) => $record->canEdit(auth()->user()) && $record->steps()->whereNull('staff_task_id')->whereNull('done_at')->whereNotNull('user_id')->exists())
                 ->requiresConfirmation()->modalDescription('যাঁর নাম দেওয়া আছে, শেষ না হওয়া প্রতিটা ধাপ আজকের তারিখে তাঁর "আমার কাজ"-এ যাবে — আনুমানিক সময় আর তারিখসহ। উনি পুশ পাবেন।')

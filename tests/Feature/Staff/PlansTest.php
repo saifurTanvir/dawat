@@ -5,15 +5,18 @@ namespace Tests\Feature\Staff;
 use App\Enums\StaffTaskStatus;
 use App\Filament\Pages\DecisionsPage;
 use App\Filament\Pages\SchedulePage;
+use App\Filament\Resources\Meetings\Pages\ViewMeeting;
 use App\Filament\Resources\Plans\Pages\CreatePlan;
 use App\Filament\Resources\Plans\Pages\EditPlan;
 use App\Filament\Resources\Plans\Pages\ListPlans;
+use App\Filament\Resources\Plans\Pages\ViewPlan;
 use App\Models\Meeting;
 use App\Models\Plan;
 use App\Models\StaffTask;
 use App\Models\User;
 use App\Services\Staff\StaffTasks;
 use App\Support\Roles;
+use App\Support\ShareText;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
@@ -88,5 +91,32 @@ class PlansTest extends TestCase
 
         $this->actingAs($admin);
         Livewire::test(SchedulePage::class)->assertSee('অফিসে ফোন')->assertSee('রিয়া');
+    }
+
+    /** Owner (28 Dec): a plan or a meeting as text to paste into WhatsApp. */
+    public function test_share_as_text(): void
+    {
+        $admin = $this->staff('01300000001', 'মালিক', Roles::ADMIN);
+        $riya = $this->staff('01500000001', 'রিয়া');
+        $plan = Plan::create(['title' => 'বাড্ডায় ৩০ জন', 'goal' => '৩০ জন নিয়মিত', 'status' => 'active', 'lead_id' => $riya->id, 'created_by' => $admin->id]);
+        $plan->steps()->create(['position' => 1, 'title' => 'লিডে ফোন', 'user_id' => $riya->id, 'due_on' => '2026-12-30', 'estimate_minutes' => 90]);
+        $plan->steps()->create(['position' => 2, 'title' => 'লিফলেট', 'done_at' => now()]);
+        $text = ShareText::plan($plan->fresh());
+        $this->assertStringContainsString('*বাড্ডায় ৩০ জন*', $text);
+        $this->assertStringContainsString('⬜ লিডে ফোন — রিয়া · ৩০ ডিসে-এর মধ্যে · ১ঘ ৩০মি', $text);
+        $this->assertStringContainsString('✅ লিফলেট', $text);
+        $this->assertStringContainsString('১/২ ধাপ', $text);
+
+        $m = Meeting::create(['title' => 'দাম', 'starts_at' => now(), 'created_by' => $admin->id, 'decisions' => ['প্লেট ১২০ টাকা'], 'minutes' => 'কথা হলো']);
+        $m->attendees()->sync([$admin->id, $riya->id]);
+        $m->actions()->create(['title' => 'লিফলেট প্রিন্ট', 'user_id' => $riya->id, 'due_on' => '2026-12-30']);
+        $mt = ShareText::meeting($m->fresh());
+        foreach (['*দাম*', 'মালিক, রিয়া', '*মিনিটস*', '১. প্লেট ১২০ টাকা', '১. লিফলেট প্রিন্ট — রিয়া · ৩০ ডিসে-এর মধ্যে'] as $want) {
+            $this->assertStringContainsString($want, $mt);
+        }
+
+        $this->actingAs($admin);
+        Livewire::test(ViewPlan::class, ['record' => $plan->id])->assertActionVisible('shareText')->mountAction('shareText')->assertHasNoErrors();
+        Livewire::test(ViewMeeting::class, ['record' => $m->id])->assertActionVisible('shareText')->mountAction('shareText')->assertHasNoErrors();
     }
 }
