@@ -11,6 +11,7 @@ use App\Filament\Resources\Plans\Pages\ViewPlan;
 use App\Models\Order;
 use App\Models\Plan;
 use App\Models\PlanStep;
+use App\Models\StaffTaskRepeat;
 use App\Models\User;
 use App\Services\Staff\Plans;
 use App\Services\Staff\StaffTasks;
@@ -21,12 +22,14 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\TimePicker;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
@@ -117,6 +120,30 @@ class PlanResource extends Resource
                         DatePicker::make('due_on')->label('কবের মধ্যে')->native(false),
                         TextInput::make('estimate')->label('আনুমানিক সময়')->placeholder('যেমন ২ঘ বা 2h')->rule($minutes)
                             ->afterStateHydrated(fn ($component, $record) => $component->state($record?->estimate_minutes ? StaffTasks::short($record->estimate_minutes) : null)),
+                        // F250: once, or again and again as the person's task
+                        Select::make('repeat_days')->label('কতবার')->default('once')->live()->selectablePlaceholder(false)->columnSpan(2)
+                            ->options(['once' => 'একবার', 'daily' => 'প্রতিদিন', 'weekdays' => 'কয়েকটা বার বেছে', 'every' => 'কয়েক দিন পরপর']),
+                        Select::make('times')->label('দিনে')->default('once')->live()->selectablePlaceholder(false)->columnSpan(2)
+                            ->options(['once' => 'একবার', 'hourly' => 'কয়েক ঘণ্টা পরপর'])
+                            ->visible(fn ($get) => $get('repeat_days') !== 'once'),
+                        CheckboxList::make('weekdays')->label('কোন কোন বার')->options(StaffTaskRepeat::WEEKDAYS)->columns(4)->columnSpan(4)
+                            ->default(['0', '1', '2', '3', '4'])
+                            ->visible(fn ($get) => $get('repeat_days') === 'weekdays')->required(fn ($get) => $get('repeat_days') === 'weekdays'),
+                        TextInput::make('every_days')->label('প্রতি কত দিন পরপর')->numeric()->integer()->minValue(2)->maxValue(60)->default(2)
+                            ->visible(fn ($get) => $get('repeat_days') === 'every')->required(fn ($get) => $get('repeat_days') === 'every'),
+                        TimePicker::make('at')->label('কয়টায়')->seconds(false)->timezone('UTC')->default('10:00')
+                            ->visible(fn ($get) => $get('repeat_days') !== 'once' && $get('times') !== 'hourly'),
+                        TimePicker::make('from')->label('কয়টা থেকে')->seconds(false)->timezone('UTC')->default('10:00')
+                            ->visible(fn ($get) => $get('repeat_days') !== 'once' && $get('times') === 'hourly')->required(fn ($get) => $get('repeat_days') !== 'once' && $get('times') === 'hourly'),
+                        TimePicker::make('until')->label('কয়টা পর্যন্ত')->seconds(false)->timezone('UTC')->default('20:00')
+                            ->visible(fn ($get) => $get('repeat_days') !== 'once' && $get('times') === 'hourly')->required(fn ($get) => $get('repeat_days') !== 'once' && $get('times') === 'hourly'),
+                        TextInput::make('every_hours')->label('প্রতি কত ঘণ্টায়')->numeric()->integer()->minValue(1)->maxValue(12)->default(2)
+                            ->visible(fn ($get) => $get('repeat_days') !== 'once' && $get('times') === 'hourly')->required(fn ($get) => $get('repeat_days') !== 'once' && $get('times') === 'hourly'),
+                        Placeholder::make('repeat_note')->hiddenLabel()->columnSpan(4)
+                            ->content('পরিকল্পনা "চলছে" থাকলে, শুরুর দিন থেকে এই ধাপের "কবের মধ্যে" (না দিলে পরিকল্পনার শেষ) পর্যন্ত সময়মতো নিজে থেকে কাজ হয়ে যাবে।')
+                            ->visible(fn ($get) => $get('repeat_days') !== 'once'),
+                        Placeholder::make('repeat_line')->hiddenLabel()->columnSpan(4)
+                            ->content(fn ($record) => $record?->repeatLine())->visible(fn ($record) => (bool) $record?->repeats()),
                         Toggle::make('done')->label('শেষ')->inline(false)
                             ->afterStateHydrated(fn ($component, $record) => $component->state((bool) $record?->done_at)),
                         Placeholder::make('sent')->hiddenLabel()->columnSpan(4)
@@ -134,7 +161,21 @@ class PlanResource extends Resource
     {
         $data['estimate_minutes'] = StaffTasks::parseMinutes($data['estimate'] ?? null);
         $data['done_at'] = ! empty($data['done']) ? ($step?->done_at ?? now()) : null;
-        unset($data['estimate'], $data['done'], $data['sent']);
+        unset($data['estimate'], $data['done'], $data['sent'], $data['repeat_note'], $data['repeat_line']);
+        // F250: only the chosen repeat fields stay
+        $days = $data['repeat_days'] = ($data['repeat_days'] ?? null) ?: 'once';
+        $data['times'] = ($data['times'] ?? null) ?: 'once';
+        if ($days === 'once') {
+            $data['times'] = 'once';
+        }
+        $data['weekdays'] = $days === 'weekdays' ? ($data['weekdays'] ?? null) : null;
+        $data['every_days'] = $days === 'every' ? ($data['every_days'] ?? null) : null;
+        if (($data['times'] ?? 'once') === 'hourly') {
+            $data['at'] = null;
+        } else {
+            $data['from'] = $data['until'] = $data['every_hours'] = null;
+            $data['at'] = $days === 'once' ? null : ($data['at'] ?? '10:00');
+        }
 
         return $data;
     }

@@ -32,6 +32,11 @@ class StaffTaskRepeat extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function planStep(): BelongsTo
+    {
+        return $this->belongsTo(PlanStep::class);
+    }
+
     public function tasks(): HasMany
     {
         return $this->hasMany(StaffTask::class, 'repeat_id');
