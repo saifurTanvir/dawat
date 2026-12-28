@@ -7,11 +7,13 @@ use App\Filament\Resources\Staff\StaffResource;
 use App\Models\Order;
 use App\Models\StaffSession;
 use App\Models\StaffTask;
+use App\Models\StaffTaskRepeat;
 use App\Models\User;
 use App\Services\Push\Push;
 use App\Support\ContactHours;
 use App\Support\DhakaTime;
 use App\Support\Roles;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -40,7 +42,7 @@ final class StaffTasks
      *
      * @return Collection<int, StaffTask>
      */
-    public static function assign(User $to, string $day, string $lines, ?User $by, ?string $details = null, ?int $estimate = null, ?string $dueOn = null): Collection
+    public static function assign(User $to, string $day, string $lines, ?User $by, ?string $details = null, ?int $estimate = null, ?string $dueOn = null, bool $ongoing = false): Collection
     {
         $titles = collect(preg_split('/\R/u', $lines))
             ->map(fn ($l) => trim(preg_replace('/^\s*(?:[0-9০-৯]+\s*[.)।:-]|[-*•])\s*/u', '', (string) $l)))
@@ -53,8 +55,8 @@ final class StaffTasks
             [$t, $own] = self::splitEstimate($t);
             $tasks->push(StaffTask::create([
                 'user_id' => $to->id, 'day' => $day, 'first_day' => $day, 'position' => ++$pos, 'title' => mb_substr($t, 0, 500),
-                'details' => $titles->count() === 1 ? $details : null, 'status' => StaffTaskStatus::Todo, 'assigned_by' => $by?->id,
-                'estimate_minutes' => $own ?? $estimate, 'due_on' => $dueOn,
+                'details' => $details, 'status' => StaffTaskStatus::Todo, 'assigned_by' => $by?->id, // F248: the description goes on every task given together
+                'estimate_minutes' => $own ?? $estimate, 'due_on' => $ongoing ? null : $dueOn, 'ongoing' => $ongoing,
             ]));
         }
 
@@ -95,6 +97,7 @@ final class StaffTasks
         $today ??= self::today();
         $n = 0;
         $old = StaffTask::whereDate('day', '<', $today)->whereNull('carried_at')
+            ->whereNull('repeat_id') // F248: a repeating task comes again by itself — the missed one stays "করা হয়নি" on its day
             ->whereIn('status', [StaffTaskStatus::Todo->value, StaffTaskStatus::Doing->value])
             ->orderBy('day')->orderBy('position')->get();
 
@@ -110,7 +113,7 @@ final class StaffTasks
                         'user_id' => $userId, 'day' => $today, 'first_day' => $t->first_day, 'position' => 0, 'title' => $t->title, 'details' => $t->details,
                         'status' => $t->status, 'progress' => $t->progress, 'note' => $t->note, 'assigned_by' => $t->assigned_by, 'carried_from_id' => $t->id,
                         // F245: the ticket's times go with it
-                        'estimate_minutes' => $t->estimate_minutes, 'due_on' => $t->due_on, 'spent_minutes' => $t->spent_minutes,
+                        'estimate_minutes' => $t->estimate_minutes, 'due_on' => $t->due_on, 'ongoing' => $t->ongoing, 'spent_minutes' => $t->spent_minutes,
                         'started_at' => $t->started_at, 'ended_at' => $t->ended_at,
                     ]);
                     $n++;
@@ -202,6 +205,62 @@ final class StaffTasks
                 'carried' => $mine->filter->isCarried()->count(),
             ];
         })->filter(fn (array $r) => $r['total'] > 0 || $r['minutes'] > 0 || $r['online'] || ! $r['user']->isAdmin())->values();
+    }
+
+    /**
+     * F248: a copy of a task for other people (or another day) — title, description, estimate and
+     * deadline; it starts fresh (শুরু হয়নি, no times written).
+     *
+     * @param  list<int>  $userIds
+     */
+    public static function copy(StaffTask $t, array $userIds, string $day, ?User $by): int
+    {
+        $n = 0;
+        foreach (User::whereIn('id', $userIds)->get() as $u) {
+            $n += self::assign($u, $day, str_replace(["\r", "\n"], ' ', $t->title), $by, $t->details, $t->estimate_minutes, $t->due_on?->toDateString(), (bool) $t->ongoing)->count();
+        }
+
+        return $n;
+    }
+
+    /**
+     * F248: every active repeat whose time has come today gets its task (once per time slot — the
+     * unique key keeps a slot from being made twice). Missed slots of earlier days are not made.
+     *
+     * @return int tasks made
+     */
+    public static function runRepeats(?Carbon $now = null): int
+    {
+        $now ??= now();
+        $day = $now->copy()->timezone(DhakaTime::TZ)->toDateString();
+        $n = 0;
+        StaffTaskRepeat::with('user')->where('active', true)->whereDate('starts_on', '<=', $day)->get()
+            ->each(function (StaffTaskRepeat $r) use ($day, $now, &$n) {
+                if (! $r->user || $r->user->isBlocked() || ! $r->user->isTeam()) {
+                    return;
+                }
+                $many = $r->times === 'hourly';
+                foreach ($r->slots($day) as $slot) {
+                    if ($slot->gt($now) || StaffTask::where('repeat_id', $r->id)->where('repeat_slot', $slot->copy()->utc())->exists()) {
+                        continue;
+                    }
+                    try {
+                        $pos = (int) StaffTask::where('user_id', $r->user_id)->whereDate('day', $day)->max('position');
+                        $task = StaffTask::create([
+                            'user_id' => $r->user_id, 'day' => $day, 'first_day' => $day, 'position' => $pos + 1,
+                            'title' => mb_substr($r->title.($many ? ' ('.self::clock($slot).')' : ''), 0, 500), 'details' => $r->details,
+                            'status' => StaffTaskStatus::Todo, 'assigned_by' => $r->created_by, 'estimate_minutes' => $r->estimate_minutes,
+                            'due_on' => $day, 'repeat_id' => $r->id, 'repeat_slot' => $slot->copy()->utc(),
+                        ]);
+                    } catch (UniqueConstraintViolationException) {
+                        continue; // made by a run at the same moment
+                    }
+                    Push::toUser($r->user, 'নিয়মিত কাজ', $task->title, '/admin/my-tasks', 'staff-repeat-'.$r->id);
+                    $n++;
+                }
+            });
+
+        return $n;
     }
 
     /** F247: a task as it stands now — the last day it was carried to. */
