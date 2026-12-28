@@ -34,6 +34,15 @@ final class StaffTaskColumns
                     ->formatStateUsing(fn (StaffTask $t, $state) => Order::banglaDigits($t->position).'. '.$state)
                     ->color(fn (StaffTask $t) => $t->isCarried() && $t->status->isOpen() ? 'danger' : null),
                 TextColumn::make('details')->wrap()->color('gray')->size('sm'),
+                // F251: the ticket's number, its comments, a tap to open it
+                TextColumn::make('ticket')->size('sm')->color('primary')
+                    ->state(function (StaffTask $t) {
+                        $root = $t->root();
+                        $n = $root->comments()->count();
+
+                        return $root->key().($n ? ' · 💬 '.Order::banglaDigits($n).'টা কমেন্ট' : '');
+                    })
+                    ->url(fn (StaffTask $t) => StaffTasks::ticketUrl($t)),
                 Split::make([
                     TextColumn::make('status')->badge()->grow(false)
                         ->formatStateUsing(fn (StaffTask $t) => $t->status->label().($t->status === StaffTaskStatus::Doing ? ' · '.Order::banglaDigits($t->progress).'%' : '')),
