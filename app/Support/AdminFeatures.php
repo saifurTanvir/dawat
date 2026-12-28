@@ -63,6 +63,7 @@ use App\Filament\Resources\ShahidarApplications\ShahidarApplicationResource;
 use App\Filament\Resources\Shahidars\ShahidarResource;
 use App\Filament\Resources\Staff\StaffResource;
 use App\Filament\Resources\StaffRoles\StaffRoleResource;
+use App\Filament\Resources\StaffTaskRepeats\StaffTaskRepeatResource;
 use App\Filament\Resources\Stickers\StickerResource;
 use App\Filament\Resources\Tags\TagResource;
 use App\Filament\Resources\Users\UserResource;
@@ -122,7 +123,7 @@ final class AdminFeatures
      * A test checks that every other menu sits in PARTS.
      */
     public const ADMIN_ONLY = [PriceCalculatorPage::class, AreaResource::class, StaffResource::class, StaffRoleResource::class, ContactInfoPage::class,
-        ActivityLogResource::class, StaffActivityPage::class, OfferResource::class, OfferCandidates::class, StaffTasksPage::class, StoreReviewPage::class]; // F237 store review login; F201; F211 offers: admins only; F216; owner 24 Dec: the team's tasks
+        ActivityLogResource::class, StaffActivityPage::class, OfferResource::class, OfferCandidates::class, StaffTasksPage::class, StoreReviewPage::class, StaffTaskRepeatResource::class]; // F248 repeating tasks, admins only like giving tasks; // F237 store review login; F201; F211 offers: admins only; F216; owner 24 Dec: the team's tasks
 
     /** Panel page/resource/widget class => feature key. */
     public const PARTS = [
