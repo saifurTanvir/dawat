@@ -49,6 +49,48 @@ class StaffTask extends Model
         return $this->hasMany(StaffTaskUpdate::class)->latest('id');
     }
 
+    /** F251: the ticket's first day — a carried task is one ticket with one number and one thread. */
+    public function root(): StaffTask
+    {
+        $t = $this;
+        for ($i = 0; $t->carried_from_id && $i < 400; $i++) {
+            $prev = static::find($t->carried_from_id);
+            if (! $prev) {
+                break;
+            }
+            $t = $prev;
+        }
+
+        return $t;
+    }
+
+    /** F251: "T-123" — the number to copy and ask about. */
+    public function key(): string
+    {
+        return 'T-'.$this->root()->id;
+    }
+
+    public function comments(): HasMany
+    {
+        return $this->hasMany(StaffTaskComment::class, 'staff_task_id')->oldest();
+    }
+
+    /** F251: the person, whoever gave it, and admins. */
+    public function canSeeTicket(?User $user): bool
+    {
+        if (! $user) {
+            return false;
+        }
+        if ($user->isAdmin()) {
+            return true;
+        }
+        $root = $this->root();
+
+        return static::where(fn ($q) => $q->whereKey($root->id)->orWhere('id', $this->id))
+            ->where(fn ($q) => $q->where('user_id', $user->id)->orWhere('assigned_by', $user->id))->exists()
+            || ($this->user_id === $user->id || $this->assigned_by === $user->id);
+    }
+
     /** F248: the repeat it came from. */
     public function repeat(): BelongsTo
     {
