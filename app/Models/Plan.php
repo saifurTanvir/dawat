@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\PlanStatus;
+use App\Services\Staff\Plans;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,6 +17,12 @@ class Plan extends Model
     protected function casts(): array
     {
         return ['status' => PlanStatus::class, 'starts_on' => 'date', 'ends_on' => 'date'];
+    }
+
+    protected static function booted(): void
+    {
+        // F250: the plan's dates and status decide when its repeating steps come
+        static::saved(fn (Plan $p) => $p->steps()->get()->each(fn (PlanStep $s) => Plans::syncRepeat($s->setRelation('plan', $p))));
     }
 
     public function steps(): HasMany
