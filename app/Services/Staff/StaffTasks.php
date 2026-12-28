@@ -7,6 +7,7 @@ use App\Filament\Resources\Staff\StaffResource;
 use App\Models\Order;
 use App\Models\StaffSession;
 use App\Models\StaffTask;
+use App\Models\StaffTaskComment;
 use App\Models\StaffTaskRepeat;
 use App\Models\User;
 use App\Services\Push\Push;
@@ -261,6 +262,30 @@ final class StaffTasks
             });
 
         return $n;
+    }
+
+    /** F251: the ticket's page. */
+    public static function ticketUrl(StaffTask $t): string
+    {
+        return '/admin/ticket?id='.$t->root()->id;
+    }
+
+    /**
+     * F251: a comment on the ticket — open or closed. The person, whoever gave it and everyone who
+     * commented before hear of it (not the writer).
+     */
+    public static function comment(StaffTask $t, User $by, string $body): StaffTaskComment
+    {
+        $root = $t->root();
+        $c = $root->comments()->create(['user_id' => $by->id, 'body' => mb_substr(trim($body), 0, 4000)]);
+        $now = self::latest($root->id) ?? $root;
+        $ids = collect([$now->user_id, $now->assigned_by, $root->assigned_by])
+            ->merge($root->comments()->pluck('user_id'))->filter()->unique()->reject(fn ($id) => $id === $by->id);
+        foreach (User::whereIn('id', $ids)->get() as $u) {
+            Push::toUser($u, $root->key().' — '.($by->name ?: $by->phone), mb_strimwidth(trim($body), 0, 120, '…'), self::ticketUrl($root), 'staff-ticket-'.$root->id);
+        }
+
+        return $c;
     }
 
     /** F247: a task as it stands now — the last day it was carried to. */
