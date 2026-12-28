@@ -17,6 +17,7 @@ use App\Services\Staff\StaffTasks;
 use App\Support\AdminFeatures;
 use App\Support\BnDate;
 use App\Support\DhakaTime;
+use App\Support\ShareText;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -160,6 +161,7 @@ class MeetingResource extends Resource
     public static function meetingActions(): array
     {
         return [
+            ShareText::action(fn (Meeting $m) => ShareText::meeting($m)),
             Action::make('sendActions')->label('করণীয় কাজে পাঠান')->icon(Heroicon::OutlinedPaperAirplane)->color('success')
                 ->visible(fn (Meeting $record) => $record->canEdit(auth()->user()) && $record->actions()->whereNull('staff_task_id')->whereNotNull('user_id')->exists())
                 ->requiresConfirmation()->modalDescription('যাঁর নাম দেওয়া আছে, প্রতিটা করণীয় আজকের তারিখে তাঁর "আমার কাজ"-এ যাবে — আনুমানিক সময় আর শেষ তারিখসহ। উনি পুশ পাবেন।')
