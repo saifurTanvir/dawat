@@ -98,7 +98,7 @@ class MeetingResource extends Resource
     public static function form(Schema $schema): Schema
     {
         $team = fn () => StaffTasks::team()->mapWithKeys(fn (User $u) => [$u->id => $u->name ?: $u->phone]);
-        $minutes = fn () => fn (string $attribute, $value, \Closure $fail) => filled($value) && StaffTasks::parseMinutes($value) === null ? $fail('সময়টা এভাবে লিখুন: ৩০মি, ১ঘ বা ১ঘ ৩০মি') : null;
+        $minutes = fn () => fn (string $attribute, $value, \Closure $fail) => filled($value) && StaffTasks::parseMinutes($value) === null ? $fail('সময়টা এভাবে লিখুন: ৩০মি, ১ঘ ৩০মি, 30m বা 1h 30m') : null;
 
         return $schema->components([
             Section::make('মিটিং')->columns(2)->schema([

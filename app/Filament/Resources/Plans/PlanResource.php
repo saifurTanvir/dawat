@@ -95,7 +95,7 @@ class PlanResource extends Resource
     public static function form(Schema $schema): Schema
     {
         $team = fn () => StaffTasks::team()->mapWithKeys(fn (User $u) => [$u->id => $u->name ?: $u->phone]);
-        $minutes = fn () => fn (string $attribute, $value, \Closure $fail) => filled($value) && StaffTasks::parseMinutes($value) === null ? $fail('সময়টা এভাবে লিখুন: ৩০মি, ১ঘ বা ১ঘ ৩০মি') : null;
+        $minutes = fn () => fn (string $attribute, $value, \Closure $fail) => filled($value) && StaffTasks::parseMinutes($value) === null ? $fail('সময়টা এভাবে লিখুন: ৩০মি, ১ঘ ৩০মি, 30m বা 1h 30m') : null;
 
         return $schema->components([
             Section::make('পরিকল্পনা')->columns(2)->schema([
@@ -114,7 +114,7 @@ class PlanResource extends Resource
                         TextInput::make('title')->label('ধাপ')->required()->maxLength(500)->columnSpan(4),
                         Select::make('user_id')->label('কে')->options($team)->searchable(),
                         DatePicker::make('due_on')->label('কবের মধ্যে')->native(false),
-                        TextInput::make('estimate')->label('আনুমানিক সময়')->placeholder('যেমন ২ঘ')->rule($minutes)
+                        TextInput::make('estimate')->label('আনুমানিক সময়')->placeholder('যেমন ২ঘ বা 2h')->rule($minutes)
                             ->afterStateHydrated(fn ($component, $record) => $component->state($record?->estimate_minutes ? StaffTasks::short($record->estimate_minutes) : null)),
                         Toggle::make('done')->label('শেষ')->inline(false)
                             ->afterStateHydrated(fn ($component, $record) => $component->state((bool) $record?->done_at)),

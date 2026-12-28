@@ -223,17 +223,26 @@ final class StaffTasks
      * F245: a time typed by hand — "৩০", "৩০মি", "১ঘ", "১ঘ ৩০মি", "1.5h", "২ ঘণ্টা" — in minutes.
      * A bare number is minutes. Null when nothing (or nothing sensible) was written.
      */
+    /** Hour and minute words, Bangla and English (owner, 28 Dec: "20 Minutes", "1h 30m" too). */
+    private const HOUR_WORDS = 'ঘণ্টা|ঘন্টা|ঘ|hours|hour|hrs|hr|h';
+
+    private const MINUTE_WORDS = 'মিনিট|মি|minutes|minute|mins|min|m';
+
     public static function parseMinutes(?string $text): ?int
     {
         $t = trim(strtr((string) $text, ['০' => '0', '১' => '1', '২' => '2', '৩' => '3', '৪' => '4', '৫' => '5', '৬' => '6', '৭' => '7', '৮' => '8', '৯' => '9']));
-        $t = mb_strtolower($t);
+        $t = preg_replace('/\s+/u', ' ', mb_strtolower($t));
         if ($t === '') {
             return null;
         }
         if (preg_match('/^\d+$/', $t)) {
             $m = (int) $t;
+        } elseif (preg_match('/^(\d+):([0-5]\d)$/', $t, $x)) { // 1:30
+            $m = (int) $x[1] * 60 + (int) $x[2];
         } else {
-            if (! preg_match('/^(?:(\d+(?:\.\d+)?)\s*(?:ঘণ্টা|ঘন্টা|ঘ|h|hr|hrs|hour|hours))?\s*(?:(\d+)\s*(?:মিনিট|মি|m|min|mins))?$/u', $t, $x) || ($x[1] ?? '') === '' && ($x[2] ?? '') === '') {
+            $h = self::HOUR_WORDS;
+            $mi = self::MINUTE_WORDS;
+            if (! preg_match("/^(?:(\d+(?:\.\d+)?) ?(?:$h)(?![a-z])\.?)? ?(?:(?:and|ও|,)? ?(\d+) ?(?:$mi)(?![a-z])\.?)?$/u", $t, $x) || (($x[1] ?? '') === '' && ($x[2] ?? '') === '')) {
                 return null;
             }
             $m = (int) round(((float) ($x[1] ?? 0)) * 60) + (int) ($x[2] ?? 0);
@@ -245,7 +254,9 @@ final class StaffTasks
     /** "কাজ — ১ঘ" → ["কাজ", 60]; a line without a time at its end stays as it is. */
     public static function splitEstimate(string $line): array
     {
-        if (preg_match('/^(.*\S)\s*[—–-]\s*([০-৯0-9.]+\s*(?:ঘণ্টা|ঘন্টা|ঘ|h|hr|মিনিট|মি|m|min)(?:\s*[০-৯0-9]+\s*(?:মিনিট|মি|m|min))?)\s*$/u', $line, $x)
+        $h = self::HOUR_WORDS;
+        $mi = self::MINUTE_WORDS;
+        if (preg_match("/^(.*\S)\s*[—–-]\s*([০-৯0-9.]+\s*(?:$h|$mi)(?:\s*[০-৯0-9]+\s*(?:$mi))?)\s*$/iu", $line, $x)
             && ($m = self::parseMinutes($x[2])) !== null) {
             return [$x[1], $m];
         }
