@@ -94,8 +94,8 @@ final class StaffTaskColumns
                 DateTimePicker::make('started_at')->label('কখন শুরু করলেন')->native(false)->seconds(false)->timezone(DhakaTime::TZ),
                 DateTimePicker::make('ended_at')->label('কখন শেষ করলেন')->native(false)->seconds(false)->timezone(DhakaTime::TZ)
                     ->helperText('এখনো শেষ না হলে খালি করে দিন।'),
-                TextInput::make('spent')->label('আসলে কত সময় লাগল')->placeholder('যেমন ৪৫মি, ১ঘ, ১ঘ ৩০মি')
-                    ->rule(fn () => fn (string $attribute, $value, \Closure $fail) => filled($value) && StaffTasks::parseMinutes($value) === null ? $fail('সময়টা এভাবে লিখুন: ৪৫মি, ১ঘ বা ১ঘ ৩০মি') : null),
+                TextInput::make('spent')->label('আসলে কত সময় লাগল')->placeholder('যেমন ৪৫মি, ১ঘ ৩০মি, 45m, 1h 30m')
+                    ->rule(fn () => fn (string $attribute, $value, \Closure $fail) => filled($value) && StaffTasks::parseMinutes($value) === null ? $fail('সময়টা এভাবে লিখুন: ৪৫মি, ১ঘ ৩০মি, 45m বা 1h 30m') : null),
             ])
             ->action(function (StaffTask $t, array $data) {
                 $start = filled($data['started_at'] ?? null) ? Carbon::parse($data['started_at'], 'UTC') : null;

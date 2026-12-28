@@ -106,9 +106,9 @@ class StaffTasksPage extends Page implements HasTable
                         ->helperText('নম্বর লিখলেও হবে, না লিখলেও হবে — ক্রম ঠিক থাকবে। আগের কাজের পরে যোগ হয়।'),
                     Textarea::make('details')->label('বিস্তারিত (একটা কাজ দিলে, ঐচ্ছিক)')->rows(2),
                     // F245: agreed with the person before giving the work
-                    TextInput::make('estimate')->label('আনুমানিক সময় (প্রতিটা কাজের, ঐচ্ছিক)')->placeholder('যেমন ৩০মি, ১ঘ, ১ঘ ৩০মি')
+                    TextInput::make('estimate')->label('আনুমানিক সময় (প্রতিটা কাজের, ঐচ্ছিক)')->placeholder('যেমন ৩০মি, ১ঘ ৩০মি, 30m, 1h 30m')
                         ->helperText('কোনো কাজের আলাদা সময় হলে লাইনের শেষে লিখুন, যেমন "লিফলেট প্রিন্ট — ১ঘ"।')
-                        ->rule(fn () => fn (string $attribute, $value, \Closure $fail) => filled($value) && StaffTasks::parseMinutes($value) === null ? $fail('সময়টা এভাবে লিখুন: ৩০মি, ১ঘ বা ১ঘ ৩০মি') : null),
+                        ->rule(fn () => fn (string $attribute, $value, \Closure $fail) => filled($value) && StaffTasks::parseMinutes($value) === null ? $fail('সময়টা এভাবে লিখুন: ৩০মি, ১ঘ ৩০মি, 30m বা 1h 30m') : null),
                     DatePicker::make('due_on')->label('কবের মধ্যে শেষ করতে হবে (ঐচ্ছিক)')->native(false),
                 ])
                 ->action(function (array $data) {
@@ -150,8 +150,8 @@ class StaffTasksPage extends Page implements HasTable
                             TextInput::make('title')->label('কাজ')->required()->maxLength(500),
                             Textarea::make('details')->label('বিস্তারিত')->rows(2),
                             TextInput::make('position')->label('ক্রম (নম্বর)')->numeric()->integer()->minValue(1)->maxValue(99)->required(),
-                            TextInput::make('estimate')->label('আনুমানিক সময়')->placeholder('যেমন ৩০মি, ১ঘ, ১ঘ ৩০মি')
-                                ->rule(fn () => fn (string $attribute, $value, \Closure $fail) => filled($value) && StaffTasks::parseMinutes($value) === null ? $fail('সময়টা এভাবে লিখুন: ৩০মি, ১ঘ বা ১ঘ ৩০মি') : null),
+                            TextInput::make('estimate')->label('আনুমানিক সময়')->placeholder('যেমন ৩০মি, ১ঘ ৩০মি, 30m, 1h 30m')
+                                ->rule(fn () => fn (string $attribute, $value, \Closure $fail) => filled($value) && StaffTasks::parseMinutes($value) === null ? $fail('সময়টা এভাবে লিখুন: ৩০মি, ১ঘ ৩০মি, 30m বা 1h 30m') : null),
                             DatePicker::make('due_on')->label('কবের মধ্যে শেষ করতে হবে')->native(false),
                         ])
                         ->action(fn (StaffTask $t, array $data) => $t->update([

@@ -174,4 +174,17 @@ class StaffTasksTest extends TestCase
         $next = StaffTask::where('carried_from_id', $print->id)->first();
         $this->assertSame([90, 20, '2026-12-01'], [$next->estimate_minutes, $next->spent_minutes, $next->due_on->toDateString()]);
     }
+
+    /** Owner (28 Dec): times in English too — "20 Minutes", "1h 30m". */
+    public function test_times_in_bangla_and_english(): void
+    {
+        foreach (['20 Minutes' => 20, '1h 30m' => 90, '1h30m' => 90, '2 hours' => 120, '1 hour 30 minutes' => 90, '1.5h' => 90, '1:30' => 90,
+            '৩০মি' => 30, '১ঘ ৩০মি' => 90, '২ ঘণ্টা' => 120, '৪৫ মিনিট' => 45, '90' => 90] as $text => $min) {
+            $this->assertSame($min, StaffTasks::parseMinutes($text), $text);
+        }
+        foreach (['abc', 'h', '3 months', ''] as $bad) {
+            $this->assertNull(StaffTasks::parseMinutes($bad), $bad);
+        }
+        $this->assertSame(['Leaflet print', 90], StaffTasks::splitEstimate('Leaflet print — 1h 30m'));
+    }
 }
