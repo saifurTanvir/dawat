@@ -35,10 +35,11 @@ export const MODES = {
         home: '/shahidar',
         links: [
             { to: '/shahidar', label: 'আজকের কাজ' },
-            { to: '/shahidar/boxes', label: 'বক্সের হিসাব' },
             { to: '/shahidar/cash', label: 'হাতের টাকা' },
-            { to: '/shahidar/income', label: 'আমার আয়' },
+            // F259: only when he is paid per parcel (a monthly salary is the default)
+            { to: '/shahidar/income', label: 'আমার আয়', perParcel: true },
             { to: '/shahidar/people', label: 'আমার মানুষ' },
+            { to: '/shahidar/map', label: 'ম্যাপ সেটআপ' },
         ],
     },
     admin: {

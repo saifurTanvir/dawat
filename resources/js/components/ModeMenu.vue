@@ -19,7 +19,7 @@
 
         <div v-if="open" class="absolute right-0 z-30 mt-2 w-64 rounded-[var(--radius-plate)] border border-rule bg-plate p-2 shadow-lg" role="menu">
             <p class="px-3 pt-1 pb-2 text-xs text-muted">আপনি দেখছেন <strong class="text-ink">{{ MODES[mode].label }}</strong> হিসেবে</p>
-            <template v-for="l in MODES[mode].links" :key="l.to">
+            <template v-for="l in MODES[mode].links.filter((x) => !x.perParcel || auth.user?.am_per_parcel)" :key="l.to">
                 <a v-if="l.external" :href="l.to" role="menuitem" class="block rounded-lg px-3 py-2 text-sm hover:bg-leaf-soft">{{ l.label }} ↗</a>
                 <RouterLink v-else :to="l.to" role="menuitem" class="block rounded-lg px-3 py-2 text-sm hover:bg-leaf-soft" :class="route.path === l.to ? 'font-semibold text-leaf' : ''" @click="open = false">{{ l.label }}</RouterLink>
             </template>

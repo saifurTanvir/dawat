@@ -7,7 +7,8 @@
         <p v-if="loading" class="mt-6 text-muted">লোড হচ্ছে…</p>
 
         <template v-else-if="inc">
-            <p class="text-sm text-muted">প্রতিটা বক্স পৌঁছে দিলে আপনি পান: {{ inc.rule }}।</p>
+            <p v-if="inc.per_parcel === false" class="rounded-[var(--radius-plate)] bg-plate p-4 text-sm">আপনি মাসিক বেতনে আছেন — বক্সপ্রতি আলাদা আয় নেই।</p>
+            <p v-else class="text-sm text-muted">প্রতিটা বক্স পৌঁছে দিলে আপনি পান: {{ inc.rule }}।</p>
 
             <!-- Two lines: owed and got. Each opens its detail. -->
             <button type="button" class="mt-4 flex w-full items-center justify-between rounded-[var(--radius-plate)] bg-leaf p-5 text-left text-white" :aria-expanded="open === 'due'" @click="toggle('due')">

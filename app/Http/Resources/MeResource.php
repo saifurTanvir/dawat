@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use App\Enums\CustomerStatus;
 use App\Models\User;
 use App\Services\Admin\Impersonate;
+use App\Services\Money\ShahidarPay;
 use App\Support\ContactHours;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -34,6 +35,8 @@ class MeResource extends JsonResource
             'contact' => ContactHours::forMe($this->resource),
             // QA re-check: a regular customer opens on today's box and delivery code, not the feed.
             'is_regular' => $this->customer !== null && $this->customer->status !== CustomerStatus::Stopped,
+            // F259: an area manager on a monthly salary has no "আমার আয়" tab.
+            'am_per_parcel' => $this->hasRole('shahidar') ? ShahidarPay::perParcel() : null,
             'kitchen' => $kitchen ? [
                 'id' => $kitchen->id,
                 'status' => $kitchen->status->value,

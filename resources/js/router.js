@@ -142,6 +142,7 @@ const routes = [
     { path: '/shahidar/cash', name: 'shahidar-cash', component: () => import('./pages/AmCashPage.vue'), meta: { requiresAuth: true } },
     { path: '/shahidar/income', name: 'shahidar-income', component: () => import('./pages/AmIncomePage.vue'), meta: { requiresAuth: true } },
     { path: '/shahidar/people', name: 'shahidar-people', component: () => import('./pages/AmPeoplePage.vue'), meta: { requiresAuth: true } },
+    { path: '/shahidar/map', name: 'shahidar-map', component: () => import('./pages/AmMapPage.vue'), meta: { requiresAuth: true } }, // F259
     {
         // The old full list, kept for the team while the simple pages settle in.
         path: '/shahidar/all',

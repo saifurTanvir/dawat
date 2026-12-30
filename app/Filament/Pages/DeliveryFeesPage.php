@@ -131,20 +131,25 @@ class DeliveryFeesPage extends Page
             ->label('এলাকা ম্যানেজারের আয়')
             ->icon(Heroicon::OutlinedUserCircle)
             ->color('gray')
-            ->modalDescription('প্রতিটা বক্স পৌঁছে দিলে এলাকা ম্যানেজার কত পাবেন। নতুন পৌঁছানো বক্স থেকে লাগবে; আগেরগুলো বদলাবে না।')
+            ->modalDescription('মাসিক বেতনে হলে তাঁর অ্যাপে "আমার আয়" দেখাবে না। প্রতি পার্সেলে হলে প্রতিটা বক্স পৌঁছে দিলে এলাকা ম্যানেজার কত পাবেন। নতুন পৌঁছানো বক্স থেকে লাগবে; আগেরগুলো বদলাবে না।')
             ->fillForm(function () {
                 $r = ShahidarPay::rule();
 
-                return ['type' => $r['type'], 'value' => $r['type'] === 'fixed' ? intdiv($r['value'], 100) : $r['value'] / 100];
+                return ['type' => $r['type'], 'value' => match ($r['type']) {
+                    'salary' => null,
+                    'fixed' => intdiv($r['value'], 100),
+                    default => $r['value'] / 100,
+                }];
             })
             ->schema([
                 Select::make('type')->label('কীভাবে')->options(ShahidarPay::TYPES)->required()->live(),
                 TextInput::make('value')->numeric()->required()->minValue(0)
+                    ->visible(fn ($get) => $get('type') !== 'salary')
                     ->label(fn ($get) => $get('type') === 'fixed' ? 'প্রতি প্লেট (৳)' : 'ডেলিভারি চার্জের কত %')
                     ->maxValue(fn ($get) => $get('type') === 'fixed' ? 500 : 100),
             ])
             ->action(function (array $data) {
-                $value = $data['type'] === 'fixed' ? (int) round($data['value'] * 100) : (int) round($data['value'] * 100);
+                $value = $data['type'] === 'salary' ? 0 : (int) round(($data['value'] ?? 0) * 100);
                 AppSetting::put(ShahidarPay::KEY, ['type' => $data['type'], 'value' => $value], auth()->user());
                 Notification::make()->title('এলাকা ম্যানেজারের আয় রাখা হয়েছে')->success()->send();
             });
