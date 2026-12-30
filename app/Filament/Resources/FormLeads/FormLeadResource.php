@@ -120,6 +120,11 @@ class FormLeadResource extends Resource
                         false: fn (Builder $q) => $q->whereNot(fn (Builder $w) => $w->becameCustomer()),
                     ),
                 TernaryFilter::make('is_test')->label('টেস্ট লিড')->default(false),
+                // Owner (30 Dec): the New Year campaign is on — the list opens on the new campaign's leads only;
+                // older campaigns (and website forms) are a pick away in this filter.
+                SelectFilter::make('campaign_name')->label('ক্যাম্পেইন')->multiple()
+                    ->options(fn () => self::campaignOptions())
+                    ->default(fn () => self::newCampaigns()),
             ])
             ->recordActions([
                 Action::make('call')->label('ফোন')->icon(Heroicon::OutlinedPhone)->color('success')
@@ -254,5 +259,27 @@ class FormLeadResource extends Resource
     public static function getPages(): array
     {
         return ['index' => ManageFormLeads::route('/')];
+    }
+
+    /** @return array<string, string> every campaign a lead came from, newest first */
+    public static function campaignOptions(): array
+    {
+        return FormLead::query()->whereNotNull('campaign_name')->where('campaign_name', '!=', '')
+            ->selectRaw('campaign_name, MIN(lead_at) AS since, COUNT(*) AS n')->groupBy('campaign_name')->orderByDesc('since')->get()
+            ->mapWithKeys(fn ($r) => [$r->campaign_name => $r->campaign_name.' ('.Order::banglaDigits((string) $r->n).')'])->all();
+    }
+
+    /**
+     * Owner (30 Dec): what the list shows when it opens — the New Year campaign (by its name);
+     * if none is named so yet, the campaign that started last.
+     *
+     * @return list<string>
+     */
+    public static function newCampaigns(): array
+    {
+        $names = array_keys(self::campaignOptions());
+        $newYear = array_values(array_filter($names, fn (string $n) => (bool) preg_match('/new\s*year|newyear|নিউ\s*ইয়ার|নববর্ষ|2027|২০২৭/iu', $n)));
+
+        return $newYear ?: array_slice($names, 0, 1);
     }
 }

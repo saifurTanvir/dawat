@@ -57,6 +57,20 @@ class FormLeadsTest extends TestCase
         ];
     }
 
+    /** Owner (30 Dec): the list opens on the New Year campaign only; the old ones are a filter away. */
+    public function test_the_list_opens_on_the_new_year_campaign(): void
+    {
+        app(LeadAds::class)->store($this->lead('OLD', 'বনানী', '+8801812345671'));
+        app(LeadAds::class)->store(['campaign_name' => 'New Year 2027 — অফিস', 'created_time' => '2026-12-30T03:00:00+0000', 'id' => 'NEW'] + $this->lead('NEW', 'গুলশান', '+8801812345672'));
+        [$old, $new] = [FormLead::where('meta_lead_id', 'OLD')->firstOrFail(), FormLead::where('meta_lead_id', 'NEW')->firstOrFail()];
+
+        $this->actingAs($this->cx);
+        Livewire::test(ManageFormLeads::class)
+            ->assertCanSeeTableRecords([$new])->assertCanNotSeeTableRecords([$old])
+            ->filterTable('campaign_name', ['অফিস লাঞ্চ'])->assertCanSeeTableRecords([$old])->assertCanNotSeeTableRecords([$new])
+            ->filterTable('campaign_name', [])->assertCanSeeTableRecords([$old, $new]);
+    }
+
     public function test_pull_saves_each_lead_once_and_tells_customer_experience(): void
     {
         Http::fake([
