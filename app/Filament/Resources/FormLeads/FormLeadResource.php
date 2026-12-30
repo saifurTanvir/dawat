@@ -34,6 +34,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\HtmlString;
 use UnitEnum;
 
@@ -122,9 +123,23 @@ class FormLeadResource extends Resource
                 TernaryFilter::make('is_test')->label('টেস্ট লিড')->default(false),
                 // Owner (30 Dec): the New Year campaign is on — the list opens on the new campaign's leads only;
                 // older campaigns (and website forms) are a pick away in this filter.
+                // Owner (30 Dec, after seeing it): nothing from the old campaigns by default — while the New Year
+                // campaign has no leads yet, the list is empty.
                 SelectFilter::make('campaign_name')->label('ক্যাম্পেইন')->multiple()
-                    ->options(fn () => self::campaignOptions())
-                    ->default(fn () => self::newCampaigns()),
+                    ->options(fn () => [self::NEW_CAMPAIGN => 'নিউ ইয়ারের ক্যাম্পেইন ('.Order::banglaDigits((string) self::newLeadCount()).')'] + self::campaignOptions())
+                    ->default([self::NEW_CAMPAIGN])
+                    ->query(function (Builder $query, array $data) {
+                        $picked = array_values(array_filter((array) ($data['values'] ?? [])));
+                        if (! $picked) {
+                            return $query;
+                        }
+                        $names = array_values(array_diff($picked, [self::NEW_CAMPAIGN]));
+                        if (in_array(self::NEW_CAMPAIGN, $picked, true)) {
+                            $names = [...$names, ...self::newCampaigns()];
+                        }
+
+                        return $names ? $query->whereIn('campaign_name', array_unique($names)) : $query->whereRaw('1 = 0');
+                    }),
             ])
             ->recordActions([
                 Action::make('call')->label('ফোন')->icon(Heroicon::OutlinedPhone)->color('success')
@@ -269,17 +284,32 @@ class FormLeadResource extends Resource
             ->mapWithKeys(fn ($r) => [$r->campaign_name => $r->campaign_name.' ('.Order::banglaDigits((string) $r->n).')'])->all();
     }
 
+    /** The filter's choice for "the New Year campaign", whatever Meta names it. */
+    public const NEW_CAMPAIGN = '__new_year__';
+
+    /** Owner (30 Dec): the New Year campaign goes out from this day; a campaign whose first lead came since then is new. */
+    public const NEW_CAMPAIGN_SINCE = '2026-12-30 00:00:00';
+
     /**
-     * Owner (30 Dec): what the list shows when it opens — the New Year campaign (by its name);
-     * if none is named so yet, the campaign that started last.
+     * The New Year campaign(s): named so (New Year / নিউ ইয়ার / নববর্ষ / 2027), or first seen since NEW_CAMPAIGN_SINCE.
+     * Website forms and the older campaigns are never in it.
      *
      * @return list<string>
      */
     public static function newCampaigns(): array
     {
-        $names = array_keys(self::campaignOptions());
-        $newYear = array_values(array_filter($names, fn (string $n) => (bool) preg_match('/new\s*year|newyear|নিউ\s*ইয়ার|নববর্ষ|2027|২০২৭/iu', $n)));
+        $since = Carbon::parse(self::NEW_CAMPAIGN_SINCE, 'Asia/Dhaka');
 
-        return $newYear ?: array_slice($names, 0, 1);
+        return FormLead::query()->whereNotNull('campaign_name')->where('campaign_name', '!=', '')->where('meta_lead_id', 'not like', 'web-%')
+            ->selectRaw('campaign_name, MIN(lead_at) AS since')->groupBy('campaign_name')->get()
+            ->filter(fn ($r) => preg_match('/new\s*year|newyear|নিউ\s*ইয়ার|নববর্ষ|2027|২০২৭/iu', $r->campaign_name) || Carbon::parse($r->since)->gte($since))
+            ->pluck('campaign_name')->values()->all();
+    }
+
+    private static function newLeadCount(): int
+    {
+        $names = self::newCampaigns();
+
+        return $names ? FormLead::whereIn('campaign_name', $names)->count() : 0;
     }
 }
