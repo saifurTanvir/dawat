@@ -6,6 +6,7 @@ use App\Filament\Support\Links;
 use App\Models\PinLink;
 use App\Services\Kitchens\PinLinks;
 use App\Support\AdminFeatures;
+use App\Support\FreshStart;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
@@ -33,6 +34,7 @@ class PinReviews extends TableWidget
             ->query(fn () => PinLink::query()->needsReview()->with(['kitchen.user', 'kitchen.area']))
             ->defaultSort('submitted_at')
             ->paginated([10])
+            ->filters([FreshStart::filter('submitted_at')])
             ->columns([
                 TextColumn::make('kitchen.display_name')->label('রান্নাঘর')->weight('semibold')
                     ->description(fn (PinLink $l) => $l->kitchen->user?->phone)

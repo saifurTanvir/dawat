@@ -6,6 +6,7 @@ use App\Filament\Actions\CallRequestActions;
 use App\Filament\Resources\CallRequests\CallRequestResource;
 use App\Models\CallRequest;
 use App\Support\AdminFeatures;
+use App\Support\FreshStart;
 use Filament\Actions\Action;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -31,6 +32,7 @@ class CallList extends TableWidget
             ->query(fn () => CallRequest::query()->open()->with('user'))
             ->defaultSort('created_at')
             ->paginated([10])
+            ->filters([FreshStart::filter('created_at')])
             ->headerActions([
                 Action::make('all')->label('সব দেখুন')->link()->url(CallRequestResource::getUrl()),
             ])

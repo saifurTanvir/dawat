@@ -39,6 +39,7 @@ use App\Services\Regular\Declines;
 use App\Services\Regular\PairingSuggester;
 use App\Support\BnDate;
 use App\Support\ContactHours;
+use App\Support\FreshStart;
 use App\Support\Geo\Geocoder;
 use App\Support\Geo\MapLink;
 use App\Support\PhoneNumber;
@@ -551,6 +552,9 @@ class CustomerResource extends Resource
                 RemarkActions::column('user.latestRemark'),
             ])
             ->filters([
+                // Owner (30 Dec): opens on the customers who came from today, and those with a cook now; clear it for the rest.
+                FreshStart::filter('created_at', fn (Builder $q) => $q->whereHas('pairings', fn (Builder $p) => $p->whereNull('ended_at')),
+                    'নতুন ('.FreshStart::label().') বা জুটিতে'),
                 SelectFilter::make('status')->label('অবস্থা')->options(CustomerStatus::class),
                 // F130: what the zones page counts as its customers.
                 Filter::make('current')->label('"খাবার নেবেন না" বাদে')
