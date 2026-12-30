@@ -185,6 +185,9 @@ class OrderResource extends Resource
                 TextEntry::make('offer.name')->label('অফার')->visible(fn (Order $record) => (bool) $record->offer_id)->badge()->color('success'),
                 TextEntry::make('offer_paisa')->label('গ্রাহকের ছাড় (দাওয়াত দেয়)')->visible(fn (Order $record) => (int) $record->offer_paisa !== 0)
                     ->formatStateUsing(fn (int $state) => '৳'.number_format(abs($state) / 100)),
+                // Owner (30 Dec): the 5th-meal discount — part of the customer's discount above.
+                TextEntry::make('loyalty_paisa')->label('লয়্যালটি ছাড়')->visible(fn (Order $record) => (int) $record->loyalty_paisa > 0)
+                    ->formatStateUsing(fn (int $state, Order $record) => '৳'.number_format($state / 100).' · '.Order::banglaDigits((string) $record->loyalty_no).' নম্বর খাবার'),
                 TextEntry::make('cook_offer_paisa')->label('গৃহিণীর ফি ছাড় (দাওয়াত দেয়)')->visible(fn (Order $record) => (int) $record->cook_offer_paisa > 0)
                     ->formatStateUsing(fn (int $state) => '৳'.number_format($state / 100)),
                 TextEntry::make('total')->label('মোট')->state(fn (Order $record) => '৳'.number_format($record->totalPaisa() / 100))->weight('bold'),
