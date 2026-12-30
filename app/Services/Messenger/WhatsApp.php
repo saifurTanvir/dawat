@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
- * F252 (owner, 30 Dec): the bot's WhatsApp number through Meta's WhatsApp Cloud API — the same bot,
+ * F253 (owner, 30 Dec): the bot's WhatsApp number through Meta's WhatsApp Cloud API — the same bot,
  * facts and chat list as Messenger. Speaks like Graph (send / markSeen / typing) so the Agent does
  * not care which one a chat is on. Settings only in shared/.env: WHATSAPP_TOKEN (a permanent system
  * user token), WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_VERIFY_TOKEN; the app secret is the Meta app's.

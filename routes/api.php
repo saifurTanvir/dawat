@@ -57,7 +57,7 @@ use Illuminate\Support\Facades\Route;
 // F80: Meta's Messenger webhook (https://dawat.cloud/api/webhooks/messenger).
 Route::get('/webhooks/messenger', [MessengerWebhookController::class, 'verify'])->middleware('throttle:30,1')->name('webhooks.messenger.verify');
 Route::post('/webhooks/messenger', [MessengerWebhookController::class, 'receive'])->middleware('throttle:600,1')->name('webhooks.messenger');
-// F252: Meta's WhatsApp Cloud API webhook (https://dawat.cloud/api/webhooks/whatsapp).
+// F253: Meta's WhatsApp Cloud API webhook (https://dawat.cloud/api/webhooks/whatsapp).
 Route::get('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'verify'])->middleware('throttle:30,1')->name('webhooks.whatsapp.verify');
 Route::post('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'receive'])->middleware('throttle:600,1')->name('webhooks.whatsapp');
 

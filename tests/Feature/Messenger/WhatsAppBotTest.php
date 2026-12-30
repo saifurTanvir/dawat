@@ -21,7 +21,7 @@ use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-/** F252 (owner, 30 Dec): the same bot on the bot's own WhatsApp number (Cloud API). */
+/** F253 (owner, 30 Dec): the same bot on the bot's own WhatsApp number (Cloud API). */
 class WhatsAppBotTest extends TestCase
 {
     use RefreshDatabase;

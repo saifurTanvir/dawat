@@ -88,7 +88,7 @@ class MessengerThreadResource extends Resource
             ->columns([
                 TextColumn::make('name')->label('মানুষ')->weight('semibold')->searchable()
                     ->state(fn (MessengerThread $t) => $t->name ?: ($t->fact('name') ?: 'নাম জানা নেই'))
-                    // F252: which app the chat is on
+                    // F253: which app the chat is on
                     ->description(fn (MessengerThread $t) => collect([$t->onWhatsApp() ? '🟢 WhatsApp' : null, $t->name ? $t->fact('name') : null, $t->fact('phone')])->filter()->implode(' · ') ?: null),
                 TextColumn::make('lastMessage.text')->label('শেষ মেসেজ')->wrap()->limit(90)->grow()
                     ->formatStateUsing(fn ($state, MessengerThread $t) => ($t->lastMessage?->direction === 'out' ? 'আমরা: ' : '').Str::limit((string) $state, 90))
