@@ -94,7 +94,7 @@ class DeclinesTest extends TestCase
     public function test_a_lead_who_says_no_leaves_the_leads_for_the_same_list(): void
     {
         $lead = FormLead::create(['meta_lead_id' => 'L1', 'name' => 'রাহেলা', 'phone' => '01712345678', 'area' => 'আফতাবনগর', 'status' => 'called']);
-        Livewire::test(ManageFormLeads::class)
+        Livewire::test(ManageFormLeads::class)->filterTable('campaign_name', []) // F254: a lead with no campaign is a filter away
             ->callTableAction('update', $lead, ['status' => 'outside', 'note' => 'উত্তরায় থাকেন', 'decline_reason' => 'outside', 'when' => '6', 'area_id' => $this->area->id])
             ->assertHasNoTableActionErrors();
 

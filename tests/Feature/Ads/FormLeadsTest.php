@@ -45,7 +45,7 @@ class FormLeadsTest extends TestCase
     private function lead(string $id, string $area, string $phone = '+8801812345678'): array
     {
         return [
-            'id' => $id, 'created_time' => '2026-12-20T05:10:00+0000', 'form_id' => 'F1',
+            'id' => $id, 'created_time' => '2026-12-30T05:10:00+0000', 'form_id' => 'F1', // F254: in the New Year campaign's days, so the list shows it
             'ad_id' => 'A1', 'ad_name' => 'একই হাঁড়ি', 'campaign_name' => 'অফিস লাঞ্চ',
             'field_data' => [
                 ['name' => 'full_name', 'values' => ['রাকিব হাসান']],
@@ -57,14 +57,19 @@ class FormLeadsTest extends TestCase
         ];
     }
 
-    /** Owner (30 Dec): the list opens on the New Year campaign only; the old ones are a filter away. */
+    /** Owner (30 Dec): the list opens on the New Year campaign only — nothing old by default; the old ones are a filter away. */
     public function test_the_list_opens_on_the_new_year_campaign(): void
     {
-        app(LeadAds::class)->store($this->lead('OLD', 'বনানী', '+8801812345671'));
-        app(LeadAds::class)->store(['campaign_name' => 'New Year 2027 — অফিস', 'created_time' => '2026-12-30T03:00:00+0000', 'id' => 'NEW'] + $this->lead('NEW', 'গুলশান', '+8801812345672'));
-        [$old, $new] = [FormLead::where('meta_lead_id', 'OLD')->firstOrFail(), FormLead::where('meta_lead_id', 'NEW')->firstOrFail()];
-
+        app(LeadAds::class)->store(['created_time' => '2026-12-20T05:10:00+0000'] + $this->lead('OLD', 'বনানী', '+8801812345671'));
+        $old = FormLead::where('meta_lead_id', 'OLD')->firstOrFail();
         $this->actingAs($this->cx);
+
+        // No New Year lead yet: the list is empty, not the old campaign.
+        Livewire::test(ManageFormLeads::class)->assertCanNotSeeTableRecords([$old])->assertCountTableRecords(0);
+
+        // A campaign that started on 30 Dec counts as the new one, whatever its name.
+        app(LeadAds::class)->store(['campaign_name' => 'অফিস লাঞ্চ — জানুয়ারি'] + $this->lead('NEW', 'গুলশান', '+8801812345672'));
+        $new = FormLead::where('meta_lead_id', 'NEW')->firstOrFail();
         Livewire::test(ManageFormLeads::class)
             ->assertCanSeeTableRecords([$new])->assertCanNotSeeTableRecords([$old])
             ->filterTable('campaign_name', ['অফিস লাঞ্চ'])->assertCanSeeTableRecords([$old])->assertCanNotSeeTableRecords([$new])
