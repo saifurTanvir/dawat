@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\V1\KitchenSettingsController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\My\CookDayController;
 use App\Http\Controllers\Api\V1\My\CustomerDayController;
+use App\Http\Controllers\Api\V1\My\LoyaltyController;
 use App\Http\Controllers\Api\V1\My\MealCalculatorController;
 use App\Http\Controllers\Api\V1\My\MyBookingController;
 use App\Http\Controllers\Api\V1\My\MyMenuController;
@@ -57,7 +58,7 @@ use Illuminate\Support\Facades\Route;
 // F80: Meta's Messenger webhook (https://dawat.cloud/api/webhooks/messenger).
 Route::get('/webhooks/messenger', [MessengerWebhookController::class, 'verify'])->middleware('throttle:30,1')->name('webhooks.messenger.verify');
 Route::post('/webhooks/messenger', [MessengerWebhookController::class, 'receive'])->middleware('throttle:600,1')->name('webhooks.messenger');
-// F253: Meta's WhatsApp Cloud API webhook (https://dawat.cloud/api/webhooks/whatsapp).
+// F255: Meta's WhatsApp Cloud API webhook (https://dawat.cloud/api/webhooks/whatsapp).
 Route::get('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'verify'])->middleware('throttle:30,1')->name('webhooks.whatsapp.verify');
 Route::post('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'receive'])->middleware('throttle:600,1')->name('webhooks.whatsapp');
 
@@ -294,6 +295,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('/my/meals/settings', [CustomerDayController::class, 'saveSettings'])->middleware('throttle:comments');
         Route::put('/my/meals/days/{date}', [CustomerDayController::class, 'day'])->middleware('throttle:comments');
         Route::get('/my/meals/money', [CustomerDayController::class, 'money']);
+        Route::get('/my/loyalty', [LoyaltyController::class, 'show']); // owner, 30 Dec
         Route::post('/my/meals/money/paid-all', [CustomerDayController::class, 'paidAll'])->middleware('throttle:comments');
         Route::post('/my/meals/money/{order}/paid', [CustomerDayController::class, 'paid'])->middleware('throttle:comments');
         Route::post('/my/meals/money/{order}/undo', [CustomerDayController::class, 'undo'])->middleware('throttle:comments');

@@ -66,7 +66,7 @@ class PriceSanityTest extends TestCase
         $this->assertSame(600, (int) $o->box_cook_paisa);
         $this->assertSame(15900, $o->totalPaisa());
         $tag = ['total_paisa' => 15900, 'full_paisa' => 25900, 'offer_paisa' => 10000];
-        $this->assertSame($tag, $o->priceTag());
+        $this->assertSame($tag, array_intersect_key($o->priceTag(), $tag)); // F253 adds the loyalty part beside it
         $pick = fn (array $row) => array_intersect_key($row, $tag);
 
         // customer: today

@@ -56,7 +56,7 @@ class ManageMessengerThreads extends ManageRecords
                     Graph::setBot($on, auth()->user());
                     Notification::make()->title($on ? 'বট চালু হয়েছে' : 'বট বন্ধ হয়েছে')->success()->send();
                 }),
-            // F253 (owner, 30 Dec): WhatsApp is ready but off until he moves to it
+            // F255 (owner, 30 Dec): WhatsApp is ready but off until he moves to it
             Action::make('whatsapp')
                 ->visible($admin)
                 ->label(fn () => match (true) {

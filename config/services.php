@@ -91,7 +91,7 @@ return [
         'wait' => (int) env('MESSENGER_WAIT', 6),
     ],
 
-    // F253: the bot's WhatsApp number (Meta WhatsApp Cloud API). Values only in shared/.env.
+    // F255: the bot's WhatsApp number (Meta WhatsApp Cloud API). Values only in shared/.env.
     'whatsapp' => [
         'token' => env('WHATSAPP_TOKEN'),
         'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),

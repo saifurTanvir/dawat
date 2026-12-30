@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * F253 (owner, 30 Dec): the bot also answers WhatsApp (its own number, Cloud API). A chat is now a
+ * F255 (owner, 30 Dec): the bot also answers WhatsApp (its own number, Cloud API). A chat is now a
  * Messenger or a WhatsApp chat; for WhatsApp the id is the person's WhatsApp number.
  */
 return new class extends Migration
