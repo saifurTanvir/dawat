@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\MealSlot;
 use App\Enums\OrderStatus;
 use App\Services\Delivery\OfficeTrips;
+use App\Services\Loyalty\Loyalty;
 use App\Services\Money\BoxCost;
 use App\Services\Money\CookFees;
 use App\Services\Money\Offers;
@@ -36,13 +37,27 @@ class Order extends Model
                 app(CookFees::class)->stamp($order);
                 BoxCost::stamp($order); // F215
             }
-            if ($cookFees || $order->isDirty('delivery_fee_paisa')) {
+            if ($cookFees || $order->isDirty(['delivery_fee_paisa', 'loyalty_paisa'])) {
                 Offers::stamp($order, $cookFees && ! $order->cook_settlement_id && $order->kitchen_id);
+            }
+            // Owner (30 Dec): 10 loyalty points for a counted meal once it arrives.
+            if ($order->isDirty(['status', 'loyalty_no'])) {
+                $order->loyalty_points = $order->loyalty_no && $order->status === OrderStatus::Delivered ? Loyalty::POINTS_PER_MEAL : 0;
             }
             // Owner, 3 Dec: the area manager's earning is fixed on the box as it is delivered.
             if ($order->isDirty('status') && $order->status === OrderStatus::Delivered) {
                 // F184: the Operation Head's share is stamped around the rider's.
                 OpsHeadPay::stamp($order, fn (Order $o) => ShahidarPay::stamp($o));
+            }
+        });
+
+        // Owner (30 Dec): a new, cancelled or moved box numbers its person's meals again (every 5th is cheaper).
+        static::saved(function (Order $order) {
+            $counting = fn ($s) => ! in_array($s, [OrderStatus::Cancelled, OrderStatus::Failed], true);
+            if ($order->wasRecentlyCreated || $order->wasChanged(['service_date', 'meal_slot', 'customer_id', 'buyer_id'])
+                || ($order->wasChanged('status') && $counting($order->status) !== $counting($order->getOriginal('status')))) {
+                $owner = Loyalty::ownerId($order);
+                DB::afterCommit(fn () => Loyalty::renumber($owner));
             }
         });
 
@@ -226,14 +241,14 @@ class Order extends Model
      * F217: the price every screen shows for a box — what is paid, and with an offer the price before
      * it (struck through) and how much is let off. Send this wherever a box's price goes out.
      *
-     * @return array{total_paisa: int, full_paisa: int, offer_paisa: int}
+     * @return array{total_paisa: int, full_paisa: int, offer_paisa: int, loyalty_paisa: int, loyalty_no: ?int}
      */
     public function priceTag(): array
     {
         $total = $this->totalPaisa();
         $off = $this->offerOffPaisa();
 
-        return ['total_paisa' => $total, 'full_paisa' => $total + $off, 'offer_paisa' => $off];
+        return ['total_paisa' => $total, 'full_paisa' => $total + $off, 'offer_paisa' => $off, 'loyalty_paisa' => (int) $this->loyalty_paisa, 'loyalty_no' => $this->loyalty_no];
     }
 
     /** The box code people say on the phone and write on a box: ০৮-৩৭. */

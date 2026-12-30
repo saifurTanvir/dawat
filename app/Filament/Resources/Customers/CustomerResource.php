@@ -31,11 +31,13 @@ use App\Models\Kitchen;
 use App\Models\Order;
 use App\Models\Remark;
 use App\Models\User;
+use App\Services\Loyalty\Loyalty;
 use App\Services\Orders\Billing;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Otp\LoginHelp;
 use App\Services\Regular\Declines;
 use App\Services\Regular\PairingSuggester;
+use App\Support\BnDate;
 use App\Support\ContactHours;
 use App\Support\Geo\Geocoder;
 use App\Support\Geo\MapLink;
@@ -466,6 +468,22 @@ class CustomerResource extends Resource
                     ->state(fn (Customer $record) => '৳'.Order::banglaDigits((string) intdiv(app(Billing::class)->unbilledTotal($record), 100))),
                 TextEntry::make('billed_due')->label('বিলের বাকি')
                     ->state(fn (Customer $record) => '৳'.Order::banglaDigits((string) intdiv((int) $record->bills()->whereIn('status', ['open', 'partial'])->get()->sum(fn (Bill $b) => $b->duePaisa()), 100))),
+            ]),
+            // Owner (30 Dec): loyalty — 10 points a meal, every 5th meal ৳10/20/30/40 off.
+            Section::make('লয়্যালটি')->columns(4)->schema([
+                TextEntry::make('loyalty_points')->label('পয়েন্ট')
+                    ->state(fn (Customer $record) => Order::banglaDigits((string) Loyalty::summary($record->user_id)['points'])),
+                TextEntry::make('loyalty_meals')->label('পৌঁছানো খাবার')
+                    ->state(fn (Customer $record) => Order::banglaDigits((string) Loyalty::summary($record->user_id)['meals']).' (গণনা '.BnDate::day(Loyalty::start()).' থেকে)'),
+                TextEntry::make('loyalty_next')->label('পরের ছাড়')
+                    ->state(function (Customer $record) {
+                        $s = Loyalty::summary($record->user_id);
+
+                        return Order::banglaDigits((string) $s['next_no']).' নম্বর খাবারে ৳'.Order::banglaDigits((string) intdiv($s['next_paisa'], 100))
+                            .' (আর '.Order::banglaDigits((string) $s['next_in']).'টা)';
+                    }),
+                TextEntry::make('loyalty_saved')->label('এ পর্যন্ত ছাড়')
+                    ->state(fn (Customer $record) => '৳'.Order::banglaDigits((string) intdiv(Loyalty::summary($record->user_id)['saved_paisa'], 100))),
             ]),
             Section::make('আজ')
                 ->description('বুকিংয়ের প্রতিটা বেলায় আজ কী হলো, বক্স না থাকলে কেন।')
