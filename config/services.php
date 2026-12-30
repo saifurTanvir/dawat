@@ -91,6 +91,15 @@ return [
         'wait' => (int) env('MESSENGER_WAIT', 6),
     ],
 
+    // F252: the bot's WhatsApp number (Meta WhatsApp Cloud API). Values only in shared/.env.
+    'whatsapp' => [
+        'token' => env('WHATSAPP_TOKEN'),
+        'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
+        'verify_token' => env('WHATSAPP_VERIFY_TOKEN'),
+        'app_secret' => env('WHATSAPP_APP_SECRET'),
+        'graph' => env('WHATSAPP_GRAPH_URL', 'https://graph.facebook.com/v21.0'),
+    ],
+
     // Session recordings and heatmaps (QA report). Off unless the owner creates a Clarity project and sets its id.
     'clarity' => [
         'project_id' => env('CLARITY_PROJECT_ID'),

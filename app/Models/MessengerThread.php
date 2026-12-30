@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\Messenger\Graph;
+use App\Services\Messenger\WhatsApp;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -76,6 +78,20 @@ class MessengerThread extends Model
                 $q->where('send_error', 'not like', '%'.$code.'%');
             }
         }));
+    }
+
+    /** F252 */
+    public const WHATSAPP = 'whatsapp';
+
+    public function onWhatsApp(): bool
+    {
+        return $this->channel === self::WHATSAPP;
+    }
+
+    /** The sender for this chat: Messenger's Graph or WhatsApp. */
+    public function sender(): Graph|WhatsApp
+    {
+        return $this->onWhatsApp() ? app(WhatsApp::class) : app(Graph::class);
     }
 
     public function unreachable(): bool
