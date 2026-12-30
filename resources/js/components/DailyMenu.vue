@@ -37,7 +37,8 @@
             <div class="grid grid-cols-2 gap-3">
                 <label class="block text-sm">
                     <span class="mb-1 block text-muted">প্লেটের দাম (৳)</span>
-                    <input v-model.number="form.price_taka" class="field" inputmode="numeric" type="number" min="20" max="2000" />
+                    <span v-if="fixedPrice" class="field block bg-steel">৳{{ fixedPrice }} <span class="text-xs text-muted">(দাওয়াত ঠিক করে)</span></span>
+                    <input v-else v-model.number="form.price_taka" class="field" inputmode="numeric" type="number" min="20" max="2000" />
                 </label>
                 <label class="block text-sm">
                     <span class="mb-1 block text-muted">কয় প্লেট</span>
@@ -83,7 +84,7 @@ import { api, errorMessage } from '@/lib/api';
 import { bn } from '@/lib/bn';
 
 // F56: what comes off her price, from GET /kitchen
-defineProps({ fees: { type: Object, default: null } });
+const props = defineProps({ fees: { type: Object, default: null }, fixedPrice: { type: Number, default: null } });
 
 const slots = { breakfast: 'সকালের নাশতা', lunch: 'দুপুর', snack: 'বিকেলের নাশতা', dinner: 'রাত' };
 const days = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহস্পতি', 'শুক্র', 'শনি'];
@@ -103,7 +104,7 @@ async function load() {
 
 function add() {
     const free = Object.keys(slots).find((s) => !menus.value.some((m) => m.meal_slot === s)) ?? 'lunch';
-    form.value = { meal_slot: free, title: '', price_taka: 120, plates_total: 5, post_at: free === 'dinner' ? '17:00' : '10:00', available_hours: 3, weekdays: [0, 1, 2, 3, 4, 5, 6], existing: false };
+    form.value = { meal_slot: free, title: '', price_taka: props.fixedPrice || 120, plates_total: 5, post_at: free === 'dinner' ? '17:00' : '10:00', available_hours: 3, weekdays: [0, 1, 2, 3, 4, 5, 6], existing: false };
     error.value = '';
 }
 

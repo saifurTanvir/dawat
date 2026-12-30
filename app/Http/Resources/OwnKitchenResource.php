@@ -6,6 +6,7 @@ use App\Models\Area;
 use App\Models\Kitchen;
 use App\Services\Ai\FoodAssistant;
 use App\Services\Money\CookFees;
+use App\Services\Money\FixedPlatePrice;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -24,6 +25,8 @@ class OwnKitchenResource extends JsonResource
             'display_name' => $this->display_name,
             // F56: what comes off her price, so the app can show her share as she types.
             'fees' => app(CookFees::class)->forApp($this->resource),
+            // Owner (30 Dec): she sends only the dish; Dawat's plate price unless she names her own.
+            'fixed_price_taka' => FixedPlatePrice::applies($this->resource) ? intdiv(FixedPlatePrice::paisa(), 100) : null,
             'status' => $this->status->value,
             'status_label' => $this->status->label(),
             'rejection_reason' => $this->rejection_reason,

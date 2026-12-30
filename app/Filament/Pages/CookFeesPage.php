@@ -12,6 +12,7 @@ use App\Models\Kitchen;
 use App\Models\Order;
 use App\Services\Money\BoxCost;
 use App\Services\Money\CookFees;
+use App\Services\Money\FixedPlatePrice;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
@@ -43,7 +44,7 @@ class CookFeesPage extends Page
 
     protected function getHeaderActions(): array
     {
-        return [$this->editAction(), $this->boxAction()];
+        return [$this->editAction(), $this->boxAction(), $this->fixedPriceAction()];
     }
 
     public function editAction(): Action
@@ -65,6 +66,24 @@ class CookFeesPage extends Page
                     'delivery_cut_value' => (int) $data['delivery_cut_value'],
                 ], auth()->user());
                 Notification::make()->title('নিয়ম রাখা হয়েছে')->success()->send();
+            });
+    }
+
+    /** Owner (30 Dec): the one plate price for cooks who don't name their own. */
+    public function fixedPriceAction(): Action
+    {
+        return Action::make('fixedPrice')
+            ->label('ঠিক করা দাম')
+            ->icon(Heroicon::OutlinedTag)
+            ->color('gray')
+            ->modalDescription('যে গৃহিণী নিজে দাম বলেন না (বেশিরভাগ), তাঁর প্রতিটা প্লেট এই দামে যায় — গ্রাহক এটাই খাবারের দাম দেখেন, সাথে আগের মতো বক্স আর ডেলিভারি। গৃহিণীর পাওনা এর থেকে আগের নিয়মে কাটা হয়। নতুন রান্নার কথা আর পোস্ট থেকে লাগবে।')
+            ->fillForm(fn () => ['taka' => intdiv(FixedPlatePrice::paisa(), 100)])
+            ->schema([
+                TextInput::make('taka')->label('এক প্লেটের দাম (৳)')->numeric()->integer()->minValue(20)->maxValue(2000)->required(),
+            ])
+            ->action(function (array $data) {
+                AppSetting::put(FixedPlatePrice::KEY, ['paisa' => (int) $data['taka'] * 100], auth()->user());
+                Notification::make()->title('দাম রাখা হয়েছে: ৳'.Order::banglaDigits((string) (int) $data['taka']))->success()->send();
             });
     }
 
