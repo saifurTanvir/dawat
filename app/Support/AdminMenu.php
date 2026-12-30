@@ -78,7 +78,7 @@ final class AdminMenu
             // ৫. গ্রাহক সেবা
             Resources\CxIssues\CxIssueResource::class => ['গ্রাহক সেবা', null, 'গ্রাহক বা গৃহিণীর অভিযোগ ও অনুরোধ, সমাধান না হওয়া পর্যন্ত'],
             Resources\CallRequests\CallRequestResource::class => ['গ্রাহক সেবা', null, 'যাঁদের ফোন করার কথা, সেই তালিকা'],
-            Resources\MessengerThreads\MessengerThreadResource::class => ['গ্রাহক সেবা', null, 'ফেসবুক মেসেঞ্জারের কথোপকথন, বট কী উত্তর দিল'],
+            Resources\MessengerThreads\MessengerThreadResource::class => ['গ্রাহক সেবা', null, 'ফেসবুক মেসেঞ্জার আর WhatsApp-এর কথোপকথন, বট কী উত্তর দিল'],
             Resources\CallRecordings\CallRecordingResource::class => ['গ্রাহক সেবা', null, 'টিমের ফোন কলের রেকর্ড শোনা'],
             Resources\BotFacts\BotFactResource::class => ['গ্রাহক সেবা', null, 'বট যা জানে আর বলে; এখানে বদলালে বটের উত্তর বদলায়'],
             Resources\BotFactChanges\BotFactChangeResource::class => ['গ্রাহক সেবা', null, 'বটের জ্ঞানে প্রস্তাবিত বদল, অনুমোদনের অপেক্ষায়'],

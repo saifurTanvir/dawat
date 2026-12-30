@@ -9,6 +9,7 @@ use App\Services\Messenger\Agent;
 use App\Services\Messenger\Backfill;
 use App\Services\Messenger\Brain;
 use App\Services\Messenger\Graph;
+use App\Services\Messenger\WhatsApp;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\ViewField;
@@ -54,6 +55,26 @@ class ManageMessengerThreads extends ManageRecords
                     $on = ! Graph::botOn();
                     Graph::setBot($on, auth()->user());
                     Notification::make()->title($on ? 'বট চালু হয়েছে' : 'বট বন্ধ হয়েছে')->success()->send();
+                }),
+            // F255 (owner, 30 Dec): WhatsApp is ready but off until he moves to it
+            Action::make('whatsapp')
+                ->visible($admin)
+                ->label(fn () => match (true) {
+                    ! WhatsApp::configured() => 'WhatsApp বট (চাবি বসানো হয়নি)',
+                    WhatsApp::on() => 'WhatsApp বট বন্ধ করুন',
+                    default => 'WhatsApp বট চালু করুন',
+                })
+                ->color(fn () => WhatsApp::on() ? 'danger' : 'gray')
+                ->icon(Heroicon::OutlinedChatBubbleOvalLeft)
+                ->disabled(fn () => ! WhatsApp::configured())
+                ->requiresConfirmation()
+                ->modalDescription(fn () => WhatsApp::on()
+                    ? 'বন্ধ করলে বটের WhatsApp নম্বরে আসা মেসেজ আর এখানে আসবে না, কেউ উত্তরও পাবেন না।'
+                    : 'চালু করলে বটের WhatsApp নম্বরে আসা মেসেজ এখানে আসবে, আর বট (উপরের বট সুইচ চালু থাকলে) Messenger-এর মতোই উত্তর দেবে। Customer Experience-এর নিজের WhatsApp যেমন আছে তেমনই থাকবে।')
+                ->action(function () {
+                    $on = ! WhatsApp::on();
+                    WhatsApp::setOn($on, auth()->user());
+                    Notification::make()->title($on ? 'WhatsApp বট চালু হয়েছে' : 'WhatsApp বট বন্ধ হয়েছে')->success()->send();
                 }),
             Action::make('answerWaiting')
                 ->visible(fn () => $admin() && Graph::botOn())
@@ -138,8 +159,8 @@ class ManageMessengerThreads extends ManageRecords
                     $graph = app(Graph::class);
                     $n = 0;
                     MessengerThread::query()->where('last_in_at', '>', now()->subDay())->whereColumn('last_out_at', '>=', 'last_in_at')
-                        ->each(function (MessengerThread $t) use ($graph, &$n) {
-                            $graph->markSeen($t->psid);
+                        ->each(function (MessengerThread $t) use (&$n) {
+                            $t->sender()->markSeen($t->psid);
                             $n++;
                         });
                     Notification::make()->title("{$n}টা চ্যাট পড়া হলো")->success()->send();

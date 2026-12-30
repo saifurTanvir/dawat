@@ -12,6 +12,7 @@ use App\Models\Order;
 use App\Services\Ads\BaddaAds;
 use App\Services\Messenger\Agent;
 use App\Services\Messenger\Graph;
+use App\Services\Messenger\WhatsApp;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
@@ -42,9 +43,9 @@ class MessengerThreadResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'রাঁধুনি ও খাবার';
 
-    protected static ?string $modelLabel = 'Messenger চ্যাট';
+    protected static ?string $modelLabel = 'Messenger ও WhatsApp চ্যাট';
 
-    protected static ?string $pluralModelLabel = 'Messenger চ্যাট';
+    protected static ?string $pluralModelLabel = 'Messenger ও WhatsApp চ্যাট';
 
     protected static ?string $slug = 'messenger';
 
@@ -87,7 +88,8 @@ class MessengerThreadResource extends Resource
             ->columns([
                 TextColumn::make('name')->label('মানুষ')->weight('semibold')->searchable()
                     ->state(fn (MessengerThread $t) => $t->name ?: ($t->fact('name') ?: 'নাম জানা নেই'))
-                    ->description(fn (MessengerThread $t) => collect([$t->name ? $t->fact('name') : null, $t->fact('phone')])->filter()->implode(' · ') ?: null),
+                    // F255: which app the chat is on
+                    ->description(fn (MessengerThread $t) => collect([$t->onWhatsApp() ? '🟢 WhatsApp' : null, $t->name ? $t->fact('name') : null, $t->fact('phone')])->filter()->implode(' · ') ?: null),
                 TextColumn::make('lastMessage.text')->label('শেষ মেসেজ')->wrap()->limit(90)->grow()
                     ->formatStateUsing(fn ($state, MessengerThread $t) => ($t->lastMessage?->direction === 'out' ? 'আমরা: ' : '').Str::limit((string) $state, 90))
                     ->placeholder('—'),
@@ -154,13 +156,13 @@ class MessengerThreadResource extends Resource
                 if ($text === '') {
                     return;
                 }
-                if (! Graph::configured()) {
-                    Notification::make()->title('Messenger এখনো যুক্ত হয়নি')->danger()->send();
+                if (! ($t->onWhatsApp() ? WhatsApp::configured() : Graph::configured())) {
+                    Notification::make()->title($t->onWhatsApp() ? 'WhatsApp এখনো যুক্ত হয়নি' : 'Messenger এখনো যুক্ত হয়নি')->danger()->send();
 
                     return;
                 }
-                app(Graph::class)->markSeen($t->psid);
-                if ($error = app(Graph::class)->send($t->psid, $text)) {
+                $t->sender()->markSeen($t->psid);
+                if ($error = $t->sender()->send($t->psid, $text)) {
                     Notification::make()->title('পাঠানো যায়নি')->body($error)->danger()->send();
 
                     return;
