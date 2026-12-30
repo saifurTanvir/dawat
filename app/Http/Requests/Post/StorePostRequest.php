@@ -37,7 +37,8 @@ class StorePostRequest extends FormRequest
             'images.*' => ['file', 'mimes:jpg,jpeg,png,webp', 'max:12288'],
             // Step 2: food, price, plates, time
             'title' => ['required', 'string', 'min:2', 'max:100'],
-            'price_taka' => ['required', 'integer', 'min:20', 'max:2000'],
+            // Owner (30 Dec): only a cook who names her own price has to give one.
+            'price_taka' => [Rule::requiredIf(fn () => (bool) $this->user()?->kitchen?->sets_price), 'nullable', 'integer', 'min:20', 'max:2000'],
             'plates_total' => ['required', 'integer', 'min:1', 'max:20'],
             'meal_slot' => ['required', Rule::enum(MealSlot::class)],
             'available_hours' => ['required', 'integer', 'min:1', 'max:6'],

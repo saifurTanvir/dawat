@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\Kitchen;
 use App\Models\KitchenMenu;
 use App\Models\Order;
+use App\Services\Money\FixedPlatePrice;
 use App\Services\Posts\PlateSplit;
 use App\Services\Posts\PostForCook;
 use App\Support\ContactHours;
@@ -50,7 +51,8 @@ class MyMenuController extends Controller
     {
         return $request->validate([
             'title' => ['required', 'string', 'min:2', 'max:100'],
-            'price_taka' => ['required', 'integer', 'min:20', 'max:2000'],
+            // Owner (30 Dec): most cooks no longer name a price — Dawat's plate price is used then.
+            'price_taka' => ['nullable', 'integer', 'min:20', 'max:2000'],
             'plates_total' => ['required', 'integer', 'min:1', 'max:20'],
             'available_hours' => ['required', 'integer', 'min:1', 'max:6'],
             'post_at' => ['required', 'date_format:H:i', 'after_or_equal:06:00', 'before_or_equal:22:00'],
@@ -73,7 +75,7 @@ class MyMenuController extends Controller
     {
         return [
             'title' => trim($data['title']),
-            'price_paisa' => (int) $data['price_taka'] * 100,
+            'price_paisa' => filled($data['price_taka'] ?? null) ? (int) $data['price_taka'] * 100 : FixedPlatePrice::paisa(),
             'plates_total' => (int) $data['plates_total'],
             'available_hours' => (int) $data['available_hours'],
             'post_at' => $data['post_at'],

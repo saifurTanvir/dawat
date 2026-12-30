@@ -21,6 +21,7 @@ use App\Services\Cx\CxIssues;
 use App\Services\Images\FoodPhotoProcessor;
 use App\Services\Money\CookFees;
 use App\Services\Money\CustomerPrice;
+use App\Services\Money\FixedPlatePrice;
 use App\Services\Money\Offers;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Orders\MealPhase;
@@ -202,6 +203,7 @@ class CookDay
                 'tastes' => CustomerDay::tastes($waiting->map(fn (Pairing $p) => $p->customer)
                     ->merge(Customer::whereIn('id', $boxes->pluck('customer_id')->filter())->get())->unique('id')),
                 'price_taka' => ($p = $post?->price_paisa ?? $menu?->price_paisa ?? self::price($kitchen, $slot)) ? intdiv($p, 100) : null,
+                'fixed_price' => FixedPlatePrice::applies($kitchen), // owner, 30 Dec: no price box for her
                 // Owner, 3 Dec: plates left over her regulars can go to the feed on the same post.
                 'free' => ($room = FeedRoom::for($kitchen, $slot))['free'],
                 'extra' => $post ? max(0, (int) $post->plates_total - $room['regular']) : 0,
@@ -229,6 +231,7 @@ class CookDay
      */
     public function sendMenu(Kitchen $kitchen, MealSlot $slot, string $text, int $pricePaisa, array $images, ?User $by, int $extra = 0): CookMenu
     {
+        $pricePaisa = (int) FixedPlatePrice::for($kitchen, $pricePaisa); // owner, 30 Dec
         $text = trim(preg_replace('/\s+/u', ' ', $text));
         $tomorrow = self::now()->addDay()->toDateString();
         if (Cutoffs::passed('menu_until', self::now(), $kitchen)) {
@@ -283,6 +286,7 @@ class CookDay
                 'can_send' => $open,
                 'tastes' => CustomerDay::tastes($waiting->map(fn (Pairing $p) => $p->customer)),
                 'price_taka' => ($p = $menu?->price_paisa ?? self::price($kitchen, $slot)) ? intdiv($p, 100) : null,
+                'fixed_price' => FixedPlatePrice::applies($kitchen), // owner, 30 Dec: no price box for her
                 'free' => $room['free'],
                 'extra' => (int) ($menu?->extra_plates ?? 0),
                 'feed_note' => FeedRoom::why($room, $slot),
@@ -326,6 +330,7 @@ class CookDay
                 'can_post' => $room['regular'] === 0 && $room['free'] > 0 && ! $post && $clock < $until,
                 'until' => ContactHours::clock($until),
                 'price_taka' => ($p = self::price($kitchen, $slot)) ? intdiv($p, 100) : null,
+                'fixed_price' => FixedPlatePrice::applies($kitchen), // owner, 30 Dec: no price box for her
                 'images' => [],
                 'menu' => null,
                 'can_send' => true,
@@ -337,6 +342,7 @@ class CookDay
     /** A post for the feed, for a meal she has no regular customer for. */
     public function sendPublic(Kitchen $kitchen, MealSlot $slot, string $text, int $pricePaisa, int $plates, array $images, ?User $by): Post
     {
+        $pricePaisa = (int) FixedPlatePrice::for($kitchen, $pricePaisa); // owner, 30 Dec
         $room = FeedRoom::for($kitchen, $slot);
         if ($room['regular'] > 0) {
             throw ValidationException::withMessages(['plates' => $room['free'] > 0
@@ -560,6 +566,10 @@ class CookDay
     /** Her last price for this meal, else her last price at all: what the price box starts with, and the 10am post's price. */
     public static function price(Kitchen $kitchen, MealSlot $slot): ?int
     {
+        if (FixedPlatePrice::applies($kitchen)) {
+            return FixedPlatePrice::paisa(); // owner, 30 Dec: Dawat's plate price
+        }
+
         return Post::where('kitchen_id', $kitchen->id)->where('meal_slot', $slot->value)->latest('id')->value('price_paisa')
             ?: Post::where('kitchen_id', $kitchen->id)->latest('id')->value('price_paisa');
     }

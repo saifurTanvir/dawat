@@ -8,6 +8,7 @@ use App\Filament\Support\LocationField;
 use App\Filament\Support\ReachFields;
 use App\Models\Kitchen;
 use App\Models\Order;
+use App\Services\Money\FixedPlatePrice;
 use App\Support\PhoneNumber;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -47,6 +48,12 @@ class KitchenForm
                                 $record?->location ? sprintf('%.6f, %.6f', $record->location->lat, $record->location->lng) : null
                             ))
                             ->helperText('ক্রেতারা ঠিক বাসা দেখেন না, শুধু কাছাকাছি দূরত্ব। বদলালে নতুন পোস্ট থেকে লাগবে।'),
+                    ]),
+                // Owner (30 Dec): cooks send only the dish; the plate price is Dawat's unless she names her own.
+                Section::make('প্লেটের দাম')
+                    ->description(fn () => 'বন্ধ থাকলে গৃহিণী শুধু খাবারের নাম পাঠান, দাম দাওয়াতের ঠিক করা ৳'.Order::banglaDigits((string) intdiv(FixedPlatePrice::paisa(), 100)).' (বদলাতে: "গৃহিণীর ফি ও কাটা" → "ঠিক করা দাম")।')
+                    ->schema([
+                        Toggle::make('sets_price')->label('গৃহিণী নিজে দাম বলবেন'),
                     ]),
                 // F56
                 FeeFields::section('শুধু এই গৃহিণীর জন্য। খালি রাখলে এলাকার নিয়ম, এলাকারও না থাকলে "সবার জন্য" নিয়ম চলবে। নতুন বক্স থেকে লাগবে।'),
