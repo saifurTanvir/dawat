@@ -25,7 +25,15 @@ class KitchenFactory extends Factory
             'allow_call' => false,
             'allow_message' => true,
             'allow_comment' => true,
+            // Older tests are about a cook who names her price; F257's own tests use ->fixedPrice().
+            'sets_price' => true,
         ];
+    }
+
+    /** Owner (30 Dec, F257): the usual cook now — she sends only the dish, Dawat's plate price is used. */
+    public function fixedPrice(): static
+    {
+        return $this->state(['sets_price' => false]);
     }
 
     public function approved(): static

@@ -73,10 +73,11 @@
                         <div class="mb-1 flex items-baseline justify-between gap-2">
                             <label for="price" class="block font-semibold">এক প্লেটের দাম (৳)</label>
                             <!-- F145 -->
-                            <button type="button" class="text-sm text-leaf" :aria-expanded="showGuide" @click="showGuide = !showGuide">💡 {{ showGuide ? 'তালিকা বন্ধ করুন' : 'সম্ভাব্য দাম দেখুন' }}</button>
+                            <button v-if="!fixedPrice" type="button" class="text-sm text-leaf" :aria-expanded="showGuide" @click="showGuide = !showGuide">💡 {{ showGuide ? 'তালিকা বন্ধ করুন' : 'সম্ভাব্য দাম দেখুন' }}</button>
                         </div>
                         <PriceGuideList v-if="showGuide" class="mb-3" />
-                        <input id="price" v-model.number="form.price_taka" class="field" type="number" inputmode="numeric" min="20" max="2000" placeholder="১৫০" />
+                        <p v-if="fixedPrice" class="rounded-xl bg-steel p-3">৳{{ bn(fixedPrice) }} <span class="text-sm text-muted">(দাওয়াত ঠিক করে দেয়)</span></p>
+                        <input v-else id="price" v-model.number="form.price_taka" class="field" type="number" inputmode="numeric" min="20" max="2000" placeholder="১৫০" />
                         <p v-if="err('price_taka')" class="error-text">{{ err('price_taka') }}</p>
                         <CookShare :price-taka="form.price_taka" :fees="fees" />
                         <p v-if="overLimit" class="mt-1 text-sm text-chili" role="status">
@@ -267,6 +268,8 @@ const tagGroups = computed(() =>
 
 const bookedPlates = computed(() => bookings.value[form.meal_slot] ?? 0);
 const priceLimit = computed(() => limits.value[form.meal_slot] ?? null);
+/** Owner (30 Dec): Dawat's plate price — no price box for her. */
+const fixedPrice = ref(null);
 const overLimit = computed(() => priceLimit.value && form.price_taka * 100 > priceLimit.value.paisa);
 const slotRule = computed(() => (postsPerSlot.value > 1
     ? `এক বেলায় সর্বোচ্চ ${bn(postsPerSlot.value)}টা খাবার নেওয়া হয়। বেশি রান্না হলে আগের পোস্টেই প্লেট বাড়িয়ে দিন।`
@@ -314,6 +317,8 @@ onMounted(async () => {
         tags.value = t.data;
         kitchenName.value = k.data.display_name;
         fees.value = k.data.fees ?? null;
+        fixedPrice.value = k.data.fixed_price_taka ?? null;
+        if (fixedPrice.value) form.price_taka = fixedPrice.value;
         aiAvailable.value = !!k.data.ai_available;
         api.get('/my/bookings').then(({ data: b }) => {
             bookings.value = Object.fromEntries(b.data.slots.map((x) => [x.meal_slot, x.waiting_plates]));

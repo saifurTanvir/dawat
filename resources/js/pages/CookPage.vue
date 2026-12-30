@@ -142,7 +142,7 @@
                 <!-- F145 -->
                 <RouterLink :to="{ name: 'price-guide' }" class="btn-quiet mt-2 mb-6 w-full border border-rule">💡 কোন খাবারের সম্ভাব্য দাম কত রাখবেন</RouterLink>
                 <MenuNoticeCard v-if="kitchen?.status === 'approved' && notices" :rows="notices" endpoint="/my/menu-notices" @saved="notices = $event" />
-                <DailyMenu :fees="kitchen?.fees" />
+                <DailyMenu :fees="kitchen?.fees" :fixed-price="kitchen?.fixed_price_taka" />
             </template>
             <!-- F46: what the team or a shahidar did for her today -->
             <section v-if="bookings?.acted_for?.length" class="mb-6 rounded-[var(--radius-plate)] bg-turmeric-soft p-5">

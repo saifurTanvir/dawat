@@ -18,20 +18,24 @@
         </template>
         <template v-if="slot.can_send">
             <p v-if="!slot.menu" class="mb-2 rounded-xl border border-chili/40 bg-chili/10 p-2.5 text-sm font-semibold text-chili" role="note">
-                {{ menuUntil }}-এর মধ্যে না পাঠালে “আজকের ঘরের খাবার” নামে {{ forCook ? 'আপনার' : 'ওনার' }} আগের দামে চলে যাবে।
+                {{ menuUntil }}-এর মধ্যে না পাঠালে “আজকের ঘরের খাবার” নামে {{ slot.fixed_price ? `৳${bn(slot.price_taka)} দামে` : (forCook ? 'আপনার আগের দামে' : 'ওনার আগের দামে') }} চলে যাবে।
             </p>
             <textarea :id="`menu-${uid}`" v-model="text" rows="2" maxlength="100" class="field" placeholder="যেমন: ভাত, মুরগির ঝোল, ডাল" />
 
-            <div class="mt-3 mb-1 flex items-baseline justify-between gap-2">
-                <label :for="`price-${uid}`" class="block text-sm font-semibold">এক প্লেটের দাম (টাকা)</label>
-                <!-- F145 -->
-                <button type="button" class="text-sm text-leaf" :aria-expanded="showGuide" @click="showGuide = !showGuide">💡 {{ showGuide ? 'তালিকা বন্ধ' : 'সম্ভাব্য দাম দেখুন' }}</button>
-            </div>
-            <PriceGuideList v-if="showGuide" class="mb-3" />
-            <div class="flex items-center gap-2">
-                <span class="text-lg font-semibold" aria-hidden="true">৳</span>
-                <input :id="`price-${uid}`" v-model="price" type="number" inputmode="numeric" min="1" step="1" class="field max-w-40" placeholder="যেমন: ১২০" />
-            </div>
+            <!-- Owner (30 Dec): most cooks send only the dish; the plate price is Dawat's. -->
+            <p v-if="slot.fixed_price" class="mt-3 text-sm">এক প্লেটের দাম: <strong>৳{{ bn(slot.price_taka) }}</strong> <span class="text-muted">(দাওয়াত ঠিক করে দেয়)</span></p>
+            <template v-else>
+                <div class="mt-3 mb-1 flex items-baseline justify-between gap-2">
+                    <label :for="`price-${uid}`" class="block text-sm font-semibold">এক প্লেটের দাম (টাকা)</label>
+                    <!-- F145 -->
+                    <button type="button" class="text-sm text-leaf" :aria-expanded="showGuide" @click="showGuide = !showGuide">💡 {{ showGuide ? 'তালিকা বন্ধ' : 'সম্ভাব্য দাম দেখুন' }}</button>
+                </div>
+                <PriceGuideList v-if="showGuide" class="mb-3" />
+                <div class="flex items-center gap-2">
+                    <span class="text-lg font-semibold" aria-hidden="true">৳</span>
+                    <input :id="`price-${uid}`" v-model="price" type="number" inputmode="numeric" min="1" step="1" class="field max-w-40" placeholder="যেমন: ১২০" />
+                </div>
+            </template>
             <p v-if="share" class="mt-1 rounded-xl bg-leaf-soft p-2.5 text-sm" aria-live="polite">
                 {{ forCook ? 'আপনি পাবেন' : 'গৃহিণী পাবেন' }} <strong>৳{{ bn(share.cook) }}</strong>
                 <span class="text-muted"> (দাওয়াতের অংশ ৳{{ bn(share.fee) }}<template v-if="share.box">, খাবারের বক্স −৳{{ bn(share.box) }}</template>)</span>
@@ -169,7 +173,7 @@ async function send() {
     const body = new FormData();
     body.append('meal_slot', props.slot.meal_slot);
     body.append('text', text.value);
-    body.append('price_taka', String(Number(price.value)));
+    if (!props.slot.fixed_price) body.append('price_taka', String(Number(price.value)));
     photos.value.forEach((p) => body.append('images[]', p.file));
     if (props.platesField) body.append(props.platesField.name, String(plates.value || 0));
     busy.value = true;

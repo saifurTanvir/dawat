@@ -8,6 +8,7 @@ use App\Models\Kitchen;
 use App\Models\Order;
 use App\Services\Kitchens\CookDay;
 use App\Services\Money\CookLedger;
+use App\Services\Money\FixedPlatePrice;
 use App\Services\Money\Offers;
 use App\Support\BnDate;
 use Illuminate\Http\JsonResponse;
@@ -45,7 +46,7 @@ class CookDayController extends Controller
         $data = $request->validate([
             'meal_slot' => ['required', Rule::in(array_map(fn (MealSlot $s) => $s->value, CookDay::SLOTS))],
             'text' => ['required', 'string', 'min:2', 'max:100'],
-            'price_taka' => ['required', 'integer', 'min:1', 'max:1000000'],
+            'price_taka' => [Rule::requiredIf(fn () => ! FixedPlatePrice::applies($kitchen)), 'nullable', 'integer', 'min:1', 'max:1000000'],
             'images' => ['nullable', 'array', 'max:2'],
             'images.*' => ['file', 'mimes:jpg,jpeg,png,webp', 'max:12288'],
             'extra_plates' => ['nullable', 'integer', 'min:0', 'max:20'],
@@ -58,9 +59,9 @@ class CookDayController extends Controller
             'images.*.max' => 'একটা ছবি ১২ MB-এর বেশি হতে পারবে না।',
         ]);
         $slot = MealSlot::from($data['meal_slot']);
-        $this->day->sendMenu($kitchen, $slot, $data['text'], (int) $data['price_taka'] * 100, $request->file('images', []), $request->user(), (int) ($data['extra_plates'] ?? 0));
+        $this->day->sendMenu($kitchen, $slot, $data['text'], (int) ($data['price_taka'] ?? 0) * 100, $request->file('images', []), $request->user(), (int) ($data['extra_plates'] ?? 0));
 
-        return response()->json(['data' => $this->day->page($kitchen), 'message' => 'পাঠানো হয়েছে। আপনার গ্রাহক দেখতে পাচ্ছেন কাল '.$slot->of().' কী খাবার, কত দাম।']);
+        return response()->json(['data' => $this->day->page($kitchen), 'message' => 'পাঠানো হয়েছে। আপনার গ্রাহক দেখতে পাচ্ছেন কাল '.$slot->of().' কী খাবার।']);
     }
 
     /** POST /api/v1/my/day/public — owner, 3 Dec: a meal she has no regular customer for, on the feed. */
@@ -70,7 +71,7 @@ class CookDayController extends Controller
         $data = $request->validate([
             'meal_slot' => ['required', Rule::in(array_map(fn (MealSlot $s) => $s->value, CookDay::SLOTS))],
             'text' => ['required', 'string', 'min:2', 'max:100'],
-            'price_taka' => ['required', 'integer', 'min:1', 'max:1000000'],
+            'price_taka' => [Rule::requiredIf(fn () => ! FixedPlatePrice::applies($kitchen)), 'nullable', 'integer', 'min:1', 'max:1000000'],
             'plates' => ['required', 'integer', 'min:1', 'max:20'],
             'images' => ['nullable', 'array', 'max:2'],
             'images.*' => ['file', 'mimes:jpg,jpeg,png,webp', 'max:12288'],
@@ -81,7 +82,7 @@ class CookDayController extends Controller
             'images.max' => 'সর্বোচ্চ ২টা ছবি দেওয়া যাবে।',
         ]);
         $slot = MealSlot::from($data['meal_slot']);
-        $this->day->sendPublic($kitchen, $slot, $data['text'], (int) $data['price_taka'] * 100, (int) $data['plates'], $request->file('images', []), $request->user());
+        $this->day->sendPublic($kitchen, $slot, $data['text'], (int) ($data['price_taka'] ?? 0) * 100, (int) $data['plates'], $request->file('images', []), $request->user());
 
         return response()->json(['data' => $this->day->page($kitchen->fresh()),
             'message' => 'পোস্ট তৈরি। খাবার তৈরি হলে "খাবার তৈরি" চাপুন — তখন আশেপাশের সবাই দেখবেন।']);

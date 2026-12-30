@@ -9,6 +9,7 @@ use App\Models\Kitchen;
 use App\Models\Post;
 use App\Models\User;
 use App\Services\Images\FoodPhotoProcessor;
+use App\Services\Money\FixedPlatePrice;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Posts\SlotLimit;
 use App\Services\Regular\GuestMeals;
@@ -48,7 +49,10 @@ class PublishPost
                     // The public (offset) point, never the real home.
                     'location' => $kitchen->public_location,
                     'title' => trim($data['title']),
-                    'price_paisa' => (int) $data['price_taka'] * 100,
+                    // Owner (30 Dec): Dawat's plate price unless she names her own (or the team posts for her).
+                    'price_paisa' => $source === 'admin' && filled($data['price_taka'] ?? null)
+                        ? (int) $data['price_taka'] * 100
+                        : (int) FixedPlatePrice::for($kitchen, (int) ($data['price_taka'] ?? 0) * 100),
                     'plates_total' => (int) $data['plates_total'],
                     'plates_left' => (int) $data['plates_total'],
                     'meal_slot' => $data['meal_slot'],
