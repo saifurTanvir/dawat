@@ -19,6 +19,7 @@ use App\Models\Post;
 use App\Models\User;
 use App\Services\Delivery\Dispatch;
 use App\Services\Money\OpsHeadPay;
+use App\Services\Money\ShahidarPay;
 use App\Services\Orders\BookingPlanner;
 use App\Support\AdminFeatures;
 use App\Support\Geo\GeoPoint;
@@ -51,6 +52,8 @@ class OperationHeadTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // F259: these tests are about pay per parcel (a monthly salary is the default)
+        AppSetting::put(ShahidarPay::KEY, ['type' => 'percent', 'value' => 10000]);
         config(['dawat.orders.sms' => false, 'dawat.rounds.router' => 'straight', 'dawat.rounds.road_factor' => 1.0]);
         Queue::fake();
         $this->travelTo(Carbon::parse('2026-11-24 09:00', 'Asia/Dhaka'));

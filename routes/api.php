@@ -221,6 +221,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::post('/cash/handover', [ShahidarHomeController::class, 'handover'])->middleware('throttle:comments')->name('cash.handover'); // F186
             Route::get('/income', [ShahidarHomeController::class, 'income'])->name('income');
             Route::get('/people', [ShahidarHomeController::class, 'people'])->name('people');
+            // F259: "ম্যাপ সেটআপ" — a customer's or a cook's pin from where he stands
+            Route::get('/map-setup', [ShahidarHomeController::class, 'mapSetup'])->name('map-setup');
+            Route::post('/map-setup/customers/{customer}', [ShahidarHomeController::class, 'mapCustomer'])->middleware('throttle:comments')->name('map-setup.customer');
+            Route::post('/map-setup/kitchens/{kitchen}', [ShahidarHomeController::class, 'mapKitchen'])->middleware('throttle:comments')->name('map-setup.kitchen');
             Route::get('/boxes', [ShahidarHomeController::class, 'boxes'])->name('boxes');
             Route::get('/box-round/plan', [ShahidarHomeController::class, 'boxPlan'])->name('box-round.plan');
             Route::post('/box-round', [ShahidarHomeController::class, 'boxStart'])->middleware('throttle:comments')->name('box-round.start');

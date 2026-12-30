@@ -19,6 +19,7 @@ use App\Services\Money\CookFees;
 use App\Services\Money\CookLedger;
 use App\Services\Money\MoneyControl;
 use App\Services\Money\MoneyControlExport;
+use App\Services\Money\ShahidarPay;
 use App\Services\Orders\Settlements;
 use App\Support\MoneyProof;
 use App\Support\Roles;
@@ -43,6 +44,8 @@ class MoneyControlTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // F259: these tests are about pay per parcel (a monthly salary is the default)
+        AppSetting::put(ShahidarPay::KEY, ['type' => 'percent', 'value' => 10000]);
         $this->travelTo(Carbon::parse('2026-11-07 15:00', 'Asia/Dhaka'));
         AppSetting::put(CookFees::KEY, ['platform_fee_type' => 'fixed', 'platform_fee_value' => 1500]);
         AppSetting::put(BoxCost::KEY, ['paisa' => 1500, 'cook_pct' => 40]);

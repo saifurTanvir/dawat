@@ -1,6 +1,6 @@
 <template>
-    <!-- Simple area-manager journey: five pages, always in the same place. -->
-    <nav class="sticky top-0 z-10 -mx-4 mb-4 grid grid-cols-5 gap-1 border-b border-rule bg-steel px-3 py-2" aria-label="এলাকা ম্যানেজারের পাতা">
+    <!-- Simple area-manager journey: the same pages, always in the same place. -->
+    <nav class="sticky top-0 z-10 -mx-4 mb-4 grid gap-1 border-b border-rule bg-steel px-3 py-2" aria-label="এলাকা ম্যানেজারের পাতা" :style="{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }">
         <RouterLink
             v-for="t in tabs"
             :key="t.to"
@@ -20,18 +20,22 @@
 </template>
 
 <script setup>
+import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { bn } from '@/lib/bn';
+import { useAuthStore } from '@/stores/auth';
 
-// A red count on a tab, e.g. cooks running out of boxes on "বক্সের হিসাব" (owner, 8 Dec).
+// A red count on a tab (owner, 8 Dec).
 defineProps({ alerts: { type: Object, default: () => ({}) } });
 
 const route = useRoute();
-const tabs = [
+const auth = useAuthStore();
+// F259 (owner, 30 Dec): no "বক্সের হিসাব" tab; "আমার আয়" only when he is paid per parcel; "ম্যাপ সেটআপ" added.
+const tabs = computed(() => [
     { to: '/shahidar', label: 'আজকের কাজ', icon: '🛵' },
-    { to: '/shahidar/boxes', label: 'বক্সের হিসাব', icon: '📦' },
     { to: '/shahidar/cash', label: 'হাতের টাকা', icon: '💵' },
-    { to: '/shahidar/income', label: 'আমার আয়', icon: '💰' },
+    ...(auth.user?.am_per_parcel ? [{ to: '/shahidar/income', label: 'আমার আয়', icon: '💰' }] : []),
     { to: '/shahidar/people', label: 'আমার মানুষ', icon: '👥' },
-];
+    { to: '/shahidar/map', label: 'ম্যাপ সেটআপ', icon: '📍' },
+]);
 </script>

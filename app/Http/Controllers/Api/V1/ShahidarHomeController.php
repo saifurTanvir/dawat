@@ -14,11 +14,15 @@ use App\Services\Delivery\FirstVisitPin;
 use App\Services\Exceptions\DayOverride;
 use App\Services\Kitchens\CookDay;
 use App\Services\Money\CashHandovers;
+use App\Services\Money\FixedPlatePrice;
 use App\Services\Money\ShahidarPay;
 use App\Services\Shahidars\AmDay;
 use App\Services\Shahidars\BoxRounds;
 use App\Services\Shahidars\BoxStock;
+use App\Services\Shahidars\MapSetup;
 use App\Support\BnDate;
+use App\Support\Geo\GeoPoint;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -71,7 +75,8 @@ class ShahidarHomeController extends Controller
         $data = $request->validate([
             'meal_slot' => ['required', Rule::in(array_map(fn (MealSlot $s) => $s->value, CookDay::SLOTS))],
             'text' => ['required', 'string', 'min:2', 'max:100'],
-            'price_taka' => ['required', 'integer', 'min:1', 'max:1000000'],
+            // F257: a fixed-price cook's menu needs no price (also when he sends it for her)
+            'price_taka' => [Rule::requiredIf(fn () => ! FixedPlatePrice::applies($kitchen)), 'nullable', 'integer', 'min:1', 'max:1000000'],
             'images' => ['nullable', 'array', 'max:2'],
             'images.*' => ['file', 'mimes:jpg,jpeg,png,webp', 'max:12288'],
             'extra_plates' => ['nullable', 'integer', 'min:0', 'max:20'],
@@ -81,7 +86,7 @@ class ShahidarHomeController extends Controller
             'images.max' => 'সর্বোচ্চ ২টা ছবি দেওয়া যাবে।',
         ]);
         $slot = MealSlot::from($data['meal_slot']);
-        $day->sendMenu($kitchen, $slot, $data['text'], (int) $data['price_taka'] * 100, $request->file('images', []), $request->user(), (int) ($data['extra_plates'] ?? 0));
+        $day->sendMenu($kitchen, $slot, $data['text'], (int) ($data['price_taka'] ?? 0) * 100, $request->file('images', []), $request->user(), (int) ($data['extra_plates'] ?? 0));
 
         return response()->json([
             'data' => AmDay::kitchenDay($kitchen->fresh()),
@@ -225,5 +230,44 @@ class ShahidarHomeController extends Controller
         $rounds->finish($request->user(), $round);
 
         return response()->json(['data' => $rounds->view($round->fresh()), 'message' => 'বক্সের রাউন্ড শেষ।']);
+    }
+
+    /** F259: GET /api/v1/shahidar/map-setup?q= — "ম্যাপ সেটআপ": customers and cooks, pin set or not (never where). */
+    public function mapSetup(Request $request, MapSetup $map): JsonResponse
+    {
+        return response()->json(['data' => $map->list($request->user(), $request->string('q')->limit(60)->toString())]);
+    }
+
+    /** F259: POST /api/v1/shahidar/map-setup/customers/{customer} {lat, lng, accuracy, confirm} */
+    public function mapCustomer(Request $request, Customer $customer, MapSetup $map): JsonResponse
+    {
+        abort_unless($map->mayCustomer($request->user(), $customer), 404);
+
+        return $this->putPin($request, $map, $customer, 'গ্রাহক '.($customer->user?->name ?: ''));
+    }
+
+    /** F259: POST /api/v1/shahidar/map-setup/kitchens/{kitchen} {lat, lng, accuracy, confirm} */
+    public function mapKitchen(Request $request, Kitchen $kitchen, MapSetup $map): JsonResponse
+    {
+        abort_unless($map->mayKitchen($request->user(), $kitchen), 404);
+
+        return $this->putPin($request, $map, $kitchen, 'গৃহিণী '.$kitchen->display_name);
+    }
+
+    private function putPin(Request $request, MapSetup $map, Model $place, string $name): JsonResponse
+    {
+        $data = $request->validate([
+            'lat' => ['required', 'numeric', 'between:-90,90'],
+            'lng' => ['required', 'numeric', 'between:-180,180'],
+            'accuracy' => ['required', 'integer', 'min:0', 'max:'.MapSetup::MAX_ACCURACY_M],
+            'confirm' => ['accepted'],
+        ], [
+            'accuracy.max' => 'লোকেশন ঠিকমতো আসেনি। খোলা জায়গায় বা জানালার কাছে গিয়ে আবার চেষ্টা করুন।',
+            'confirm.accepted' => 'আগে নিশ্চিত করুন যে আপনি ঠিক সেই বাসায় আছেন।',
+            'lat.required' => 'ফোনের লোকেশন পাওয়া যায়নি।',
+        ]);
+        $map->set($request->user(), $place, GeoPoint::make((float) $data['lat'], (float) $data['lng']));
+
+        return response()->json(['message' => $name.'-এর ম্যাপ পিন রাখা হলো ✅']);
     }
 }
