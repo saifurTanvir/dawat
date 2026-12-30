@@ -37,7 +37,7 @@
                             <span class="font-semibold">{{ o.status === 'delivered' ? '✅' : '⚠️' }} {{ mealName(o) }} · {{ o.status_label }}</span>
                             <span class="shrink-0 text-sm" aria-hidden="true"><span class="group-open:hidden">খুলুন ▾</span><span class="hidden group-open:inline">বন্ধ ▴</span></span>
                         </summary>
-                        <p class="px-3 py-2 text-sm text-muted"><template v-if="o.title">{{ o.title }} · </template><PriceTag :total="o.total_paisa" :full="o.full_paisa" :off="o.offer_paisa" :chip="false" /><span v-if="o.offer_paisa" class="text-leaf-deep"> 🎁 অফার: {{ taka(o.offer_paisa) }} ছাড়</span><template v-if="o.plates > 1"> · {{ bn(o.plates) }} প্লেট</template></p>
+                        <p class="px-3 py-2 text-sm text-muted"><template v-if="o.title">{{ o.title }} · </template><PriceTag :total="o.total_paisa" :full="o.full_paisa" :off="o.offer_paisa" :chip="false" /><span v-if="o.loyalty_paisa" class="text-leaf-deep"> ⭐ {{ bn(o.loyalty_no) }} নম্বর খাবারের ছাড়: {{ taka(o.loyalty_paisa) }}</span><span v-if="o.offer_paisa > (o.loyalty_paisa || 0)" class="text-leaf-deep"> 🎁 অফার: {{ taka(o.offer_paisa - (o.loyalty_paisa || 0)) }} ছাড়</span><template v-if="o.plates > 1"> · {{ bn(o.plates) }} প্লেট</template></p>
                     </details>
                     <template v-else>
                         <div class="px-3 py-2.5" :class="mealTone(o.meal_slot).head">
@@ -46,6 +46,7 @@
                                 <span class="shrink-0 text-right font-bold"><template v-if="o.estimate">আনুমানিক </template><PriceTag :total="o.total_paisa" :full="o.full_paisa" :off="o.offer_paisa" /></span>
                             </p>
                             <p v-if="o.title" class="text-sm">{{ o.title }}</p>
+                            <p v-if="o.loyalty_paisa" class="text-sm font-semibold text-leaf-deep">⭐ আপনার {{ bn(o.loyalty_no) }} নম্বর খাবার — {{ taka(o.loyalty_paisa) }} ছাড়</p>
                         </div>
                         <div class="px-3 py-3">
                             <p class="text-sm text-muted">{{ o.status_label }}<template v-if="o.plates > 1"> · {{ bn(o.plates) }} প্লেট</template></p>
@@ -121,6 +122,8 @@
             </section>
             </div>
 
+            <LoyaltyCard class="mt-4" />
+
             <!-- Who brings it -->
             <div v-if="day.shahidar" class="mt-4 rounded-[var(--radius-plate)] bg-plate p-5">
                 <p class="text-sm text-muted">আপনার এলাকা ম্যানেজার</p>
@@ -138,6 +141,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import CustomerTabs from '@/components/CustomerTabs.vue';
 import PushToggle from '@/components/PushToggle.vue';
+import LoyaltyCard from '@/components/LoyaltyCard.vue';
 import { api, errorMessage } from '@/lib/api';
 import { ask } from '@/lib/ask';
 import { bn } from '@/lib/bn';

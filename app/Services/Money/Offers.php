@@ -35,6 +35,11 @@ final class Offers
             $plates = max(1, (int) $order->plates);
             $order->offer_paisa = $offer ? -$offer->offPerPlate((int) $order->food_paisa, (int) $order->delivery_fee_paisa,
                 (int) $order->box_customer_paisa, $plates, (int) $order->receiver_paisa) : 0;
+            // Owner (30 Dec): every 5th meal's discount (Loyalty) sits beside the offer, never past the food's price.
+            if ((int) $order->loyalty_paisa > 0) {
+                $order->loyalty_paisa = min((int) $order->loyalty_paisa, max(0, (int) $order->food_paisa + (int) $order->offer_paisa));
+                $order->offer_paisa = (int) $order->offer_paisa - (int) $order->loyalty_paisa;
+            }
         }
         // The cook's part only while her fee is being worked out (not after she is paid).
         // F213: an offer given to the cook for some days wins over the meal's own offer for this part.

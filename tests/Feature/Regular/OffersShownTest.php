@@ -49,7 +49,7 @@ class OffersShownTest extends TestCase
     public function test_a_box_carries_its_price_before_the_offer(): void
     {
         $o = $this->offeredBox();
-        $this->assertSame(['total_paisa' => 15000, 'full_paisa' => 25000, 'offer_paisa' => 10000], $o->priceTag());
+        $this->assertSame(['total_paisa' => 15000, 'full_paisa' => 25000, 'offer_paisa' => 10000], array_intersect_key($o->priceTag(), array_flip(['total_paisa', 'full_paisa', 'offer_paisa'])));
     }
 
     public function test_the_customer_sees_the_offer_on_their_money_page_and_bill(): void

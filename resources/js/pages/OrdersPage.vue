@@ -2,6 +2,7 @@
     <section class="pt-4" aria-labelledby="orders-title">
         <h1 id="orders-title" class="font-serif text-2xl font-bold">আমার খাবার</h1>
         <PushToggle off-title="অর্ডারের খবর ফোনে জানুন" />
+        <LoyaltyCard class="mt-3" />
 
         <RouterLink to="/regular" class="mt-3 flex items-center justify-between rounded-[var(--radius-plate)] bg-plate p-4">
             <span>
@@ -46,6 +47,7 @@ import PriceTag from '@/components/PriceTag.vue';
 import { ask } from '@/lib/ask';
 import { onMounted, ref } from 'vue';
 import PushToggle from '@/components/PushToggle.vue';
+import LoyaltyCard from '@/components/LoyaltyCard.vue';
 import { api, errorMessage } from '@/lib/api';
 import { bn } from '@/lib/bn';
 import { taka } from '@/lib/format';

@@ -128,4 +128,9 @@ return [
     // F206 (owner, 18 Dec): the first pickup at a cook, or handover at a home or office, with no map
     // yet needs the delivery man's location there. Tests turn it off unless they test it.
     'first_visit_pin' => (bool) env('DAWAT_FIRST_VISIT_PIN', true),
+
+    // Owner (30 Dec): loyalty — 10 points a meal, every 5th meal ৳10/20/30/40 off — counts meals from this day.
+    'loyalty' => [
+        'start' => env('DAWAT_LOYALTY_START', '2026-12-30'),
+    ],
 ];
