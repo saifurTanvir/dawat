@@ -14,6 +14,7 @@ use App\Models\CallRequest;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\Admin\CallOnboarding;
+use App\Support\FreshStart;
 use BackedEnum;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -118,6 +119,7 @@ class CallRequestResource extends Resource
                 TextColumn::make('created_at')->label('কবে')->since()->sortable(),
             ])
             ->filters([
+                FreshStart::filter('created_at'), // owner, 30 Dec
                 // F128 (owner, 1 Dec): the office-lunch trial's people first — this filter is on when the page opens.
                 SelectFilter::make('campaign')->label('ক্যাম্পেইন')
                     ->options(CallRequest::CAMPAIGNS)->default('office_trial')

@@ -130,6 +130,9 @@ return [
     'first_visit_pin' => (bool) env('DAWAT_FIRST_VISIT_PIN', true),
 
     // Owner (30 Dec): loyalty — 10 points a meal, every 5th meal ৳10/20/30/40 off — counts meals from this day.
+    // Owner (30 Dec): the work lists and the customers list open on what came from this moment on (App\Support\FreshStart).
+    'fresh_start' => env('DAWAT_FRESH_START', '2026-12-30 00:00:00'),
+
     'loyalty' => [
         'start' => env('DAWAT_LOYALTY_START', '2026-12-30'),
     ],

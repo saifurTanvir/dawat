@@ -6,6 +6,7 @@ use App\Filament\Actions\RemarkActions;
 use App\Filament\Support\Links;
 use App\Models\Remark;
 use App\Support\AdminFeatures;
+use App\Support\FreshStart;
 use App\Support\PhoneNumber;
 use Filament\Actions\Action;
 use Filament\Support\Icons\Heroicon;
@@ -33,6 +34,7 @@ class FollowUps extends TableWidget
             ->query(fn () => Remark::query()->due()->with(['user.roles', 'user.kitchen', 'author']))
             ->defaultSort('follow_up_on')
             ->paginated([10])
+            ->filters([FreshStart::filter('created_at')])
             ->columns([
                 TextColumn::make('who')->label('কে')->weight('semibold')
                     ->state(fn (Remark $r) => RemarkActions::who($r->user))
