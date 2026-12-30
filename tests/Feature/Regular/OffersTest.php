@@ -15,6 +15,7 @@ use App\Models\Order;
 use App\Models\User;
 use App\Services\Money\CookFees;
 use App\Services\Money\Offers;
+use App\Services\Money\ShahidarPay;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -30,6 +31,7 @@ class OffersTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        AppSetting::put(ShahidarPay::KEY, ['type' => 'percent', 'value' => 10000]); // F259: pay per parcel here
         AppSetting::put(CookFees::KEY, ['platform_fee_type' => 'fixed', 'platform_fee_value' => 1500]); // ৳১৫ a plate
         $this->admin = User::factory()->admin()->create();
     }

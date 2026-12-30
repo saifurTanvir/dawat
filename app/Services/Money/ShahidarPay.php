@@ -28,23 +28,33 @@ class ShahidarPay
 {
     public const KEY = 'shahidar_pay';
 
-    public const TYPES = ['percent' => 'ডেলিভারি চার্জের ভাগ (%)', 'fixed' => 'প্রতি প্লেট নির্দিষ্ট টাকা'];
+    /** F259 (owner, 30 Dec): a monthly salary is the default — then a box earns him nothing on its own and "আমার আয়" is hidden. */
+    public const TYPES = ['salary' => 'মাসিক বেতন', 'percent' => 'প্রতি পার্সেলে: ডেলিভারি চার্জের ভাগ (%)', 'fixed' => 'প্রতি পার্সেলে: প্রতি প্লেট নির্দিষ্ট টাকা'];
 
-    /** @return array{type: string, value: int} percent in basis points, fixed in paisa per plate */
+    /** @return array{type: string, value: int} percent in basis points, fixed in paisa per plate, salary 0 */
     public static function rule(): array
     {
-        $s = AppSetting::get(self::KEY, ['type' => 'percent', 'value' => 10000]);
+        $s = AppSetting::get(self::KEY, ['type' => 'salary', 'value' => 0]);
+        $type = in_array($s['type'] ?? null, array_keys(self::TYPES), true) ? $s['type'] : 'salary';
 
-        return ['type' => ($s['type'] ?? 'percent') === 'fixed' ? 'fixed' : 'percent', 'value' => (int) ($s['value'] ?? 10000)];
+        return ['type' => $type, 'value' => $type === 'salary' ? 0 : (int) ($s['value'] ?? 0)];
+    }
+
+    /** Whether he is paid per parcel (and so sees "আমার আয়"). */
+    public static function perParcel(): bool
+    {
+        return self::rule()['type'] !== 'salary';
     }
 
     public static function text(): string
     {
         $r = self::rule();
 
-        return $r['type'] === 'fixed'
-            ? 'প্রতি প্লেট '.BnDate::taka($r['value'])
-            : 'ডেলিভারি চার্জের '.Order::banglaDigits(rtrim(rtrim(number_format($r['value'] / 100, 2, '.', ''), '0'), '.')).'%';
+        return match ($r['type']) {
+            'salary' => 'মাসিক বেতন (বক্সপ্রতি আলাদা আয় নেই)',
+            'fixed' => 'প্রতি প্লেট '.BnDate::taka($r['value']),
+            default => 'ডেলিভারি চার্জের '.Order::banglaDigits(rtrim(rtrim(number_format($r['value'] / 100, 2, '.', ''), '0'), '.')).'%',
+        };
     }
 
     /** Called as a box is saved delivered (Order::booted). */
@@ -54,9 +64,11 @@ class ShahidarPay
             return;
         }
         $r = self::rule();
-        $order->shahidar_fee_paisa = $r['type'] === 'fixed'
-            ? $r['value'] * max(1, (int) $order->plates)
-            : intdiv((int) $order->delivery_fee_paisa * $r['value'], 10000);
+        $order->shahidar_fee_paisa = match ($r['type']) {
+            'salary' => 0,
+            'fixed' => $r['value'] * max(1, (int) $order->plates),
+            default => intdiv((int) $order->delivery_fee_paisa * $r['value'], 10000),
+        };
     }
 
     /** "আমার আয়": owed and paid, with the detail. */
@@ -67,6 +79,7 @@ class ShahidarPay
         [$due, $paid] = $boxes->partition(fn (Order $o) => $o->shahidar_pay_settlement_id === null);
 
         return [
+            'per_parcel' => self::perParcel(),
             'rule' => self::text(),
             'due_paisa' => (int) $due->sum('shahidar_fee_paisa'),
             'paid_paisa' => (int) $paid->sum('shahidar_fee_paisa'),

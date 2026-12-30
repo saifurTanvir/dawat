@@ -41,6 +41,8 @@ class SimpleAreaManagerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // F259: these tests are about pay per parcel (a monthly salary is the default)
+        AppSetting::put(ShahidarPay::KEY, ['type' => 'percent', 'value' => 10000]);
         AppSetting::put('door_payouts', ['on' => true]); // F186: off by default; these test the door payout itself
         Storage::fake(config('filesystems.media_disk'));
         $this->seed(TagSeeder::class);

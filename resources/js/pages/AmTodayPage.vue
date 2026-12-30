@@ -1,6 +1,6 @@
 <template>
     <section class="pt-2" aria-labelledby="am-title">
-        <AmTabs :alerts="{ '/shahidar/boxes': lowBoxes }" />
+        <AmTabs />
         <h1 id="am-title" class="sr-only">আজকের কাজ</h1>
 
         <p v-if="loading" class="mt-6 text-muted">লোড হচ্ছে…</p>
@@ -11,7 +11,7 @@
             <p v-if="error" class="error-text mb-3" role="alert">{{ error }}</p>
 
             <!-- F212 (owner, 18 Dec): no sticker printing and no "tomorrow's dish not in" list here — that is done from "আমার মানুষ". -->
-            <!-- Owner, 8 Dec: box stock lives on its own tab ("বক্সের হিসাব", a red count there), not here. -->
+            <!-- F259 (owner, 30 Dec): no "বক্সের হিসাব" tab any more. -->
 
             <!-- F219 (owner, 18 Dec): a weekly/monthly customer's bill is taken only on their bill day -->
             <section v-if="day.bills?.length" class="mb-4 rounded-[var(--radius-plate)] border-2 border-turmeric bg-plate p-4" aria-labelledby="bills-h">
@@ -181,7 +181,6 @@ const day = ref(null);
 const error = ref('');
 const message = ref('');
 const busy = ref(null);
-const lowBoxes = ref(0);
 const codes = reactive({});
 const cash = reactive({});
 // F171: the meal at hand — the first with boxes not yet cleared (set when the day loads).
@@ -275,7 +274,6 @@ async function fail(o) {
 onMounted(async () => {
     try {
         await load();
-        lowBoxes.value = (await api.get('/shahidar/boxes')).data.data.low_count;
     } catch (e) {
         error.value = errorMessage(e);
     } finally {
