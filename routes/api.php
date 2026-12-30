@@ -44,6 +44,7 @@ use App\Http\Controllers\Api\V1\ShahidarHomeController;
 use App\Http\Controllers\Api\V1\ShahidarKitchenController;
 use App\Http\Controllers\Api\V1\StickerController;
 use App\Http\Controllers\Api\V1\TagController;
+use App\Http\Controllers\Api\WhatsAppWebhookController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -57,6 +58,9 @@ use Illuminate\Support\Facades\Route;
 // F80: Meta's Messenger webhook (https://dawat.cloud/api/webhooks/messenger).
 Route::get('/webhooks/messenger', [MessengerWebhookController::class, 'verify'])->middleware('throttle:30,1')->name('webhooks.messenger.verify');
 Route::post('/webhooks/messenger', [MessengerWebhookController::class, 'receive'])->middleware('throttle:600,1')->name('webhooks.messenger');
+// F255: Meta's WhatsApp Cloud API webhook (https://dawat.cloud/api/webhooks/whatsapp).
+Route::get('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'verify'])->middleware('throttle:30,1')->name('webhooks.whatsapp.verify');
+Route::post('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'receive'])->middleware('throttle:600,1')->name('webhooks.whatsapp');
 
 Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::get('/ping', fn () => ['ok' => true, 'app' => config('app.name')])->name('ping');

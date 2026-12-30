@@ -58,7 +58,7 @@ class Agent
         if (! $thread->botMayAnswer()) {
             return 0;
         }
-        $this->graph->markSeen($thread->psid);
+        $thread->sender()->markSeen($thread->psid);
 
         $extra = [];
         $location = $this->sharedLocation($thread);
@@ -70,7 +70,7 @@ class Agent
         if (! $location && $this->onlySmallTalk($thread)) {
             return $this->send($thread, ['😊']);
         }
-        $this->graph->typing($thread->psid);
+        $thread->sender()->typing($thread->psid);
 
         $why = null;
         try {
@@ -367,7 +367,7 @@ class Agent
             if ($last && now()->diffInHours(Carbon::parse($last), true) < self::PIN_REMIND_GAP_HOURS) {
                 continue;
             }
-            $this->graph->markSeen($t->psid);
+            $t->sender()->markSeen($t->psid);
             $sent = $this->send($t, [
                 'apnar basar location ta ekhono baki 🙏 location chara kache er customer der sathe jora jay na, elaka manager o gate khuje pay na',
                 'basay boshe ei link khulun — location keu dekhbe na: '.PinLink::forKitchen($kitchen)->url(),
@@ -594,7 +594,7 @@ class Agent
         $buttons = $this->talkButtonFor($thread);
         foreach ($messages as $k => $text) {
             $quick = $k === count($messages) - 1 ? $buttons : [];
-            if ($error = $this->graph->send($thread->psid, $text, $quick)) {
+            if ($error = $thread->sender()->send($thread->psid, $text, $quick)) {
                 $thread->forceFill(['send_error' => $error])->save();
                 break;
             }
@@ -606,7 +606,7 @@ class Agent
         }
         OpsHeartbeat::create([
             // One person answered (however many lines); waiting = chats Meta still lets us answer.
-            'channel' => 'messenger', 'sent' => $sent ? 1 : 0, 'pending' => MessengerThread::query()->answerable()->count(),
+            'channel' => $thread->onWhatsApp() ? 'whatsapp' : 'messenger', 'sent' => $sent ? 1 : 0, 'pending' => MessengerThread::query()->answerable()->count(),
             'note' => 'সার্ভার (Messenger API)', 'problem' => filled($thread->send_error) && ! $thread->unreachable(),
         ]);
 

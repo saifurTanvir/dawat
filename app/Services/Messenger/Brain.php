@@ -73,6 +73,11 @@ class Brain
                 ? " Home lunches from Badda kitchens (per plate; use only these when they ask about food or price — lunch means rice with curry, fish, chicken, dal, never roti or fried rice): {$menu}."
                 : ' No recent dish list: say a full lunch (bhat, torkari, dal) is usually about 100 taka.';
         }
+        // F255: the same bot on WhatsApp — her number is already known there.
+        if ($thread->onWhatsApp()) {
+            $state .= ' This chat is on Dawat\'s WhatsApp number, not Messenger (where the instructions say Messenger or the page, read WhatsApp).'
+                .(filled($thread->facts['phone'] ?? null) ? ' Her mobile number is already known from WhatsApp ('.$thread->facts['phone'].'): never ask for her number; when a number is needed, use this one.' : '');
+        }
         $facts = json_encode($thread->facts ?? (object) [], JSON_UNESCAPED_UNICODE);
 
         $transcript = $thread->messages()->latest('id')->limit(14)->get()->reverse()
