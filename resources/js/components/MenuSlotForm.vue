@@ -18,12 +18,14 @@
         </template>
         <template v-if="slot.can_send">
             <p v-if="!slot.menu" class="mb-2 rounded-xl border border-chili/40 bg-chili/10 p-2.5 text-sm font-semibold text-chili" role="note">
-                {{ menuUntil }}-এর মধ্যে না পাঠালে “আজকের ঘরের খাবার” নামে {{ slot.fixed_price ? `৳${bn(slot.price_taka)} দামে` : (forCook ? 'আপনার আগের দামে' : 'ওনার আগের দামে') }} চলে যাবে।
+                {{ menuUntil }}-এর মধ্যে না পাঠালে “আজকের ঘরের খাবার” নামে {{ slot.fixed_price ? (cookFlat ? '' : `৳${bn(slot.price_taka)} দামে `) : (forCook ? 'আপনার আগের দামে ' : 'ওনার আগের দামে ') }}চলে যাবে।
             </p>
             <textarea :id="`menu-${uid}`" v-model="text" rows="2" maxlength="100" class="field" placeholder="যেমন: ভাত, মুরগির ঝোল, ডাল" />
 
             <!-- Owner (30 Dec): most cooks send only the dish; the plate price is Dawat's. -->
-            <p v-if="slot.fixed_price" class="mt-3 text-sm">এক প্লেটের দাম: <strong>৳{{ bn(slot.price_taka) }}</strong> <span class="text-muted">(দাওয়াত ঠিক করে দেয়)</span></p>
+            <!-- F262 (owner, 31 Dec): a cook on flat pay sees only what she gets, never the plate price -->
+            <template v-if="slot.fixed_price && cookFlat" />
+            <p v-else-if="slot.fixed_price" class="mt-3 text-sm">এক প্লেটের দাম: <strong>৳{{ bn(slot.price_taka) }}</strong> <span class="text-muted">(দাওয়াত ঠিক করে দেয়)</span></p>
             <template v-else>
                 <div class="mt-3 mb-1 flex items-baseline justify-between gap-2">
                     <label :for="`price-${uid}`" class="block text-sm font-semibold">এক প্লেটের দাম (টাকা)</label>
@@ -131,6 +133,8 @@ function cut(rule, food) {
     return rule.type === 'percent' ? Math.round((food * rule.value) / 10000) : rule.value;
 }
 
+// F262: she is on flat pay — the plate price isn't hers to see
+const cookFlat = computed(() => props.forCook && props.fees?.flat != null);
 const share = computed(() => {
     const taka = Number(price.value);
     if (!Number.isInteger(taka) || taka < 1) return null;

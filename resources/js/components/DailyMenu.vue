@@ -36,15 +36,17 @@
             </label>
             <div class="grid grid-cols-2 gap-3">
                 <label class="block text-sm">
-                    <span class="mb-1 block text-muted">প্লেটের দাম (৳)</span>
-                    <span v-if="fixedPrice" class="field block bg-steel">৳{{ fixedPrice }} <span class="text-xs text-muted">(দাওয়াত ঠিক করে)</span></span>
+                    <span class="mb-1 block text-muted">{{ fees?.flat != null ? 'আপনি পাবেন' : 'প্লেটের দাম (৳)' }}</span>
+                    <!-- F262: on flat pay she sees only her own amount -->
+                    <span v-if="fees?.flat != null" class="field block bg-steel">৳{{ bn(fees.flat / 100) }} <span class="text-xs text-muted">প্রতি প্লেট</span></span>
+                    <span v-else-if="fixedPrice" class="field block bg-steel">৳{{ fixedPrice }} <span class="text-xs text-muted">(দাওয়াত ঠিক করে)</span></span>
                     <input v-else v-model.number="form.price_taka" class="field" inputmode="numeric" type="number" min="20" max="2000" />
                 </label>
                 <label class="block text-sm">
                     <span class="mb-1 block text-muted">কয় প্লেট</span>
                     <input v-model.number="form.plates_total" class="field" inputmode="numeric" type="number" min="1" max="20" />
                 </label>
-                <CookShare class="col-span-2 mt-0" :price-taka="form.price_taka" :fees="fees" />
+                <CookShare v-if="fees?.flat == null" class="col-span-2 mt-0" :price-taka="form.price_taka" :fees="fees" />
                 <label class="block text-sm">
                     <span class="mb-1 block text-muted">কখন পোস্ট হবে</span>
                     <input v-model="form.post_at" class="field" type="time" min="06:00" max="22:00" />
