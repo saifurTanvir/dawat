@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * F259 (owner, 30 Dec): "ম্যাপ সেটআপ" — the area manager stands at a customer's or a cook's house
  * and puts its pin there from his phone's GPS, after confirming. The list says only whether a pin
- * is set, never where. Who he may set: his own people (open pairings) and anyone in an area he serves.
+ * is set, never where. Who he may set: only his own people — open pairings with him (owner, 31 Dec).
  */
 final class MapSetup
 {
@@ -83,19 +83,13 @@ final class MapSetup
 
     private function customers(User $me): Builder
     {
-        $mine = Pairing::open()->where('shahidar_id', $me->id)->select('customer_id');
-
         return Customer::query()->where('status', '!=', CustomerStatus::Stopped->value)
-            ->where(fn (Builder $q) => $q->whereIn('id', $mine)
-                ->when(! $me->all_areas, fn (Builder $w) => $w->orWhereIn('area_id', $me->shahidarAreas()->select('areas.id')), fn (Builder $w) => $w->orWhereRaw('1 = 1')));
+            ->whereIn('id', Pairing::open()->where('shahidar_id', $me->id)->select('customer_id'));
     }
 
     private function kitchens(User $me): Builder
     {
-        $mine = Pairing::open()->where('shahidar_id', $me->id)->select('kitchen_id');
-
         return Kitchen::query()->whereIn('status', [KitchenStatus::Approved->value, KitchenStatus::Pending->value])
-            ->where(fn (Builder $q) => $q->whereIn('id', $mine)
-                ->when(! $me->all_areas, fn (Builder $w) => $w->orWhereIn('area_id', $me->shahidarAreas()->select('areas.id')), fn (Builder $w) => $w->orWhereRaw('1 = 1')));
+            ->whereIn('id', Pairing::open()->where('shahidar_id', $me->id)->select('kitchen_id'));
     }
 }
