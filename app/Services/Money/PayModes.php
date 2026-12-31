@@ -6,6 +6,7 @@ use App\Enums\OrderStatus;
 use App\Models\Customer;
 use App\Models\Kitchen;
 use App\Models\Order;
+use App\Models\User;
 use App\Services\Orders\BookingPlanner;
 
 /**
@@ -114,6 +115,31 @@ final class PayModes
                 $n++;
             }
         });
+
+        return $n;
+    }
+
+    /**
+     * Owner (31 Dec, "আজকেরটাও"): today's boxes already paid at the old price come to the flat price too.
+     * The box is changed through the money control, so what was paid over is left as an adjustment owed
+     * to the customer (and a hand-over already made follows).
+     */
+    public static function squarePaid(string $date, User $by): int
+    {
+        $n = 0;
+        Order::whereDate('service_date', $date)->whereNotNull('customer_id')
+            ->whereNotIn('status', [OrderStatus::Cancelled, OrderStatus::Failed])
+            ->where(fn ($q) => $q->whereNotNull('paid_at')->orWhereNotNull('bill_id'))
+            ->with('customer')->get()
+            ->each(function (Order $o) use ($by, &$n) {
+                $flat = self::flatFor($o->customer);
+                $want = $flat === null ? 0 : $flat * max(1, (int) $o->plates)
+                    - ((int) $o->food_paisa + (int) $o->delivery_fee_paisa + (int) $o->receiver_paisa + (int) $o->box_customer_paisa);
+                if ($flat !== null && $want !== (int) $o->flat_paisa) {
+                    app(MoneyControl::class)->edit($o, ['flat_paisa' => $want], 'নতুন নির্দিষ্ট দাম (৩১ ডিসেম্বর থেকে)', $by);
+                    $n++;
+                }
+            });
 
         return $n;
     }

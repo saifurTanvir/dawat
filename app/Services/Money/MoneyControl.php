@@ -234,7 +234,7 @@ final class MoneyControl
 
     /** Fields the admin may change on a box. */
     public const EDITABLE = [
-        'plates' => 'প্লেট', 'food_paisa' => 'খাবারের দাম', 'delivery_fee_paisa' => 'ডেলিভারি চার্জ', 'box_customer_paisa' => 'বক্সের ভাগ (গ্রাহক)',
+        'plates' => 'প্লেট', 'food_paisa' => 'খাবারের দাম', 'delivery_fee_paisa' => 'ডেলিভারি চার্জ', 'box_customer_paisa' => 'বক্সের ভাগ (গ্রাহক)', 'flat_paisa' => 'নির্দিষ্ট দামের ফারাক (±)',
         'offer_paisa' => 'অফার ছাড় (−)', 'receiver_paisa' => 'রিসিভার (±)', 'platform_fee_paisa' => 'দাওয়াতের ফি', 'cook_offer_paisa' => 'ফি মাফ',
         'cook_delivery_paisa' => 'গৃহিণীর ডেলিভারি ভাগ', 'box_cook_paisa' => 'বক্সের ভাগ (গৃহিণী)', 'shahidar_fee_paisa' => 'রাইডারের পারিশ্রমিক',
         'ops_head_fee_paisa' => 'অপারেশন হেডের পারিশ্রমিক',
