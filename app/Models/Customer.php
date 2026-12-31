@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Casts\AsGeoPoint;
 use App\Enums\CustomerStatus;
 use App\Enums\MealSlot;
+use App\Services\Money\PayModes;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Regular\OfficeDrops;
 use App\Support\DhakaTime;
@@ -22,7 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 /** A regular customer (F25) with a standing booking (F26). */
 /** F55: `location` is the home pin, for admins only; set it directly, never mass-assign. */
 #[Hidden(['location'])]
-#[Fillable(['user_id', 'area_id', 'company_id', 'address', 'note', 'status', 'meal_slots', 'plates', 'max_price_paisa', 'weekdays', 'weekdays_next', 'weekdays_next_from', 'food_avoid', 'food_prefs', 'source', 'billing', 'pay_weekday', 'pay_monthday', 'is_receiver'])]
+#[Fillable(['user_id', 'area_id', 'company_id', 'address', 'note', 'status', 'meal_slots', 'plates', 'max_price_paisa', 'weekdays', 'weekdays_next', 'weekdays_next_from', 'food_avoid', 'food_prefs', 'source', 'billing', 'pay_weekday', 'pay_monthday', 'is_receiver', 'price_mode', 'flat_price_paisa'])]
 class Customer extends Model
 {
     /** @use HasFactory<CustomerFactory> */
@@ -40,6 +41,10 @@ class Customer extends Model
             if ($customer->wasChanged('company_id')) {
                 app(OfficeDrops::class)->rehome($customer);
             }
+            // F262: a new price reaches their boxes from today on that aren't paid or billed
+            if ($customer->wasChanged(['price_mode', 'flat_price_paisa'])) {
+                PayModes::refreshCustomer($customer);
+            }
         });
     }
 
@@ -55,6 +60,7 @@ class Customer extends Model
             'weekdays_next_from' => 'date',
             'plates' => 'integer',
             'max_price_paisa' => 'integer',
+            'flat_price_paisa' => 'integer', // F262
             'pay_weekday' => 'integer',
             'pay_monthday' => 'integer',
             'location' => AsGeoPoint::class,

@@ -18,6 +18,7 @@ use App\Services\Kitchens\CookDay;
 use App\Services\Money\BoxCost;
 use App\Services\Money\CustomerPrice;
 use App\Services\Money\Offers;
+use App\Services\Money\PayModes;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Push\Push;
 use App\Services\Settings\Cutoffs;
@@ -54,8 +55,8 @@ final class TempCook
     /** What the customer would pay for one plate from this cook, against their highest; null when they set none. @return array{price: int, max: int}|null */
     public static function priceGap(Customer $customer, Kitchen $kitchen): ?array
     {
-        if (! $customer->max_price_paisa) {
-            return null;
+        if (! $customer->max_price_paisa || PayModes::flatFor($customer) !== null) {
+            return null; // F262: a flat-price customer pays the same whoever cooks
         }
         $food = collect(CookDay::SLOTS)->map(fn (MealSlot $s) => (int) CookDay::price($kitchen, $s))->max();
         if (! $food) {

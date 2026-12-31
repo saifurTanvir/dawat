@@ -34,7 +34,7 @@ class MoneyHistoryPage extends Page implements HasTable
 
     /** Order fields that are money (other box changes — address, time — stay out of this list). */
     private const ORDER_MONEY = ['paid_at', 'collected_by', 'bill_id', 'shahidar_settlement_id', 'cook_settlement_id', 'shahidar_pay_settlement_id', 'handover_id',
-        'food_paisa', 'delivery_fee_paisa', 'box_customer_paisa', 'offer_paisa', 'receiver_paisa', 'platform_fee_paisa', 'cook_offer_paisa',
+        'food_paisa', 'delivery_fee_paisa', 'box_customer_paisa', 'flat_paisa', 'offer_paisa', 'receiver_paisa', 'platform_fee_paisa', 'cook_offer_paisa',
         'cook_delivery_paisa', 'box_cook_paisa', 'shahidar_fee_paisa', 'ops_head_fee_paisa', 'plates', 'payment_method'];
 
     protected string $view = 'filament.pages.money-history';

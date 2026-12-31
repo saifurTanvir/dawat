@@ -50,10 +50,16 @@ class KitchenForm
                             ->helperText('ক্রেতারা ঠিক বাসা দেখেন না, শুধু কাছাকাছি দূরত্ব। বদলালে নতুন পোস্ট থেকে লাগবে।'),
                     ]),
                 // Owner (30 Dec): cooks send only the dish; the plate price is Dawat's unless she names her own.
-                Section::make('প্লেটের দাম')
-                    ->description(fn () => 'বন্ধ থাকলে গৃহিণী শুধু খাবারের নাম পাঠান, দাম দাওয়াতের ঠিক করা ৳'.Order::banglaDigits((string) intdiv(FixedPlatePrice::paisa(), 100)).' (বদলাতে: "গৃহিণীর ফি ও কাটা" → "ঠিক করা দাম")।')
+                Section::make('প্লেটের দাম ও গৃহিণীর পাওনা')
+                    ->description(fn () => 'বন্ধ থাকলে গৃহিণী শুধু খাবারের নাম পাঠান, প্লেটের দাম দাওয়াতের ঠিক করা ৳'.Order::banglaDigits((string) intdiv(FixedPlatePrice::paisa(), 100)).', আর তিনি প্রতি প্লেট নিচের ঠিক টাকাটা পান — দাওয়াতের অংশ বা বক্সের টাকা কাটা হয় না। চালু করলে আগের মতো: নিজে দাম বলেন, সেই দাম থেকে দাওয়াতের অংশ আর বক্সের টাকা কেটে বাকিটা পান। বদলালে আজ থেকে যেসব বক্সের টাকা এখনো দেওয়া হয়নি সেগুলোতে লাগে।')
                     ->schema([
-                        Toggle::make('sets_price')->label('গৃহিণী নিজে দাম বলবেন'),
+                        Toggle::make('sets_price')->label('গৃহিণী নিজে দাম বলবেন')->live(),
+                        // F262 (owner, 31 Dec)
+                        TextInput::make('cook_pay_paisa')->label('প্রতি প্লেট গৃহিণী পাবেন (৳)')->numeric()->minValue(0)->maxValue(2000)->required()
+                            ->default(120)
+                            ->formatStateUsing(fn ($state) => $state === null ? 120 : intdiv((int) $state, 100))
+                            ->dehydrateStateUsing(fn ($state) => (int) round(((float) $state) * 100))
+                            ->hidden(fn ($get) => (bool) $get('sets_price')),
                     ]),
                 // F56
                 FeeFields::section('শুধু এই গৃহিণীর জন্য। খালি রাখলে এলাকার নিয়ম, এলাকারও না থাকলে "সবার জন্য" নিয়ম চলবে। নতুন বক্স থেকে লাগবে।'),

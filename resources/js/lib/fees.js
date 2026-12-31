@@ -6,6 +6,8 @@
  */
 export function cookShare(priceTaka, fees) {
     const price = Math.max(0, Math.round(Number(priceTaka) || 0) * 100);
+    // F262: a cook on flat pay (fees.flat, paisa per plate) gets exactly that, nothing off
+    if (fees?.flat != null) return { price, platform: Math.max(0, price - fees.flat), delivery: 0, box: 0, cook: Math.min(price, fees.flat), flat: true };
     const part = (rule) => {
         if (!rule) return 0;
         return rule.type === 'percent' ? Math.round((price * rule.value) / 10000) : rule.value;

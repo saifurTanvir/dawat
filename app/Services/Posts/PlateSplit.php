@@ -56,8 +56,8 @@ class PlateSplit
         $pairings = $this->planner->expected($kitchen, $slot);
         $needed = (int) $pairings->sum(fn (Pairing $p) => $p->customer->plates);
         // F121: a customer's limit is in their price (delivery inside); the cook's price is compared with what fits it.
-        $asking = $pricePaisa === null ? 0 : $pairings->filter(fn (Pairing $p) => $p->customer->max_price_paisa !== null
-            && $pricePaisa > CustomerPrice::cookCeilingFor($p->customer->max_price_paisa, $p->customer, $kitchen))->count();
+        $asking = $pricePaisa === null ? 0 : $pairings->filter(fn (Pairing $p) => ($limit = CustomerPrice::limitFor($p->customer, $kitchen)) !== null
+            && $pricePaisa > $limit)->count(); // F262: a flat-price customer is never asked
         $toFeed = max(0, $plates - $needed);
         $bn = fn (int $n) => Order::banglaDigits((string) $n);
 

@@ -15,6 +15,7 @@ class UserFactory extends Factory
     public function definition(): array
     {
         return [
+            'am_pay' => 'parcel', // F262: tests from before pay area managers per parcel; the salary default has its own test
             'name' => fake()->name(),
             // Valid Bangladeshi mobile format: 01[3-9]XXXXXXXX
             'phone' => '01'.fake()->randomElement(['3', '5', '7', '8', '9']).fake()->unique()->numerify('########'),

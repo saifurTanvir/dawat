@@ -41,13 +41,17 @@ class SalaryAndMapSetupTest extends TestCase
 
     public function test_monthly_salary_is_the_default_and_hides_income(): void
     {
-        $this->assertFalse(ShahidarPay::perParcel());
+        // F262: per person — a new area manager is on a salary
+        $this->am->forceFill(['am_pay' => null])->save();
+        $this->assertFalse(ShahidarPay::perParcel($this->am->fresh()));
         $this->actingAs($this->am, 'sanctum')->getJson('/api/v1/me')->assertJsonPath('data.am_per_parcel', false);
         $this->actingAs($this->am, 'sanctum')->getJson('/api/v1/shahidar/income')->assertJsonPath('data.per_parcel', false);
 
-        AppSetting::put(ShahidarPay::KEY, ['type' => 'percent', 'value' => 5000]);
-        $this->assertTrue(ShahidarPay::perParcel());
-        $this->actingAs($this->am, 'sanctum')->getJson('/api/v1/me')->assertJsonPath('data.am_per_parcel', true);
+        AppSetting::put(ShahidarPay::KEY, ['type' => 'percent', 'value' => 5000]); // the rate alone doesn't put him on per parcel
+        $this->assertFalse(ShahidarPay::perParcel($this->am->fresh()));
+        $this->am->forceFill(['am_pay' => 'parcel'])->save();
+        $this->assertTrue(ShahidarPay::perParcel($this->am->fresh()));
+        $this->actingAs($this->am->fresh(), 'sanctum')->getJson('/api/v1/me')->assertJsonPath('data.am_per_parcel', true);
     }
 
     public function test_he_sets_a_pin_where_he_stands_only_after_confirming(): void

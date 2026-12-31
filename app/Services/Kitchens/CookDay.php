@@ -166,7 +166,7 @@ class CookDay
             'public' => $servingToday ? $this->publicSlots($kitchen, $now) : [],
             // What comes off her price, so the page can show "আপনি পাবেন" while she types.
             // F215: with her box share, so "আপনি পাবেন" on the menu form takes it off too.
-            'fees' => collect(app(CookFees::class)->forApp($kitchen))->map(fn ($r) => ['type' => $r['type'], 'value' => $r['value']])->all(),
+            'fees' => collect(app(CookFees::class)->forApp($kitchen))->map(fn ($r) => is_array($r) ? ['type' => $r['type'], 'value' => $r['value']] : $r)->all(), // F262: 'flat' is her pay per plate or null
         ];
     }
 

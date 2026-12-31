@@ -28,33 +28,47 @@ class ShahidarPay
 {
     public const KEY = 'shahidar_pay';
 
-    /** F259 (owner, 30 Dec): a monthly salary is the default — then a box earns him nothing on its own and "আমার আয়" is hidden. */
-    public const TYPES = ['salary' => 'মাসিক বেতন', 'percent' => 'প্রতি পার্সেলে: ডেলিভারি চার্জের ভাগ (%)', 'fixed' => 'প্রতি পার্সেলে: প্রতি প্লেট নির্দিষ্ট টাকা'];
+    /** F262 (owner, 31 Dec): each area manager is on a monthly salary (the default) or paid per parcel. */
+    public const MODES = ['salary' => 'মাসিক বেতন', 'parcel' => 'প্রতি পার্সেলে'];
 
-    /** @return array{type: string, value: int} percent in basis points, fixed in paisa per plate, salary 0 */
+    /** The per-parcel rate, the same for everyone on per parcel. */
+    public const TYPES = ['percent' => 'ডেলিভারি চার্জের ভাগ (%)', 'fixed' => 'প্রতি প্লেট নির্দিষ্ট টাকা'];
+
+    /** @return array{type: string, value: int} percent in basis points, fixed in paisa per plate */
     public static function rule(): array
     {
-        $s = AppSetting::get(self::KEY, ['type' => 'salary', 'value' => 0]);
-        $type = in_array($s['type'] ?? null, array_keys(self::TYPES), true) ? $s['type'] : 'salary';
+        $s = AppSetting::get(self::KEY, ['type' => 'percent', 'value' => 10000]);
+        if (! in_array($s['type'] ?? null, array_keys(self::TYPES), true)) {
+            return ['type' => 'percent', 'value' => 10000]; // F259's "salary" for everyone: per parcel then earns the whole delivery charge, as before
+        }
 
-        return ['type' => $type, 'value' => $type === 'salary' ? 0 : (int) ($s['value'] ?? 0)];
+        return ['type' => $s['type'], 'value' => (int) ($s['value'] ?? 0)];
     }
 
     /** Whether he is paid per parcel (and so sees "আমার আয়"). */
-    public static function perParcel(): bool
+    public static function perParcel(?User $shahidar): bool
     {
-        return self::rule()['type'] !== 'salary';
+        return $shahidar?->am_pay === 'parcel';
     }
 
-    public static function text(): string
+    /** The per-parcel rate in words. */
+    public static function rateText(): string
     {
         $r = self::rule();
 
-        return match ($r['type']) {
-            'salary' => 'মাসিক বেতন (বক্সপ্রতি আলাদা আয় নেই)',
-            'fixed' => 'প্রতি প্লেট '.BnDate::taka($r['value']),
-            default => 'ডেলিভারি চার্জের '.Order::banglaDigits(rtrim(rtrim(number_format($r['value'] / 100, 2, '.', ''), '0'), '.')).'%',
-        };
+        return $r['type'] === 'fixed'
+            ? 'প্রতি প্লেট '.BnDate::taka($r['value'])
+            : 'ডেলিভারি চার্জের '.Order::banglaDigits(rtrim(rtrim(number_format($r['value'] / 100, 2, '.', ''), '0'), '.')).'%';
+    }
+
+    /** How this one is paid, in words. */
+    public static function text(?User $shahidar = null): string
+    {
+        if ($shahidar === null) {
+            return 'ডিফল্ট মাসিক বেতন; প্রতি পার্সেলে যাঁরা: '.self::rateText();
+        }
+
+        return self::perParcel($shahidar) ? 'প্রতি পার্সেলে: '.self::rateText() : 'মাসিক বেতন (বক্সপ্রতি আলাদা আয় নেই)';
     }
 
     /** Called as a box is saved delivered (Order::booted). */
@@ -63,12 +77,15 @@ class ShahidarPay
         if (! $order->shahidar_id || $order->shahidar_fee_paisa !== null) {
             return;
         }
+        if (! self::perParcel($order->relationLoaded('shahidar') ? $order->shahidar : User::find($order->shahidar_id))) {
+            $order->shahidar_fee_paisa = 0;
+
+            return;
+        }
         $r = self::rule();
-        $order->shahidar_fee_paisa = match ($r['type']) {
-            'salary' => 0,
-            'fixed' => $r['value'] * max(1, (int) $order->plates),
-            default => intdiv((int) $order->delivery_fee_paisa * $r['value'], 10000),
-        };
+        $order->shahidar_fee_paisa = $r['type'] === 'fixed'
+            ? $r['value'] * max(1, (int) $order->plates)
+            : intdiv((int) $order->delivery_fee_paisa * $r['value'], 10000);
     }
 
     /** "আমার আয়": owed and paid, with the detail. */
@@ -79,8 +96,8 @@ class ShahidarPay
         [$due, $paid] = $boxes->partition(fn (Order $o) => $o->shahidar_pay_settlement_id === null);
 
         return [
-            'per_parcel' => self::perParcel(),
-            'rule' => self::text(),
+            'per_parcel' => self::perParcel($shahidar),
+            'rule' => self::text($shahidar),
             'due_paisa' => (int) $due->sum('shahidar_fee_paisa'),
             'paid_paisa' => (int) $paid->sum('shahidar_fee_paisa'),
             'due_days' => $this->days($due),
