@@ -49,4 +49,20 @@ class AppDownloadController extends Controller
             'Cache-Control' => 'no-cache',
         ]);
     }
+
+    /**
+     * F256: the signed Play Store bundle (.aab) of the last build, for uploading in Play Console.
+     * The same app as the public APK, so nothing secret; Play Console's page may fetch it (CORS).
+     */
+    public function bundle(string $app): BinaryFileResponse
+    {
+        $path = self::DIR."/dawat-$app.aab";
+        abort_unless(in_array($app, self::APPS, true) && Storage::disk('local')->exists($path), 404);
+
+        return response()->download(Storage::disk('local')->path($path), "dawat-$app.aab", [
+            'Content-Type' => 'application/octet-stream',
+            'Cache-Control' => 'no-cache',
+            'Access-Control-Allow-Origin' => 'https://play.google.com',
+        ]);
+    }
 }

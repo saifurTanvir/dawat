@@ -32,4 +32,15 @@ class AppDownloadTest extends TestCase
             ->assertDownload('dawat-customer.apk');
         $this->get('/app/android/other.apk')->assertNotFound();
     }
+
+    public function test_the_play_store_bundle_downloads_for_play_console(): void
+    {
+        Storage::fake('local');
+        $this->get('/app/android/cook.aab')->assertNotFound();
+        Storage::disk('local')->put('app-downloads/dawat-cook.aab', 'bundle');
+
+        $this->get('/app/android/cook.aab')->assertOk()->assertDownload('dawat-cook.aab')
+            ->assertHeader('Access-Control-Allow-Origin', 'https://play.google.com');
+        $this->get('/app/android/other.aab')->assertNotFound();
+    }
 }

@@ -171,5 +171,9 @@ jobs:
           $SSH "mkdir -p '$dir' && cat > '$dir/.$apk.part' && mv '$dir/.$apk.part' '$dir/$apk'" < "$apk"
           printf '{"version":"1.0 (%s)","built_at":"%s","commit":"%s"}' "$APP_VERSION_CODE" "$(TZ=Asia/Dhaka date '+%Y-%m-%d %H:%M')" "$(git rev-parse --short=7 HEAD)" \
             | $SSH "cat > '$dir/dawat-$MOBILE_APP.json'"
+          # F256: the Play Store bundle too, so Play Console can take it straight from our site
+          if [ -s "dawat-$MOBILE_APP.aab" ]; then
+            $SSH "cat > '$dir/.dawat-$MOBILE_APP.aab.part' && mv '$dir/.dawat-$MOBILE_APP.aab.part' '$dir/dawat-$MOBILE_APP.aab'" < "dawat-$MOBILE_APP.aab"
+          fi
           rm -f ~/.ssh/deploy_key
           echo "::notice::https://dawat.cloud/app/android/$MOBILE_APP.apk is now the new build."
