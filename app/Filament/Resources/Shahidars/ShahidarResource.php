@@ -23,6 +23,7 @@ use App\Filament\Tables\PhoneColumn;
 use App\Models\Area;
 use App\Models\User;
 use App\Services\Geo\LaunchZones;
+use App\Services\Money\ShahidarPay;
 use App\Support\ContactHours;
 use App\Support\Roles;
 use BackedEnum;
@@ -110,6 +111,9 @@ class ShahidarResource extends Resource
                 ->helperText('এই নম্বর দিয়ে OTP-তে লগইন করবেন। আগে থেকে অ্যাকাউন্ট থাকলে সেটাতেই এলাকা ম্যানেজার রোল যোগ হবে।'),
             TextInput::make('name')->label('নাম')->required()->maxLength(60),
             ...self::areaFields('area_ids'),
+            Select::make('am_pay')->label('আয়ের নিয়ম')->options(ShahidarPay::MODES)->default('salary')->required()->native(false)
+                ->afterStateHydrated(fn ($component, $record) => $component->state($record?->am_pay === 'parcel' ? 'parcel' : 'salary'))
+                ->helperText(fn () => 'মাসিক বেতনে অ্যাপে "আমার আয়" দেখায় না। প্রতি পার্সেলে: '.ShahidarPay::rateText().' (রেট সবার জন্য একই — "ডেলিভারি চার্জ" পাতায়)। নতুন পৌঁছানো বক্স থেকে লাগবে।'),
         ];
     }
 
@@ -117,7 +121,7 @@ class ShahidarResource extends Resource
     public static function createShahidar(array $data): User
     {
         $user = app(EnsurePerson::class)($data['phone'], $data['name'], Roles::SHAHIDAR);
-        $user->forceFill(['all_areas' => (bool) ($data['all_areas'] ?? false)])->save();
+        $user->forceFill(['all_areas' => (bool) ($data['all_areas'] ?? false), 'am_pay' => ($data['am_pay'] ?? 'salary') === 'parcel' ? 'parcel' : 'salary'])->save();
         $user->shahidarAreas()->sync($data['area_ids'] ?? []);
 
         return $user;
@@ -128,6 +132,10 @@ class ShahidarResource extends Resource
         return $schema->components([
             TextInput::make('name')->label('নাম')->required()->maxLength(60),
             ...self::areaFields(),
+            // F262 (owner, 31 Dec)
+            Select::make('am_pay')->label('আয়ের নিয়ম')->options(ShahidarPay::MODES)->default('salary')->required()->native(false)
+                ->afterStateHydrated(fn ($component, $record) => $component->state($record?->am_pay === 'parcel' ? 'parcel' : 'salary'))
+                ->helperText(fn () => 'মাসিক বেতনে অ্যাপে "আমার আয়" দেখায় না। প্রতি পার্সেলে: '.ShahidarPay::rateText().' (রেট সবার জন্য একই — "ডেলিভারি চার্জ" পাতায়)। নতুন পৌঁছানো বক্স থেকে লাগবে।'),
         ]);
     }
 
@@ -141,6 +149,7 @@ class ShahidarResource extends Resource
                 TextEntry::make('phone')->label('ফোন')->copyable(),
                 TextEntry::make('status')->label('অবস্থা')->badge(),
                 TextEntry::make('areas_label')->label('এলাকা')->state(fn (User $record) => $record->all_areas ? ['সব এলাকা'] : $record->shahidarAreas->pluck('name')->all())->badge()->color('success'),
+                TextEntry::make('am_pay')->label('আয়ের নিয়ম')->state(fn (User $record) => ShahidarPay::text($record)), // F262
                 TextEntry::make('call_now')->label('কল করা যাবে?')->state(fn (User $record) => ContactHours::adminLine($record))->columnSpan(2),
             ]),
         ]);
@@ -171,6 +180,7 @@ class ShahidarResource extends Resource
                 PhoneColumn::make('phone'),
                 TextColumn::make('areas_label')->label('এলাকা')->state(fn (User $record) => $record->all_areas ? ['সব এলাকা'] : $record->shahidarAreas->pluck('name')->all())->badge()->color('success'),
                 TextColumn::make('status')->label('অবস্থা')->badge(),
+                TextColumn::make('am_pay')->label('আয়')->state(fn (User $record) => ShahidarPay::MODES[$record->am_pay === 'parcel' ? 'parcel' : 'salary'])->badge()->color(fn (User $record) => $record->am_pay === 'parcel' ? 'warning' : 'gray'), // F262
                 // F63
                 RemarkActions::column(),
             ])

@@ -20,6 +20,7 @@ use App\Services\Feed\FeedQuery;
 use App\Services\Feed\FeedRadius;
 use App\Services\Money\BoxCost;
 use App\Services\Money\CustomerPrice;
+use App\Services\Money\PayModes;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Push\Push;
 use App\Support\BanglaSearch;
@@ -352,7 +353,7 @@ class TodayMenu
                 'picked' => $choice?->choice === 'pick' && $choice->post ? [
                     'title' => $choice->post->title,
                     'kitchen' => $choice->post->kitchen?->display_name,
-                    'price_paisa' => (int) $choice->post->price_paisa + CustomerPrice::deliveryFor($customer, $choice->post->kitchen) + BoxCost::customerPerPlate(), // F215
+                    'price_paisa' => PayModes::flatFor($customer) ?? (int) $choice->post->price_paisa + CustomerPrice::deliveryFor($customer, $choice->post->kitchen) + BoxCost::customerPerPlate(), // F215; F262
                 ] : null,
                 'handled' => $choice?->status === 'handled',
                 'handled_note' => $choice?->status === 'handled' ? $choice->handled_note : null,

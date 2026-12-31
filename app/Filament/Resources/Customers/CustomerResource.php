@@ -32,6 +32,7 @@ use App\Models\Order;
 use App\Models\Remark;
 use App\Models\User;
 use App\Services\Loyalty\Loyalty;
+use App\Services\Money\PayModes;
 use App\Services\Orders\Billing;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Otp\LoginHelp;
@@ -136,6 +137,12 @@ class CustomerResource extends Resource
             TextInput::make('max_price_taka')->label('প্রতি প্লেট সর্বোচ্চ দাম (৳)')->numeric()->minValue(20)->maxValue(2000)
                 ->helperText('এর বেশি দাম হলে নিজে থেকে বুক না হয়ে গ্রাহককে জিজ্ঞেস করা হবে। খালি = সীমা নেই।')
                 ->afterStateHydrated(fn ($component, $record) => $component->state($record instanceof Customer && $record->max_price_paisa ? intdiv($record->max_price_paisa, 100) : $component->getState())),
+            // F262 (owner, 31 Dec): a flat price per plate by default; or worked out as before
+            Select::make('price_mode')->label('দামের নিয়ম')->options(PayModes::CUSTOMER_MODES)->default('flat')->selectablePlaceholder(false)->native(false)->live()
+                ->helperText('নির্দিষ্ট দাম: প্রতি প্লেট ঠিক এই টাকা, ডেলিভারি-বক্স সব এর মধ্যে। হিসাব করা দাম: গৃহিণীর খাবারের দাম + ডেলিভারি + বক্স। বদলালে আজ থেকে যেসব বক্সের টাকা এখনো নেওয়া বা বিল হয়নি সেগুলোতে লাগে।'),
+            TextInput::make('flat_price_taka')->label('প্রতি প্লেট দাম (৳)')->numeric()->minValue(1)->maxValue(2000)->default(200)
+                ->visible(fn ($get) => $get('price_mode') !== 'dynamic')
+                ->afterStateHydrated(fn ($component, $record) => $component->state($record instanceof Customer ? intdiv((int) ($record->flat_price_paisa ?: PayModes::DEFAULT_FLAT_PAISA), 100) : ($component->getState() ?? 200))),
             CheckboxList::make('weekdays')->label('কোন দিন')
                 ->options(array_combine(Customer::ALL_WEEKDAYS, Customer::WEEKDAY_LABELS))
                 // F174 (owner, 8 Dec): a customer may have no day for now — then no box comes until days are picked.
@@ -205,7 +212,10 @@ class CustomerResource extends Resource
             'pay_weekday' => ($data['billing'] ?? '') === 'weekly' && isset($data['pay_weekday']) ? (int) $data['pay_weekday'] : null, // F219
             'pay_monthday' => ($data['billing'] ?? '') === 'monthly' && isset($data['pay_monthday']) ? max(1, min(28, (int) $data['pay_monthday'])) : null,
             'is_receiver' => (bool) ($data['is_receiver'] ?? false),
-        ];
+        ] + (isset($data['price_mode']) ? [ // F262: only from the admin form
+            'price_mode' => $data['price_mode'] === 'dynamic' ? 'dynamic' : 'flat',
+            'flat_price_paisa' => isset($data['flat_price_taka']) ? max(1, (int) $data['flat_price_taka']) * 100 : PayModes::DEFAULT_FLAT_PAISA,
+        ] : []);
     }
 
     public static function form(Schema $schema): Schema
@@ -444,6 +454,7 @@ class CustomerResource extends Resource
         return $schema->components([
             Section::make('সারাংশ')->columnSpanFull()->schema([ViewEntry::make('history_summary')->label('সারাংশ')->hiddenLabel()->view('filament.history.summary-customer')]),
             Section::make('গ্রাহক')->columns(3)->schema([
+                TextEntry::make('price_rule')->label('দামের নিয়ম')->state(fn (Customer $record) => ($f = PayModes::flatFor($record)) !== null ? 'নির্দিষ্ট: প্রতি প্লেট ৳'.Order::banglaDigits((string) intdiv($f, 100)) : 'হিসাব করা দাম'), // F262
                 TextEntry::make('user.name')->label('নাম'),
                 TextEntry::make('user.phone')->label('ফোন')->copyable(),
                 // F57

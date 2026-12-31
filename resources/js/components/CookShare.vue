@@ -5,13 +5,14 @@
             <span class="font-semibold">{{ who }} পাবেন {{ tk(share.cook) }}</span>
             <span class="text-muted"> / প্লেট</span>
         </p>
-        <p class="text-xs text-muted">
+        <p v-if="share.flat" class="text-xs text-muted">ঠিক করা টাকা — দাওয়াতের অংশ বা বক্সের টাকা কাটা হয় না।</p>
+        <p v-else class="text-xs text-muted">
             দাম {{ tk(share.price) }}
             <template v-if="share.delivery"> − ডেলিভারি খরচ {{ tk(share.delivery) }}</template>
             <template v-if="share.platform"> − দাওয়াতের ফি {{ tk(share.platform) }}</template>
             <template v-if="share.box"> − বক্সের ভাগ {{ tk(share.box) }}</template>
         </p>
-        <p v-if="share.platform || share.delivery || share.box" class="text-xs text-muted">ক্রেতা নিজে এসে নিলে পুরো {{ tk(share.price) }} {{ whose }}।</p>
+        <p v-if="!share.flat && (share.platform || share.delivery || share.box)" class="text-xs text-muted">ক্রেতা নিজে এসে নিলে পুরো {{ tk(share.price) }} {{ whose }}।</p>
     </div>
 </template>
 

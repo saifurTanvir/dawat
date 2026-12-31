@@ -72,6 +72,12 @@ class CookFees
         if (! $delivered) {
             return ['price' => $food, 'platform' => 0, 'delivery' => 0, 'box' => 0, 'cook' => $food];
         }
+        // F262: a cook on flat pay gets exactly her amount per plate; the rest of the price is Dawat's.
+        if (($pay = PayModes::cookPay($kitchen)) !== null) {
+            $cook = min($food, $pay * max(1, $plates));
+
+            return ['price' => $food, 'platform' => $food - $cook, 'delivery' => 0, 'box' => 0, 'cook' => $cook, 'flat' => true];
+        }
         $rules = $this->rules($kitchen);
         $platform = min($food, self::amount($rules['platform'], $food, $plates));
         $delivery = min($food - $platform, self::amount($rules['delivery'], $food, $plates));
@@ -114,6 +120,9 @@ class CookFees
             return '';
         }
         $b = app(self::class)->breakdown($kitchen, $priceTaka * 100);
+        if ($b['flat'] ?? false) {
+            return 'প্রতি প্লেটে গৃহিণী পাবেন ৳'.Order::banglaDigits((string) intdiv($b['cook'], 100)).' (তাঁর ঠিক করা টাকা, কিছু কাটা হয় না)।';
+        }
         $tk = fn (int $p) => '৳'.Order::banglaDigits(rtrim(rtrim(number_format($p / 100, 2), '0'), '.'));
 
         return 'প্রতি প্লেটে গৃহিণী পাবেন '.$tk($b['cook']).' (দাওয়াতের ফি '.$tk($b['platform']).', ডেলিভারি খরচ '.$tk($b['delivery']).($b['box'] ? ', বক্সের ভাগ '.$tk($b['box']) : '').')।';
@@ -128,6 +137,8 @@ class CookFees
         // F215: her share of the food box, a fixed amount per plate.
         $box = ['type' => 'fixed', 'value' => BoxCost::cookPerPlate()];
         $out['box'] = $box + ['text' => self::ruleText($box)];
+        // F262: on flat pay she gets this per plate, nothing off
+        $out['flat'] = PayModes::cookPay($kitchen);
 
         return $out;
     }

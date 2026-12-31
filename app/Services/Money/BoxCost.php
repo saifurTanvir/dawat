@@ -3,6 +3,7 @@
 namespace App\Services\Money;
 
 use App\Models\AppSetting;
+use App\Models\Kitchen;
 use App\Models\Order;
 
 /**
@@ -49,7 +50,7 @@ class BoxCost
     }
 
     /** Called while an order is saved (Order::booted). */
-    public static function stamp(Order $order): void
+    public static function stamp(Order $order, bool $force = false): void
     {
         if ($order->cook_settlement_id) {
             return;
@@ -59,7 +60,7 @@ class BoxCost
         if (! $isNew && ! $hadBox) {
             return; // made before the box price — keeps its old money
         }
-        if (! $isNew && ! $order->isDirty(['plates', 'payment_method', 'receive', 'kitchen_id'])) {
+        if (! $isNew && ! $force && ! $order->isDirty(['plates', 'payment_method', 'receive', 'kitchen_id'])) {
             return;
         }
         $delivered = $order->kitchen_id && $order->payment_method !== 'cash_to_cook' && $order->receive !== 'self';
@@ -73,6 +74,11 @@ class BoxCost
         }
         $plates = max(1, (int) $order->plates);
         $order->box_customer_paisa = $delivered ? $share['customer'] * $plates : 0;
-        $order->box_cook_paisa = $delivered ? min((int) $order->food_paisa, $share['cook'] * $plates) : 0;
+        // F262: a cook on flat pay gets exactly her amount — her box share isn't taken off.
+        $kitchen = $order->kitchen_id ? ($order->relationLoaded('kitchen') ? $order->kitchen : Kitchen::find($order->kitchen_id)) : null;
+        if ($force && ! $isNew && $share['cook'] === 0 && PayModes::cookPay($kitchen) === null) {
+            $share['cook'] = self::perPlate()['cook']; // she names her price again: her box share is back
+        }
+        $order->box_cook_paisa = $delivered && PayModes::cookPay($kitchen) === null ? min((int) $order->food_paisa, $share['cook'] * $plates) : 0;
     }
 }

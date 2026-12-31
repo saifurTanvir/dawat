@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Casts\AsGeoPoint;
 use App\Enums\KitchenStatus;
 use App\Enums\MealSlot;
+use App\Services\Money\PayModes;
 use App\Support\Geo\LocationFuzzer;
 use Carbon\CarbonInterface;
 use Database\Factories\KitchenFactory;
@@ -20,7 +21,7 @@ use Illuminate\Support\Carbon;
 
 #[Fillable(['platform_fee_type', 'platform_fee_value', 'delivery_cut_type', 'delivery_cut_value',
     'user_id', 'display_name', 'area_id', 'pickup_address', 'location', 'status',
-    'allow_call', 'allow_message', 'allow_comment', 'allow_order', 'contact_phone', 'contact_name', 'max_regular_customers', 'reach_m', 'daily_plates', 'pay_cycle', 'pay_weekday', 'pay_monthday', 'max_posts_per_slot', 'sets_price',
+    'allow_call', 'allow_message', 'allow_comment', 'allow_order', 'contact_phone', 'contact_name', 'max_regular_customers', 'reach_m', 'daily_plates', 'pay_cycle', 'pay_weekday', 'pay_monthday', 'max_posts_per_slot', 'sets_price', 'cook_pay_paisa',
 ])]
 #[Hidden(['location', 'public_location', 'pickup_address'])]
 class Kitchen extends Model
@@ -36,6 +37,7 @@ class Kitchen extends Model
             'public_location' => AsGeoPoint::class,
             'status' => KitchenStatus::class,
             'sets_price' => 'boolean',
+            'cook_pay_paisa' => 'integer', // F262
             'approved_at' => 'datetime',
             'allow_call' => 'boolean',
             'allow_message' => 'boolean',
@@ -61,6 +63,12 @@ class Kitchen extends Model
         static::saving(function (Kitchen $kitchen) {
             if ($kitchen->isDirty('location')) {
                 $kitchen->public_location = $kitchen->location ? LocationFuzzer::fuzz($kitchen->location) : null;
+            }
+        });
+        // F262: her pay reaches her boxes from today on that aren't settled
+        static::updated(function (Kitchen $kitchen) {
+            if ($kitchen->wasChanged(['sets_price', 'cook_pay_paisa'])) {
+                PayModes::refreshKitchen($kitchen);
             }
         });
     }
