@@ -103,7 +103,7 @@ const jobs = computed(() => {
                 key: `t-${s.meal_slot}`,
                 kind: 'menu',
                 slot: s,
-                title: `কাল ${s.label}ে কী রান্না করবেন? দাম কত?`,
+                title: s.fixed_price ? `কাল ${s.label}ে কী রান্না করবেন?` : `কাল ${s.label}ে কী রান্না করবেন? দাম কত?`, // F262
                 sub: `${d.menu_until}-এর মধ্যে পাঠান`,
                 question: `কাল ${s.label}ে কী রান্না করবেন?`,
                 platesField:

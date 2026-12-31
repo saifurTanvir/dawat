@@ -76,10 +76,12 @@
                             <button v-if="!fixedPrice" type="button" class="text-sm text-leaf" :aria-expanded="showGuide" @click="showGuide = !showGuide">💡 {{ showGuide ? 'তালিকা বন্ধ করুন' : 'সম্ভাব্য দাম দেখুন' }}</button>
                         </div>
                         <PriceGuideList v-if="showGuide" class="mb-3" />
-                        <p v-if="fixedPrice" class="rounded-xl bg-steel p-3">৳{{ bn(fixedPrice) }} <span class="text-sm text-muted">(দাওয়াত ঠিক করে দেয়)</span></p>
+                        <!-- F262: on flat pay she sees only her own amount -->
+                        <p v-if="fees?.flat != null" class="rounded-xl bg-steel p-3">আপনি পাবেন ৳{{ bn(fees.flat / 100) }} <span class="text-sm text-muted">প্রতি প্লেট (ঠিক করা টাকা, কিছু কাটা হয় না)</span></p>
+                        <p v-else-if="fixedPrice" class="rounded-xl bg-steel p-3">৳{{ bn(fixedPrice) }} <span class="text-sm text-muted">(দাওয়াত ঠিক করে দেয়)</span></p>
                         <input v-else id="price" v-model.number="form.price_taka" class="field" type="number" inputmode="numeric" min="20" max="2000" placeholder="১৫০" />
                         <p v-if="err('price_taka')" class="error-text">{{ err('price_taka') }}</p>
-                        <CookShare :price-taka="form.price_taka" :fees="fees" />
+                        <CookShare v-if="fees?.flat == null" :price-taka="form.price_taka" :fees="fees" />
                         <p v-if="overLimit" class="mt-1 text-sm text-chili" role="status">
                             {{ bn(priceLimit.count) }} জন নিয়মিত গ্রাহকের সীমা ৳{{ bn(priceLimit.paisa / 100) }}। এর বেশি দামে তাঁদের আগে জিজ্ঞেস করা হবে।
                         </p>
