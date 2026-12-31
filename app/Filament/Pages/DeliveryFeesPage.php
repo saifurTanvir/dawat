@@ -124,34 +124,28 @@ class DeliveryFeesPage extends Page
             });
     }
 
-    /** Owner, 3 Dec: what an area manager earns per box he delivers. */
+    /** Owner, 3 Dec; F262: the per-parcel rate for area managers on per parcel (each one's way is on his page). */
     public function amPayAction(): Action
     {
         return Action::make('amPay')
-            ->label('এলাকা ম্যানেজারের আয়')
+            ->label('এলাকা ম্যানেজারের পার্সেলের রেট')
             ->icon(Heroicon::OutlinedUserCircle)
             ->color('gray')
-            ->modalDescription('মাসিক বেতনে হলে তাঁর অ্যাপে "আমার আয়" দেখাবে না। প্রতি পার্সেলে হলে প্রতিটা বক্স পৌঁছে দিলে এলাকা ম্যানেজার কত পাবেন। নতুন পৌঁছানো বক্স থেকে লাগবে; আগেরগুলো বদলাবে না।')
+            ->modalDescription('সব এলাকা ম্যানেজার ডিফল্ট মাসিক বেতনে থাকেন। কাউকে প্রতি পার্সেলে করতে: "এলাকা ম্যানেজার" → তাঁর পাতা → "আয়ের নিয়ম"। প্রতি পার্সেলে যাঁরা, প্রতিটা বক্স পৌঁছে দিলে কত পাবেন সেটা এখানে — সবার জন্য একই। নতুন পৌঁছানো বক্স থেকে লাগবে; আগেরগুলো বদলাবে না।')
             ->fillForm(function () {
                 $r = ShahidarPay::rule();
 
-                return ['type' => $r['type'], 'value' => match ($r['type']) {
-                    'salary' => null,
-                    'fixed' => intdiv($r['value'], 100),
-                    default => $r['value'] / 100,
-                }];
+                return ['type' => $r['type'], 'value' => $r['type'] === 'fixed' ? intdiv($r['value'], 100) : $r['value'] / 100];
             })
             ->schema([
                 Select::make('type')->label('কীভাবে')->options(ShahidarPay::TYPES)->required()->live(),
                 TextInput::make('value')->numeric()->required()->minValue(0)
-                    ->visible(fn ($get) => $get('type') !== 'salary')
                     ->label(fn ($get) => $get('type') === 'fixed' ? 'প্রতি প্লেট (৳)' : 'ডেলিভারি চার্জের কত %')
                     ->maxValue(fn ($get) => $get('type') === 'fixed' ? 500 : 100),
             ])
             ->action(function (array $data) {
-                $value = $data['type'] === 'salary' ? 0 : (int) round(($data['value'] ?? 0) * 100);
-                AppSetting::put(ShahidarPay::KEY, ['type' => $data['type'], 'value' => $value], auth()->user());
-                Notification::make()->title('এলাকা ম্যানেজারের আয় রাখা হয়েছে')->success()->send();
+                AppSetting::put(ShahidarPay::KEY, ['type' => $data['type'], 'value' => (int) round(($data['value'] ?? 0) * 100)], auth()->user());
+                Notification::make()->title('পার্সেলের রেট রাখা হয়েছে')->success()->send();
             });
     }
 

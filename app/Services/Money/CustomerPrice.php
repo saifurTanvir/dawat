@@ -42,6 +42,9 @@ final class CustomerPrice
      */
     public static function forCustomer(int $cookPaisa, Customer $customer, string $date, MealSlot $slot): array
     {
+        if (($flat = PayModes::flatFor($customer)) !== null) {
+            return ['paisa' => $flat, 'estimate' => false]; // F262
+        }
         $trip = $customer->company_id ? app(OfficeTrips::class)->forecast($customer, $date, $slot) : null;
 
         return ['paisa' => $cookPaisa + ($trip ?? self::deliveryFor($customer)) + BoxCost::customerPerPlate(), 'estimate' => $trip !== null];
@@ -70,6 +73,12 @@ final class CustomerPrice
     }
 
     /** F180: the highest cook price within this customer's "most per plate". */
+    /** F262: the cook's price above which this customer is asked first — none for a flat-price customer (the cook's price isn't theirs). */
+    public static function limitFor(Customer $customer, ?Kitchen $kitchen = null): ?int
+    {
+        return PayModes::flatFor($customer) === null ? self::cookCeilingFor($customer->max_price_paisa, $customer, $kitchen) : null;
+    }
+
     public static function cookCeilingFor(?int $maxPaisa, Customer $customer, ?Kitchen $kitchen = null): ?int
     {
         return $maxPaisa === null ? null : $maxPaisa - self::deliveryFor($customer, $kitchen) - BoxCost::customerPerPlate();

@@ -17,6 +17,7 @@ class KitchenFactory extends Factory
     public function definition(): array
     {
         return [
+            'cook_pay_paisa' => null, // F262: tests from before keep the old cook fees; flat pay has its own tests
             'user_id' => User::factory()->cook(),
             'display_name' => fake()->firstNameFemale().'র রান্নাঘর',
             'area_id' => Area::factory(),

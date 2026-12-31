@@ -110,9 +110,10 @@ class CustomerLedger
             // F217: an offer shows as the old price struck through
             'full_paisa' => $amount + $o->offerOffPaisa(),
             // F218 (owner, 18 Dec): what the price is made of — food, delivery, the food box
-            'food_paisa' => (int) $o->food_paisa,
-            'delivery_paisa' => (int) $o->delivery_fee_paisa + (int) $o->receiver_paisa,
-            'box_paisa' => (int) $o->box_customer_paisa,
+            // F262: a flat price is one price, nothing to break down
+            'food_paisa' => (int) $o->flat_paisa !== 0 ? $amount + $o->offerOffPaisa() : (int) $o->food_paisa,
+            'delivery_paisa' => (int) $o->flat_paisa !== 0 ? 0 : (int) $o->delivery_fee_paisa + (int) $o->receiver_paisa,
+            'box_paisa' => (int) $o->flat_paisa !== 0 ? 0 : (int) $o->box_customer_paisa,
             'offer_paisa' => $o->offerOffPaisa(),
             'can_confirm' => $o->paid_at !== null && $o->customer_paid_at === null,
             'can_undo' => $o->customer_paid_at !== null && $o->customer_paid_at->gt(now()->subMinutes(self::UNDO_MINUTES)),

@@ -115,7 +115,7 @@ class BookingPlanner
     private function bookOne(Pairing $p, Post $post): Order
     {
         // F121: the limit is in the price the customer sees, delivery inside.
-        $limit = CustomerPrice::cookCeilingFor($p->customer->max_price_paisa, $p->customer, $post->kitchen);
+        $limit = CustomerPrice::limitFor($p->customer, $post->kitchen); // F262: none for a flat-price customer
         // Owner (19 Dec): an offer they have today counts — the price they would pay after it is what is weighed.
         $off = $limit === null ? 0 : Offers::customerOffOn($p->customer, self::today(), (int) $post->price_paisa,
             CustomerPrice::deliveryFor($p->customer, $post->kitchen), BoxCost::customerPerPlate());

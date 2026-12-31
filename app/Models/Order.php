@@ -10,6 +10,7 @@ use App\Services\Money\BoxCost;
 use App\Services\Money\CookFees;
 use App\Services\Money\Offers;
 use App\Services\Money\OpsHeadPay;
+use App\Services\Money\PayModes;
 use App\Services\Money\ShahidarPay;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -40,6 +41,8 @@ class Order extends Model
             if ($cookFees || $order->isDirty(['delivery_fee_paisa', 'loyalty_paisa'])) {
                 Offers::stamp($order, $cookFees && ! $order->cook_settlement_id && $order->kitchen_id);
             }
+            // F262: a flat-price customer's box comes to exactly their price.
+            PayModes::stamp($order);
             // Owner (30 Dec): 10 loyalty points for a counted meal once it arrives.
             if ($order->isDirty(['status', 'loyalty_no'])) {
                 $order->loyalty_points = $order->loyalty_no && $order->status === OrderStatus::Delivered ? Loyalty::POINTS_PER_MEAL : 0;
@@ -108,6 +111,7 @@ class Order extends Model
             'paid_at' => 'datetime',
             'customer_paid_at' => 'datetime',
             'shahidar_fee_paisa' => 'integer',
+            'flat_paisa' => 'integer', // F262
             'ops_head_fee_paisa' => 'integer',
             'dispatched_at' => 'datetime',
             'ask_until' => 'datetime',
@@ -224,11 +228,11 @@ class Order extends Model
     }
 
     /** F182: what a box costs in SQL — food, delivery and the receiver's share (signed). */
-    public const TOTAL_SQL = 'food_paisa + delivery_fee_paisa + receiver_paisa + offer_paisa + box_customer_paisa'; // F211: + the delivery offer; F215: + the customer's box share
+    public const TOTAL_SQL = 'food_paisa + delivery_fee_paisa + receiver_paisa + offer_paisa + box_customer_paisa + flat_paisa'; // F211: + the delivery offer; F215: + the customer's box share
 
     public function totalPaisa(): int
     {
-        return $this->food_paisa + $this->delivery_fee_paisa + (int) $this->receiver_paisa + (int) $this->offer_paisa + (int) $this->box_customer_paisa;
+        return $this->food_paisa + $this->delivery_fee_paisa + (int) $this->receiver_paisa + (int) $this->offer_paisa + (int) $this->box_customer_paisa + (int) $this->flat_paisa; // F262
     }
 
     /** F217 (owner, 18 Dec): what an offer lets the customer off on this box (≥ 0). */

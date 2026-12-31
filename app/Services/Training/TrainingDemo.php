@@ -528,7 +528,8 @@ class TrainingDemo
             'user_id' => $u->id, 'area_id' => $areaId, 'company_id' => $office?->id,
             'address' => $office ? $office->name.', বাড্ডা' : 'বাসা '.(($this->next['018'] ?? 1) % 40 + 1).', বাড্ডা',
             'status' => CustomerStatus::Waiting, 'meal_slots' => array_map(fn (MealSlot $s) => $s->value, $slots), 'plates' => $plates,
-            'weekdays' => Customer::ALL_WEEKDAYS, 'billing' => $billing, 'max_price_paisa' => $maxTaka ? $maxTaka * 100 : null, 'source' => 'training',
+            'weekdays' => Customer::ALL_WEEKDAYS, 'billing' => $billing, 'max_price_paisa' => $maxTaka ? $maxTaka * 100 : null, 'price_mode' => $maxTaka ? 'dynamic' : 'flat', // F262: a price limit only matters on the worked-out price
+            'source' => 'training',
             'food_avoid' => ($this->next['018'] % 7 === 0) ? 'গরুর মাংস খান না' : null,
         ]);
         if ($home) {

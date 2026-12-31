@@ -36,7 +36,7 @@ class MeResource extends JsonResource
             // QA re-check: a regular customer opens on today's box and delivery code, not the feed.
             'is_regular' => $this->customer !== null && $this->customer->status !== CustomerStatus::Stopped,
             // F259: an area manager on a monthly salary has no "আমার আয়" tab.
-            'am_per_parcel' => $this->hasRole('shahidar') ? ShahidarPay::perParcel() : null,
+            'am_per_parcel' => $this->hasRole('shahidar') ? ShahidarPay::perParcel($this->resource) : null,
             'kitchen' => $kitchen ? [
                 'id' => $kitchen->id,
                 'status' => $kitchen->status->value,
