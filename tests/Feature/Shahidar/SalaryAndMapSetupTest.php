@@ -69,8 +69,10 @@ class SalaryAndMapSetupTest extends TestCase
         $this->actingAs($this->am, 'sanctum')->postJson("/api/v1/shahidar/map-setup/customers/{$this->customer->id}", ['lat' => 23.80, 'lng' => 90.41, 'accuracy' => 20, 'confirm' => true])->assertOk();
         $this->assertEqualsWithDelta(90.41, $this->customer->fresh()->location->lng, 0.0001);
 
-        // Someone outside his areas and pairings: not his to set.
-        $elsewhere = Customer::factory()->create(['area_id' => Area::factory()->create()->id]);
+        // Not paired with him — even in his own area: not listed, not his to set (owner, 31 Dec).
+        $elsewhere = Customer::factory()->create(['area_id' => $this->area->id]);
+        Kitchen::factory()->approved()->create(['area_id' => $this->area->id]);
+        $this->actingAs($this->am, 'sanctum')->getJson('/api/v1/shahidar/map-setup')->assertJsonCount(1, 'data.customers')->assertJsonCount(1, 'data.kitchens');
         $this->actingAs($this->am, 'sanctum')->postJson("/api/v1/shahidar/map-setup/customers/{$elsewhere->id}", ['lat' => 23.8, 'lng' => 90.4, 'accuracy' => 10, 'confirm' => true])->assertNotFound();
         $this->actingAs(User::factory()->create(), 'sanctum')->getJson('/api/v1/shahidar/map-setup')->assertForbidden();
     }

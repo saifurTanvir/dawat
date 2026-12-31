@@ -2,7 +2,7 @@
     <section class="pt-2" aria-labelledby="ammap-title">
         <AmTabs />
         <h1 id="ammap-title" class="font-serif text-xl font-bold">ম্যাপ সেটআপ</h1>
-        <p class="text-sm text-muted">গ্রাহক বা গৃহিণীর বাসার গেটে দাঁড়িয়ে “📍 এখানে পিন বসান” চাপুন। ফোনের লোকেশন নিয়ে পিন বসবে।</p>
+        <p class="text-sm text-muted">আপনার সাথে জুটি আছে এমন গ্রাহক ও গৃহিণী। ওনাদের বাসার গেটে দাঁড়িয়ে “📍 এখানে পিন বসান” চাপুন। ফোনের লোকেশন নিয়ে পিন বসবে।</p>
 
         <p v-if="message" class="mt-3 rounded-xl bg-leaf-soft p-3 text-sm" role="status">{{ message }}</p>
         <p v-if="error" class="error-text mt-3" role="alert">{{ error }}</p>
