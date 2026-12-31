@@ -7,6 +7,7 @@ use App\Enums\OrderStatus;
 use App\Models\AppSetting;
 use App\Models\Customer;
 use App\Models\Kitchen;
+use App\Models\MoneyAdjustment;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\Money\BoxCost;
@@ -157,5 +158,23 @@ class PayModesTest extends TestCase
         $o->refresh();
         $this->assertSame(20000, $o->totalPaisa());
         $this->assertSame(12000, MoneyControl::cookGets($o));
+    }
+
+    public function test_todays_boxes_paid_at_the_old_price_come_to_the_flat_price_with_the_overpay_owed_back(): void
+    {
+        $kitchen = Kitchen::factory()->approved()->create();
+        $customer = Customer::factory()->create(['area_id' => $kitchen->area_id, 'price_mode' => 'dynamic']);
+        $o = $this->box($customer, $kitchen);
+        $o->forceFill(['status' => OrderStatus::Delivered, 'paid_at' => now()])->save();
+        $this->assertSame(27400, $o->totalPaisa());
+
+        $customer->update(['price_mode' => 'flat', 'flat_price_paisa' => 20000]);
+        $this->assertSame(27400, $o->fresh()->totalPaisa()); // paid: left alone by the switch
+
+        $this->assertSame(1, PayModes::squarePaid(BookingPlanner::today(), User::factory()->admin()->create()));
+        $this->assertSame(20000, $o->fresh()->totalPaisa());
+        $adj = MoneyAdjustment::where('party', 'customer')->where('party_id', $customer->id)->sole();
+        $this->assertSame(7400, (int) $adj->amount_paisa); // ৳৭৪ owed back to her
+        $this->assertSame(0, PayModes::squarePaid(BookingPlanner::today(), User::factory()->admin()->create())); // once
     }
 }
