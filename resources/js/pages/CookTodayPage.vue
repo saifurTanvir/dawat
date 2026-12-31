@@ -121,11 +121,11 @@
                     />
                 </article>
                 <p v-if="day.tomorrow.serving && day.tomorrow.slots?.length" class="mt-3 text-sm text-muted">
-                    আজ {{ day.menu_until }}-এর মধ্যে পাঠালে আপনার গ্রাহক রাতেই দেখবেন কাল কী খাবার, কত দাম। কাল {{ day.menu_publish }} পোস্ট হবে, আর আপনি “খাবার তৈরি” চাপলে আশেপাশের ক্রেতারা বাড়তি প্লেট দেখবেন।
+                    আজ {{ day.menu_until }}-এর মধ্যে পাঠালে আপনার গ্রাহক রাতেই দেখবেন কাল কী খাবার{{ flat ? '' : ', কত দাম' }}। কাল {{ day.menu_publish }} পোস্ট হবে, আর আপনি “খাবার তৈরি” চাপলে আশেপাশের ক্রেতারা বাড়তি প্লেট দেখবেন।
                 </p>
 
                 <!-- F145: which meal might sell for how much -->
-                <RouterLink :to="{ name: 'price-guide' }" class="btn-quiet mt-4 w-full border border-rule">💡 কোন খাবারের সম্ভাব্য দাম কত রাখবেন</RouterLink>
+                <RouterLink v-if="!flat" :to="{ name: 'price-guide' }" class="btn-quiet mt-4 w-full border border-rule">💡 কোন খাবারের সম্ভাব্য দাম কত রাখবেন</RouterLink>
             </FoldCard>
 
             <FoldCard v-if="day.public?.length" title="🍽️ আশেপাশের সবার জন্য পোস্ট" :hint="publicHint" :style="{ order: 3 }">
@@ -192,6 +192,8 @@ const kitchen = ref(null);
 const error = ref('');
 const message = ref('');
 const busy = ref('');
+// F262: on flat pay she never talks price
+const flat = computed(() => day.value?.fees?.flat != null);
 const tomorrowSlots = computed(() => Object.values(day.value?.tomorrow?.customers ?? {}).filter((x) => x.people));
 
 // F171: today is finished when every meal's boxes have been taken (or there is nothing today).

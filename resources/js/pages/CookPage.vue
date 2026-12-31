@@ -26,7 +26,7 @@
             <div class="mt-4 rounded-[var(--radius-plate)] bg-leaf-soft p-4 text-sm">
                 <p class="font-semibold">কীভাবে চলে</p>
                 <ul class="mt-1 list-disc space-y-1 pl-5">
-                    <li>দাম আপনি ঠিক করেন। দাম লিখলেই অ্যাপ দেখাবে আপনি প্লেটে কত পাবেন (দাওয়াতের ফি আর ডেলিভারি খরচ বাদে)।</li>
+                    <li>প্রতি প্লেট আপনি একটা ঠিক করা টাকা পান — কিছু কাটা হয় না। কত, দাওয়াত টিম ফোনে জানিয়ে দেয়।</li>
                     <li>দিনে ১–২ প্লেট দিয়েও শুরু করা যায়। পাশের বাসার নিয়মিত গ্রাহক পেলে রোজ তাঁর জন্য আলাদা রাখবেন।</li>
                     <li>এলাকা ম্যানেজার বাসা থেকে খাবার নিয়ে যান, আর টাকা নগদে দেন — প্রতিদিন, বা সপ্তাহে একদিন।</li>
                     <li>নিবন্ধনের পর দাওয়াত টিম ফোন করে কথা বলে অনুমোদন দেয়।</li>
@@ -140,7 +140,7 @@
                 <RouterLink :to="{ name: 'my-posts' }" class="btn-quiet mt-2 w-full border border-rule">আমার পোস্ট ও প্লেট বাকি</RouterLink>
                 <RouterLink :to="{ name: 'sales' }" class="btn-quiet mt-2 w-full border border-rule">যা বিক্রি করেছি · পাওনা · রিভিউ</RouterLink>
                 <!-- F145 -->
-                <RouterLink :to="{ name: 'price-guide' }" class="btn-quiet mt-2 mb-6 w-full border border-rule">💡 কোন খাবারের সম্ভাব্য দাম কত রাখবেন</RouterLink>
+                <RouterLink v-if="kitchen?.fees?.flat == null" :to="{ name: 'price-guide' }" class="btn-quiet mt-2 mb-6 w-full border border-rule">💡 কোন খাবারের সম্ভাব্য দাম কত রাখবেন</RouterLink>
                 <MenuNoticeCard v-if="kitchen?.status === 'approved' && notices" :rows="notices" endpoint="/my/menu-notices" @saved="notices = $event" />
                 <DailyMenu :fees="kitchen?.fees" :fixed-price="kitchen?.fixed_price_taka" />
             </template>
@@ -183,7 +183,7 @@
                 <p class="mt-4 font-semibold">অনুমোদনের পর পোস্ট দেখতে এমন হবে</p>
                 <div class="mt-2 rounded-xl border border-rule p-3 text-sm">
                     <p class="font-semibold">দুপুর · ভাত, মুরগির ঝোল, ডাল</p>
-                    <p class="text-muted">১ প্লেট · দাম আপনি ঠিক করবেন · বাসার রান্নার একটা ছবি</p>
+                    <p class="text-muted">১ প্লেট · বাসার রান্নার একটা ছবি</p>
                 </div>
                 <p class="mt-2 text-sm text-muted">নিজের পরিবারের জন্য যা রাঁধেন, তা থেকেই এক প্লেট — আলাদা কিছু রাঁধতে হবে না।</p>
             </section>
