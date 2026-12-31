@@ -45,6 +45,8 @@ cd "$NEW"
 
 log "Publishing Filament assets"
 php artisan filament:assets --no-interaction
+# Owner, 31 Dec: under /build/assets/ nginx caches for a year (config/filament.php); Leaflet too, by its version
+mkdir -p public/build/assets/leaflet-1.9.4 && cp -r public/vendor/leaflet/. public/build/assets/leaflet-1.9.4/
 
 log "Running database migrations"
 php artisan migrate --force --no-interaction

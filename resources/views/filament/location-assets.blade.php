@@ -17,8 +17,10 @@
         .dl-hint a { color: rgb(30 91 63); font-weight: 600; }
         .dark .dl-input, .dark .dl-btn:not(.dl-primary) { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.1); color: inherit; }
     </style>
-    <link rel="stylesheet" href="{{ asset('vendor/leaflet/leaflet.css') }}" />
-    <script src="{{ asset('vendor/leaflet/leaflet.js') }}" defer></script>
+    {{-- Owner, 31 Dec: from /build/assets/ (cached a year by nginx; deploy/release.sh copies it there), else the old path --}}
+    @php($leaflet = is_file(public_path('build/assets/leaflet-1.9.4/leaflet.js')) ? 'build/assets/leaflet-1.9.4' : 'vendor/leaflet')
+    <link rel="stylesheet" href="{{ asset($leaflet.'/leaflet.css') }}" />
+    <script src="{{ asset($leaflet.'/leaflet.js') }}" defer></script>
     <script>
         window.dawatLocation = window.dawatLocation || function ({ state, searchUrl }) {
             const COORD = /(-?\d{1,2}\.\d{2,})\s*,\s*(-?\d{2,3}\.\d{2,})/;
