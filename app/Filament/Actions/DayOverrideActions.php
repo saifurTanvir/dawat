@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\Kitchen;
 use App\Services\Exceptions\DayOverride;
 use App\Services\Kitchens\CookDay;
+use App\Services\Money\FixedPlatePrice;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Radio;
@@ -79,7 +80,8 @@ final class DayOverrideActions
                     ->required(fn (Get $get) => $get('serve') === 'yes')->visible(fn (Get $get) => $get('serve') === 'yes'),
                 TextInput::make('price_taka')->label('প্লেটের দাম (৳)')->numeric()->minValue(1)->maxValue(2000)
                     ->placeholder(fn (Get $get) => (string) (self::priceFor($record, $get('day'), $get('meal_slot')) ?? ''))
-                    ->required(fn (Get $get) => $get('serve') === 'yes')->visible(fn (Get $get) => $get('serve') === 'yes'),
+                    ->required(fn (Get $get) => $get('serve') === 'yes' && ! FixedPlatePrice::applies($record))->visible(fn (Get $get) => $get('serve') === 'yes')
+                    ->helperText(fn () => FixedPlatePrice::applies($record) ? 'খালি রাখলে দাওয়াতের ঠিক করা দাম।' : null),
                 TextInput::make('reason')->label('কারণ')->required()->minLength(3)->maxLength(200),
             ])
             ->modalSubmitActionLabel('বদলান')
@@ -87,7 +89,7 @@ final class DayOverrideActions
                 $o = app(DayOverride::class);
                 $by = auth()->user();
                 $slot = MealSlot::from($data['meal_slot'] ?? 'lunch');
-                $price = (int) ($data['price_taka'] ?? 0) * 100;
+                $price = (int) ($data['price_taka'] ?? 0) * 100 ?: (FixedPlatePrice::applies($record) ? FixedPlatePrice::paisa() : 0); // F257
                 self::attempt($action, fn () => match ([$data['day'], $data['serve']]) {
                     ['tomorrow', 'no'] => $o->cookTomorrow($record, false, $by, $data['reason']),
                     ['tomorrow', 'yes'] => $o->cookTomorrowMenu($record, $slot, $data['title'], $price, $by, $data['reason']),
