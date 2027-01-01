@@ -24,7 +24,8 @@ android {
     }
     buildTypes {
         release {
-            minifyEnabled true
+            // Owner, 1 Jan: R8 removed WorkManager's WorkDatabase_Impl constructor and the app closed at start; Capacitor apps ship unminified
+            minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
