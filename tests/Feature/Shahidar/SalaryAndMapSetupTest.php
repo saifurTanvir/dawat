@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Money\ShahidarPay;
 use App\Support\Roles;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\Support\PairsLikeBeforeF55;
 use Tests\TestCase;
 
@@ -83,6 +84,7 @@ class SalaryAndMapSetupTest extends TestCase
 
     public function test_he_sends_a_fixed_price_cooks_menu_without_a_price(): void
     {
+        $this->travelTo(Carbon::parse('2026-12-30 18:00', 'Asia/Dhaka'));
         $this->kitchen->update(['sets_price' => false]);
         $this->actingAs($this->am, 'sanctum')->postJson("/api/v1/shahidar/kitchens/{$this->kitchen->id}/menu", ['meal_slot' => 'lunch', 'text' => 'ভাত, মাছ'])
             ->assertOk();
