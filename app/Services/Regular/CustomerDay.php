@@ -33,7 +33,7 @@ use Illuminate\Validation\ValidationException;
  * আজকের খাবার, টাকার হিসাব, দেওয়া টাকা, সেটিংস.
  *
  * - Home: today's boxes, and "কাল খাবার নেবেন?" per meal — until midnight
- *   (a "no" is a MealChoice skip for tomorrow). Unanswered means yes.
+ *   (a "no" is a MealChoice skip for tomorrow). Unanswered means yes — or, F266, no (NoAnswer).
  * - Settings: which days of the week, what they don't eat, what they like, and
  *   whole days off (both meals). Everything counts from the next day: it must be
  *   told by midnight the day before.
@@ -100,6 +100,7 @@ class CustomerDay
                 'until' => Cutoffs::clock('customer_tomorrow_until', $customer),
                 'until_of' => Cutoffs::clockOf('customer_tomorrow_until', $customer),
                 'menu_at' => Cutoffs::at('menu_until', $pairing?->kitchen), // F162: when tomorrow's dish and price are known
+                'must_confirm' => NoAnswer::mustConfirm($customer, $tomorrow), // F266
             ],
             'shahidar' => $pairing?->shahidar ? ['name' => $pairing->shahidar->name, 'phone' => $pairing->shahidar->phone] : null,
         ];
@@ -126,9 +127,11 @@ class CustomerDay
             if ($choice?->choice === 'skip') {
                 $choice->delete();
             }
+            NoAnswer::confirm($customer, $tomorrow, $slot, $customer->user); // F266: a yes counts
 
             return;
         }
+        NoAnswer::unconfirm($customer, $tomorrow, $slot);
         $pairing = $customer->pairing()->first();
         $skip = MealChoice::updateOrCreate(
             ['customer_id' => $customer->id, 'service_date' => $tomorrow, 'meal_slot' => $slot->value],
@@ -238,6 +241,8 @@ class CustomerDay
     public function applyMidnight(): int
     {
         $today = BookingPlanner::today();
+        // F266: meals nobody said yes to (where a yes is needed) don't go — before the cook's count below.
+        app(NoAnswer::class)->applyCustomers($this->planner, $today);
         Customer::whereNotNull('weekdays_next_from')->whereDate('weekdays_next_from', '<=', $today)->get()
             ->each(fn (Customer $c) => $c->forceFill(['weekdays' => $c->weekdays_next, 'weekdays_next' => null, 'weekdays_next_from' => null])->save());
 
@@ -338,7 +343,9 @@ class CustomerDay
                 return [
                     'meal_slot' => $s->value,
                     'label' => $s->label(),
-                    'taking' => ! in_array($s->value, $skips, true),
+                    // F266: where a yes is needed, unanswered is neither (null) — and goes as no at midnight
+                    'taking' => in_array($s->value, $skips, true) ? false
+                        : (in_array($s->value, $extra, true) || ! NoAnswer::mustConfirm($customer, $tomorrow) || NoAnswer::confirmed($customer, $tomorrow, $s) ? true : null),
                     'extra' => in_array($s->value, $extra, true),
                     'menu' => $menu?->title,
                     'price_taka' => $price !== null ? intdiv($price, 100) : null,

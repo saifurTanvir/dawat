@@ -21,6 +21,8 @@
         <env name="APP_ENV" value="testing"/>
         <!-- F256: the lists' "new from …" filter lets everything through in tests unless a test sets its own day -->
         <env name="DAWAT_FRESH_START" value="2000-01-01 00:00:00"/>
+        <env name="DAWAT_NO_ANSWER" value="false"/>
+        <env name="DAWAT_SMS_EXTRA" value="true"/>
         <env name="DAWAT_FIRST_VISIT_PIN" value="false"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>

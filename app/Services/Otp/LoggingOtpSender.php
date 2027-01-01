@@ -23,8 +23,17 @@ class LoggingOtpSender implements OtpSender
         return $this->inner;
     }
 
+    /** Owner (1 Jan 2027): SMS cost money — only login and number codes go; the rest are free app notifications. */
+    public static function allows(OtpPurpose $purpose): bool
+    {
+        return in_array($purpose, [OtpPurpose::Login, OtpPurpose::ContactNumber], true) || config('dawat.sms_extra');
+    }
+
     public function send(string $phone, string $code, OtpPurpose $purpose = OtpPurpose::Login, array $context = []): void
     {
+        if (! self::allows($purpose)) {
+            return;
+        }
         try {
             $this->inner->send($phone, $code, $purpose, $context);
             $this->log($phone, $purpose, 'sent');

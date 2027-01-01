@@ -247,7 +247,7 @@ class FormLeadResource extends Resource
                 $customer = CustomerResource::createCustomer($data, source: 'ad_lead');
                 self::markCustomer($record, $customer);
                 Notification::make()->title('গ্রাহক তৈরি হলো')
-                    ->body(($data['welcome_sms'] ?? false) ? 'স্বাগতম SMS যাচ্ছে।' : null)
+                    ->body(($data['welcome_sms'] ?? false) && config('dawat.sms_extra') ? 'স্বাগতম SMS যাচ্ছে।' : null)
                     ->actions(self::openLink($customer))
                     ->success()->send();
             });

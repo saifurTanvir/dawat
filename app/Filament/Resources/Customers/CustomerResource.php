@@ -37,6 +37,7 @@ use App\Services\Orders\Billing;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Otp\LoginHelp;
 use App\Services\Regular\Declines;
+use App\Services\Regular\NoAnswer;
 use App\Services\Regular\PairingSuggester;
 use App\Support\BnDate;
 use App\Support\ContactHours;
@@ -143,6 +144,12 @@ class CustomerResource extends Resource
             TextInput::make('flat_price_taka')->label('প্রতি প্লেট দাম (৳)')->numeric()->minValue(1)->maxValue(2000)->default(200)
                 ->visible(fn ($get) => $get('price_mode') !== 'dynamic')
                 ->afterStateHydrated(fn ($component, $record) => $component->state($record instanceof Customer ? intdiv((int) ($record->flat_price_paisa ?: PayModes::DEFAULT_FLAT_PAISA), 100) : ($component->getState() ?? 200))),
+            // F266 (owner, 1 Jan): what happens when they say nothing by night
+            Select::make('no_answer')->label('রাতে না জানালে')
+                ->options(fn () => ['' => 'সবার নিয়ম ('.NoAnswer::CUSTOMER[NoAnswer::rules()['customer']].')'] + NoAnswer::CUSTOMER)
+                ->default('')->selectablePlaceholder(false)->native(false)
+                ->formatStateUsing(fn ($state) => $state ?? '')
+                ->helperText('"সময়সীমা" পাতায় সবার নিয়ম। এখানে শুধু এই গ্রাহকের জন্য উল্টোটা দিতে পারেন।'),
             CheckboxList::make('weekdays')->label('কোন দিন')
                 ->options(array_combine(Customer::ALL_WEEKDAYS, Customer::WEEKDAY_LABELS))
                 // F174 (owner, 8 Dec): a customer may have no day for now — then no box comes until days are picked.
@@ -170,7 +177,7 @@ class CustomerResource extends Resource
             ...self::bookingFields(),
             // F62: the home pin, to find the nearest free cook
             LocationField::make('where'),
-            Toggle::make('welcome_sms')->label('স্বাগতম SMS পাঠান')->default(true)
+            Toggle::make('welcome_sms')->label('স্বাগতম SMS পাঠান')->default(true)->visible(fn () => (bool) config('dawat.sms_extra')) // owner, 1 Jan: SMS off
                 ->helperText('দাওয়াত কী, খাবারের খবর কোথায় পাবেন আর অ্যাপে কীভাবে ঢুকবেন — একটা ছোট SMS।'),
         ];
     }
@@ -212,10 +219,11 @@ class CustomerResource extends Resource
             'pay_weekday' => ($data['billing'] ?? '') === 'weekly' && isset($data['pay_weekday']) ? (int) $data['pay_weekday'] : null, // F219
             'pay_monthday' => ($data['billing'] ?? '') === 'monthly' && isset($data['pay_monthday']) ? max(1, min(28, (int) $data['pay_monthday'])) : null,
             'is_receiver' => (bool) ($data['is_receiver'] ?? false),
-        ] + (isset($data['price_mode']) ? [ // F262: only from the admin form
-            'price_mode' => $data['price_mode'] === 'dynamic' ? 'dynamic' : 'flat',
-            'flat_price_paisa' => isset($data['flat_price_taka']) ? max(1, (int) $data['flat_price_taka']) * 100 : PayModes::DEFAULT_FLAT_PAISA,
-        ] : []);
+        ] + (array_key_exists('no_answer', $data) ? ['no_answer' => array_key_exists((string) $data['no_answer'], NoAnswer::CUSTOMER) ? $data['no_answer'] : null] : [])
+          + (isset($data['price_mode']) ? [ // F262: only from the admin form
+              'price_mode' => $data['price_mode'] === 'dynamic' ? 'dynamic' : 'flat',
+              'flat_price_paisa' => isset($data['flat_price_taka']) ? max(1, (int) $data['flat_price_taka']) * 100 : PayModes::DEFAULT_FLAT_PAISA,
+          ] : []);
     }
 
     public static function form(Schema $schema): Schema
