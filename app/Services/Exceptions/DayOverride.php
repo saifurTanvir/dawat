@@ -49,12 +49,13 @@ class DayOverride
 
     public static function mayKitchen(User $by, Kitchen $kitchen): bool
     {
-        return $by->hasRole(Roles::ADMIN) || ($by->isShahidar() && AmDay::hasKitchen($by, $kitchen));
+        // Owner (1 Jan 2027): admin and Customer Experience (any staff role) can do it any time.
+        return $by->hasRole(Roles::ADMIN) || $by->isStaff() || ($by->isShahidar() && AmDay::hasKitchen($by, $kitchen));
     }
 
     public static function mayCustomer(User $by, Customer $customer): bool
     {
-        return $by->hasRole(Roles::ADMIN)
+        return $by->hasRole(Roles::ADMIN) || $by->isStaff()
             || ($by->isShahidar() && Pairing::open()->where('customer_id', $customer->id)->where('shahidar_id', $by->id)->exists());
     }
 
@@ -256,6 +257,20 @@ class DayOverride
                 throw ValidationException::withMessages(['taking' => 'এই গ্রাহকের কোনো গৃহিণী ঠিক করা নেই।']);
             }
             $post = CookDay::todayPost($pairing->kitchen, $slot);
+            // Owner (1 Jan 2027): she has a menu but nobody else eats (so no morning post) — put it up now.
+            $menu = $post ? null : CookMenu::for($pairing->kitchen, $today, $slot);
+            if ($menu && Cutoffs::passed('menu_publish', CookDay::now(), $pairing->kitchen)
+                && ! KitchenDayOff::where('kitchen_id', $pairing->kitchen_id)->whereDate('date', $today)->where('meal_slot', $slot->value)->exists()) {
+                MealChoice::where('customer_id', $customer->id)->whereDate('service_date', $today)->where('meal_slot', $slot->value)->delete();
+                $post = $this->cookToday($pairing->kitchen, $slot, $menu->title, (int) $menu->price_paisa, $by, $reason);
+                $existing = Order::where('customer_id', $customer->id)->whereDate('service_date', $today)->where('meal_slot', $slot->value)
+                    ->whereNotIn('status', [OrderStatus::Cancelled, OrderStatus::Failed])->first();
+                if ($existing) { // the post booked them with it
+                    $this->logCustomer($customer, $by, 'আজ '.$slot->of().' খাবেন', $reason);
+
+                    return $existing;
+                }
+            }
             if (! $post) {
                 if (Cutoffs::passed('menu_publish', CookDay::now(), $pairing->kitchen)) {
                     throw ValidationException::withMessages(['taking' => $pairing->kitchen->display_name.'-এর আজ '.$slot->of().' খাবার নেই — আগে গৃহিণীর আজকের খাবার চালু করুন।']);

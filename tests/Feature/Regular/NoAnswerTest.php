@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Regular;
 
+use App\Enums\MealSlot;
 use App\Enums\OrderStatus;
 use App\Models\AppNotification;
 use App\Models\Area;
@@ -11,13 +12,16 @@ use App\Models\Kitchen;
 use App\Models\Order;
 use App\Models\SmsLog;
 use App\Models\User;
+use App\Services\Exceptions\DayOverride;
 use App\Services\Otp\OtpPurpose;
 use App\Services\Otp\OtpSender;
 use App\Services\Regular\NoAnswer;
+use App\Services\Settings\Cutoffs;
 use App\Support\Roles;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Spatie\Permission\Models\Role;
 use Tests\Support\PairsLikeBeforeF55;
 use Tests\TestCase;
 
@@ -146,5 +150,25 @@ class NoAnswerTest extends TestCase
         $sender->send('01800000001', '', OtpPurpose::OrderBooked, []);
         $sender->send('01800000001', '123456', OtpPurpose::Login);
         $this->assertSame(['login'], SmsLog::pluck('purpose')->all());
+    }
+
+    /** Owner (1 Jan 2027): menu by 10pm, "নেব" by midnight — and Customer Experience can still do either any time. */
+    public function test_customer_experience_can_do_it_after_the_time(): void
+    {
+        $this->assertSame([], Cutoffs::save(['menu_until' => '22:00', 'customer_tomorrow_until' => '24:00'], null));
+        $this->assertSame(['22:00', '24:00'], [Cutoffs::time('menu_until'), Cutoffs::time('customer_tomorrow_until')]);
+        $cx = User::factory()->create();
+        $cx->assignRole(Role::findOrCreate('Customer Experience', 'web'));
+        $this->assertTrue(DayOverride::mayKitchen($cx, $this->kitchen));
+
+        $c = $this->regular();
+        $this->at('2026-11-08 23:00'); // after the cook's time: no menu yet
+        app(DayOverride::class)->cookTomorrowMenu($this->kitchen, MealSlot::Lunch, 'ভাত, ডাল', 12000, $cx, 'ফোনে বলেছেন');
+        $this->at('2026-11-09 00:00');
+        $this->artisan('cook-days apply')->assertSuccessful(); // customer said nothing: skipped
+        $this->at('2026-11-09 08:00');
+        app(DayOverride::class)->customerToday($c, MealSlot::Lunch, true, $cx, 'ফোনে বলেছেন খাবেন');
+        $this->artisan('cook-days publish')->assertSuccessful();
+        $this->assertSame(OrderStatus::Booked, Order::where('customer_id', $c->id)->sole()->status);
     }
 }
