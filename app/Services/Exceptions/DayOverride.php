@@ -22,6 +22,7 @@ use App\Services\Kitchens\CookDay;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Push\Push;
 use App\Services\Regular\CustomerDay;
+use App\Services\Regular\NoAnswer;
 use App\Services\Settings\Cutoffs;
 use App\Services\Shahidars\AmDay;
 use App\Support\Roles;
@@ -105,6 +106,8 @@ class DayOverride
             }
             $menu = CookMenu::for($kitchen, $tomorrow, $slot) ?? new CookMenu(['kitchen_id' => $kitchen->id, 'date' => $tomorrow, 'meal_slot' => $slot]);
             $menu->fill(['title' => $title, 'price_paisa' => $pricePaisa, 'auto' => false, 'sent_by' => $by->id])->save();
+            // F266: a meal closed for "no menu" is open again
+            KitchenDayOff::where('kitchen_id', $kitchen->id)->whereDate('date', $tomorrow)->where('meal_slot', $slot->value)->where('reason', 'no_menu')->delete();
 
             return $menu;
         });
@@ -221,6 +224,7 @@ class DayOverride
         $reason = self::reason($reason);
         $tomorrow = CustomerDay::tomorrow();
         $this->choose($customer, $tomorrow, $slot, $taking, $by, $reason);
+        $taking ? NoAnswer::confirm($customer, $tomorrow, $slot, $by) : NoAnswer::unconfirm($customer, $tomorrow, $slot); // F266
         $this->logCustomer($customer, $by, 'কাল '.$slot->of().' '.($taking ? 'খাবেন' : 'খাবেন না'), $reason);
     }
 

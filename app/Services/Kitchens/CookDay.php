@@ -10,6 +10,7 @@ use App\Enums\PostStatus;
 use App\Models\CookMenu;
 use App\Models\Customer;
 use App\Models\Kitchen;
+use App\Models\KitchenDayOff;
 use App\Models\KitchenServeDay;
 use App\Models\Offer;
 use App\Models\Order;
@@ -30,6 +31,7 @@ use App\Services\Posts\FeedRoom;
 use App\Services\Posts\PostForCook;
 use App\Services\Push\Push;
 use App\Services\Regular\CustomerDay;
+use App\Services\Regular\NoAnswer;
 use App\Services\Regular\OfficeRounds;
 use App\Services\Settings\Cutoffs;
 use App\Support\BnDate;
@@ -424,6 +426,13 @@ class CookDay
     {
         $today = BookingPlanner::today();
         $told = 0;
+        // F266: a meal she sent no menu for (rule "মেনু না দিলে খাবার যাবে না"): her customers' boxes are off.
+        KitchenDayOff::whereDate('date', $today)->where('reason', 'no_menu')->with('kitchen')->get()
+            ->each(function (KitchenDayOff $off) use (&$told) {
+                if ($off->kitchen && self::serving($off->kitchen, BookingPlanner::today())) {
+                    $told += $this->planner->cookOff($off->kitchen, MealSlot::from($off->meal_slot))->count();
+                }
+            });
         Kitchen::whereIn('id', Pairing::open()->select('kitchen_id'))->get()
             ->reject(fn (Kitchen $k) => self::serving($k, $today))
             ->each(function (Kitchen $k) use (&$told) {
@@ -466,6 +475,12 @@ class CookDay
         foreach ($closing as $k) {
             foreach (self::SLOTS as $slot) {
                 if (CookMenu::for($k, $tomorrow, $slot) || $this->planner->expected($k, $slot, $tomorrow)->isEmpty()) {
+                    continue;
+                }
+                // F266: no menu → no food that meal (default), or her last menu again
+                if (app(NoAnswer::class)->closeCook($k, $slot, $tomorrow, $this->planner) !== null) {
+                    $n++;
+
                     continue;
                 }
                 $price = self::price($k, $slot);
@@ -517,7 +532,9 @@ class CookDay
             Push::toUser($c->user_id,
                 'কাল '.$menu->meal_slot->of().': '.$menu->title.' · '.($quote['estimate'] ? 'আনুমানিক ' : '').'৳'.Order::banglaDigits((string) intdiv($price, 100)),
                 ($over ? 'দাম আপনার ঠিক করা সর্বোচ্চ ৳'.Order::banglaDigits((string) intdiv($limit, 100)).'-এর বেশি। ' : '')
-                .'খেতে না চাইলে আজ '.Cutoffs::clockOf('customer_tomorrow_until', $c).' মধ্যে অ্যাপে "খাব না" দিন — না বললে খাবার আসবে।',
+                .(NoAnswer::mustConfirm($c, $date) && ! NoAnswer::confirmed($c, $date, $menu->meal_slot) // F266
+                    ? NoAnswer::customerLine($c)
+                    : 'খেতে না চাইলে আজ '.Cutoffs::clockOf('customer_tomorrow_until', $c).' মধ্যে অ্যাপে "খাব না" দিন — না বললে খাবার আসবে।'),
                 '/regular', 'menu-'.$c->id.'-'.$date.'-'.$menu->meal_slot->value);
             if ($over) { // F225: call before the meal is lost to its price
                 CxIssues::price($c, $date, $menu->meal_slot, 'দাম সীমার বেশি: '.($c->user?->name ?: 'গ্রাহক').'-এর কাল '.$menu->meal_slot->of(),

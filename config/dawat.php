@@ -133,6 +133,12 @@ return [
     // Owner (30 Dec): the work lists and the customers list open on what came from this moment on (App\Support\FreshStart).
     'fresh_start' => env('DAWAT_FRESH_START', '2026-12-30 00:00:00'),
 
+    // F266: the "nobody said anything" rules (admin → সময়সীমা). Off in tests unless a test turns them on.
+    'no_answer' => (bool) env('DAWAT_NO_ANSWER', true),
+
+    // Owner (1 Jan): SMS only for login and number codes; everything else goes as free app notifications.
+    'sms_extra' => (bool) env('DAWAT_SMS_EXTRA', false),
+
     'loyalty' => [
         'start' => env('DAWAT_LOYALTY_START', '2026-12-30'),
     ],

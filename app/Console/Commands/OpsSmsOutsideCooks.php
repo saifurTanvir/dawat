@@ -29,6 +29,11 @@ class OpsSmsOutsideCooks extends Command
 
     public function handle(BulkSmsBdSender $sms): int
     {
+        if (! config('dawat.sms_extra')) {
+            $this->error('SMS বন্ধ (মালিক, ১ জানুয়ারি): শুধু লগইনের কোড SMS-এ যায়। DAWAT_SMS_EXTRA=true দিলে তবেই।');
+
+            return self::FAILURE;
+        }
         $parts = mb_strlen(self::TEXT) <= 70 ? 1 : (int) ceil(mb_strlen(self::TEXT) / 67);
         $this->line('Text: '.mb_strlen(self::TEXT).' chars, '.$parts.' SMS parts each');
         try {

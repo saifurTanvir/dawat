@@ -1,4 +1,13 @@
 <x-filament-panels::page>
+    @php($noAnswer = \App\Services\Regular\NoAnswer::rules())
+    <x-filament::section heading="না জানালে কী হবে" description="বদলাতে ওপরের “না জানালে কী হবে” চাপুন।">
+        <dl style="font-size:.875rem">
+            <div style="display:flex;justify-content:space-between;gap:1rem;padding:.5rem 0"><dt>গ্রাহক রাতে “নেব” না জানালে</dt><dd style="font-weight:600">{{ \App\Services\Regular\NoAnswer::CUSTOMER[$noAnswer['customer']] }}</dd></div>
+            <div style="display:flex;justify-content:space-between;gap:1rem;padding:.5rem 0;border-top:1px solid rgba(128,128,128,.2)"><dt>গৃহিণী রাতে মেনু না দিলে</dt><dd style="font-weight:600">{{ \App\Services\Regular\NoAnswer::COOK[$noAnswer['cook']] }}</dd></div>
+            <div style="display:flex;justify-content:space-between;gap:1rem;padding:.5rem 0;border-top:1px solid rgba(128,128,128,.2)"><dt>যে দিনের খাবার থেকে</dt><dd style="font-weight:600">{{ \App\Support\BnDate::day($noAnswer['from']) }}</dd></div>
+        </dl>
+    </x-filament::section>
+
     <x-filament::section heading="এখন যা চালু" description="গৃহিণী আর গ্রাহক অ্যাপে এই সময়গুলোই দেখেন; SMS আর বটও এগুলোই বলে। বদলাতে ওপরের “সময় বদলান” চাপুন।">
         <dl style="font-size:.875rem">
             @foreach ($rows as $row)

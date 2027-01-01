@@ -9,6 +9,7 @@ use App\Filament\Support\ReachFields;
 use App\Models\Kitchen;
 use App\Models\Order;
 use App\Services\Money\FixedPlatePrice;
+use App\Services\Regular\NoAnswer;
 use App\Support\PhoneNumber;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -54,6 +55,12 @@ class KitchenForm
                     ->description(fn () => 'বন্ধ থাকলে গৃহিণী শুধু খাবারের নাম পাঠান, প্লেটের দাম দাওয়াতের ঠিক করা ৳'.Order::banglaDigits((string) intdiv(FixedPlatePrice::paisa(), 100)).', আর তিনি প্রতি প্লেট নিচের ঠিক টাকাটা পান — দাওয়াতের অংশ বা বক্সের টাকা কাটা হয় না। চালু করলে আগের মতো: নিজে দাম বলেন, সেই দাম থেকে দাওয়াতের অংশ আর বক্সের টাকা কেটে বাকিটা পান। বদলালে আজ থেকে যেসব বক্সের টাকা এখনো দেওয়া হয়নি সেগুলোতে লাগে।')
                     ->schema([
                         Toggle::make('sets_price')->label('গৃহিণী নিজে দাম বলবেন')->live(),
+                        // F266 (owner, 1 Jan)
+                        Select::make('no_menu')->label('রাতে মেনু না দিলে')
+                            ->options(fn () => ['' => 'সবার নিয়ম ('.NoAnswer::COOK[NoAnswer::rules()['cook']].')'] + NoAnswer::COOK)
+                            ->default('')->selectablePlaceholder(false)->native(false)
+                            ->formatStateUsing(fn ($state) => $state ?? '')
+                            ->dehydrateStateUsing(fn ($state) => array_key_exists((string) $state, NoAnswer::COOK) ? $state : null),
                         // F262 (owner, 31 Dec)
                         TextInput::make('cook_pay_paisa')->label('প্রতি প্লেট গৃহিণী পাবেন (৳)')->numeric()->minValue(0)->maxValue(2000)->required()
                             ->default(120)
