@@ -243,4 +243,17 @@ class PriceLimitTest extends TestCase
         $this->assertSame('open', $issue->status);
         $this->assertStringStartsWith('দামের কারণে খাবার যায়নি', $issue->title);
     }
+
+    /** Owner (1 Jan 2027): a customer who pays Dawat a flat price is never held up by a price. */
+    public function test_a_flat_price_customer_is_never_held_up_by_a_price(): void
+    {
+        $c = $this->regular(150);
+        $c->update(['price_mode' => 'flat', 'flat_price_paisa' => 20000]);
+        $this->postAt(300);
+
+        $this->assertSame(OrderStatus::Booked, Order::sole()->status);
+        $this->assertSame(0, CxIssue::where('kind', 'price')->count());
+        $this->actingAs(User::factory()->admin()->create());
+        Livewire::test(PriceProblems::class)->assertCountTableRecords(0);
+    }
 }

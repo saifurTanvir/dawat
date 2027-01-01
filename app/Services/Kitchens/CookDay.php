@@ -23,6 +23,7 @@ use App\Services\Money\CookFees;
 use App\Services\Money\CustomerPrice;
 use App\Services\Money\FixedPlatePrice;
 use App\Services\Money\Offers;
+use App\Services\Money\PayModes;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Orders\MealPhase;
 use App\Services\Posts\FeedRoom;
@@ -510,7 +511,8 @@ class CookDay
             $c = $p->customer;
             $quote = CustomerPrice::forCustomer($menu->price_paisa, $c, $date, $menu->meal_slot);
             $price = $quote['paisa'];
-            $limit = $c->max_price_paisa;
+            // Owner (1 Jan): a customer who pays Dawat a flat price is never held up by a price limit.
+            $limit = PayModes::flatFor($c) === null ? $c->max_price_paisa : null;
             $over = $limit !== null && $price > $limit;
             Push::toUser($c->user_id,
                 'কাল '.$menu->meal_slot->of().': '.$menu->title.' · '.($quote['estimate'] ? 'আনুমানিক ' : '').'৳'.Order::banglaDigits((string) intdiv($price, 100)),
