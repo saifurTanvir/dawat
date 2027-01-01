@@ -12,6 +12,9 @@ use App\Filament\Actions\RemovalActions;
 use App\Filament\Actions\TempCookActions;
 use App\Filament\Actions\ViewAsAction;
 use App\Filament\Resources\Customers\CustomerResource;
+use App\Models\Customer;
+use App\Services\Orders\BookingPlanner;
+use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
 
 class ViewCustomer extends ViewRecord
@@ -21,6 +24,10 @@ class ViewCustomer extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            // Owner (1 Jan): edit from here too, the same form as the list's "সম্পাদনা"
+            EditAction::make()->label('তথ্য বদলান')->color('primary')
+                ->mutateDataUsing(fn (array $data) => CustomerResource::bookingData($data))
+                ->after(fn (Customer $record) => app(BookingPlanner::class)->bookLate($record)),
             ViewAsAction::make(fn ($record) => $record->user, 'গ্রাহকের অ্যাপ দেখুন', 'customer'),
             LoginHelpActions::group(fn ($record) => $record->user),
             OfferActions::grant(), // F213
