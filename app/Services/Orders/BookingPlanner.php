@@ -19,6 +19,7 @@ use App\Services\Cx\CxIssues;
 use App\Services\Money\BoxCost;
 use App\Services\Money\CustomerPrice;
 use App\Services\Money\Offers;
+use App\Services\Money\PayModes;
 use App\Services\Otp\OtpPurpose;
 use App\Services\Push\Push;
 use App\Services\Regular\OfficeDrops;
@@ -450,7 +451,8 @@ class BookingPlanner
     private static function priceIssue(Order $order, string $title, string $body, bool $open = true): void
     {
         $order->loadMissing('customer.user');
-        if ($order->customer) {
+        // Owner (1 Jan): a flat-price customer's meal is never held up by its price.
+        if ($order->customer && ($open === false || PayModes::flatFor($order->customer) === null)) {
             CxIssues::price($order->customer, $order->service_date->toDateString(), $order->meal_slot, $title, $body, $order->id, $order->kitchen_id, $open);
         }
     }

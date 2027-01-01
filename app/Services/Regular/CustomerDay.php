@@ -18,6 +18,7 @@ use App\Services\Kitchens\CookDay;
 use App\Services\Money\BoxCost;
 use App\Services\Money\CustomerPrice;
 use App\Services\Money\Offers;
+use App\Services\Money\PayModes;
 use App\Services\Orders\BookingPlanner;
 use App\Services\Orders\BoxLabels;
 use App\Services\Push\Push;
@@ -344,7 +345,7 @@ class CustomerDay
                     'full_taka' => $full !== null ? intdiv($full, 100) : null,
                     'offer_taka' => intdiv($off, 100),
                     'estimate' => (bool) ($quote['estimate'] ?? false),
-                    'over_limit' => $price !== null && $customer->max_price_paisa !== null && $price > $customer->max_price_paisa,
+                    'over_limit' => PayModes::flatFor($customer) === null && $price !== null && $customer->max_price_paisa !== null && $price > $customer->max_price_paisa,
                 ];
             })
             ->values()->all();

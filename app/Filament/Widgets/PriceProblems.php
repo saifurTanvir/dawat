@@ -39,8 +39,10 @@ class PriceProblems extends TableWidget
 
     private static function query(): Builder
     {
+        // Owner (1 Jan): flat-price customers are never held up by a price, so theirs don't show.
         return CxIssue::query()->where('kind', 'price')->where('status', 'open')
-            ->whereDate('service_date', '>=', BookingPlanner::today());
+            ->whereDate('service_date', '>=', BookingPlanner::today())
+            ->where(fn (Builder $q) => $q->whereNull('customer_id')->orWhereHas('customer', fn (Builder $c) => $c->where('price_mode', 'dynamic')));
     }
 
     public function table(Table $table): Table
