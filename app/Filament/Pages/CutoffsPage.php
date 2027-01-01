@@ -5,10 +5,13 @@ namespace App\Filament\Pages;
 use App\Filament\Concerns\InAdminMenu;
 use App\Filament\Support\FeatureGate;
 use App\Models\Order;
+use App\Services\Regular\NoAnswer;
 use App\Services\Settings\Cutoffs;
 use App\Support\ContactHours;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -44,7 +47,7 @@ class CutoffsPage extends Page
 
     protected function getHeaderActions(): array
     {
-        return [$this->editAction(), $this->resetAction()];
+        return [$this->editAction(), $this->rulesAction(), $this->resetAction()];
     }
 
     public function editAction(): Action
@@ -80,6 +83,28 @@ class CutoffsPage extends Page
                     throw ValidationException::withMessages(['menu_until' => $errors[0]]);
                 }
                 Notification::make()->title('সময় রাখা হয়েছে')->body('অ্যাপ, SMS আর বট এখন থেকে নতুন সময় বলবে।')->success()->send();
+            });
+    }
+
+    /** F266 (owner, 1 Jan): when nobody says anything by night. */
+    public function rulesAction(): Action
+    {
+        return Action::make('noAnswer')
+            ->label('না জানালে কী হবে')
+            ->icon(Heroicon::OutlinedQuestionMarkCircle)
+            ->color('warning')
+            ->modalDescription('সবার জন্য একটা নিয়ম। কোনো গ্রাহক বা গৃহিণীর জন্য উল্টোটা লাগলে তাঁর পাতায় "রাতে না জানালে"/"রাতে মেনু না দিলে" থেকে দিন।')
+            ->fillForm(fn () => NoAnswer::rules())
+            ->schema([
+                Radio::make('customer')->label('গ্রাহক রাতে "নেব" না জানালে')->options(NoAnswer::CUSTOMER)->required()
+                    ->helperText('"না জানালে খাবার যাবে না": রাত শেষে যাঁরা "নেব" দেননি, তাঁদের খাবার যাবে না, আর তাঁরা নোটিফিকেশন পাবেন।'),
+                Radio::make('cook')->label('গৃহিণী রাতে মেনু না দিলে')->options(NoAnswer::COOK)->required()
+                    ->helperText('"আগের দিনের মেনু": শেষ যে মেনু আর দাম দিয়েছিলেন, সেটাই আবার যাবে।'),
+                DatePicker::make('from')->label('কোন দিনের খাবার থেকে এই নিয়ম')->native(false)->displayFormat('d M Y')->required(),
+            ])
+            ->action(function (array $data) {
+                NoAnswer::save($data['customer'], $data['cook'], substr((string) $data['from'], 0, 10), auth()->user());
+                Notification::make()->title('নিয়ম রাখা হয়েছে')->success()->send();
             });
     }
 

@@ -116,6 +116,10 @@
                     <p v-if="day.tomorrow.open === false" class="locked-note mt-2 text-sm">
                         কালকের কথা আজ {{ day.tomorrow.until_of }} মধ্যে জানাতে হয়। এখন বদলাতে এলাকা ম্যানেজারকে ফোন করুন।
                     </p>
+                    <!-- F266: where a yes is needed, nothing pressed means no food -->
+                    <p v-else-if="day.tomorrow.must_confirm" class="mt-2 text-sm font-semibold text-chili">
+                        {{ day.tomorrow.until || 'রাত ১২টা' }} মধ্যে “নেব” চাপুন — না চাপলে কাল খাবার যাবে না।
+                    </p>
                     <p v-else class="mt-2 text-sm text-muted">{{ day.tomorrow.until || 'রাত ১২টা' }} পর্যন্ত বদলাতে পারবেন। কিছু না চাপলে খাবার আসবে।</p>
                 </template>
                 </details>
@@ -158,13 +162,13 @@ const error = ref('');
 
 const mealName = (o) => (o.meal_slot === 'lunch' ? 'দুপুরের খাবার' : o.meal_slot === 'dinner' ? 'রাতের খাবার' : o.meal);
 
-// F209: tomorrow opens by itself only when something needs them (price over their limit).
-const tomorrowOpen = computed(() => (day.value?.tomorrow?.meals ?? []).some((m) => m.over_limit));
+// F209: tomorrow opens by itself only when something needs them (price over their limit; F266: not answered yet).
+const tomorrowOpen = computed(() => (day.value?.tomorrow?.meals ?? []).some((m) => m.over_limit || (m.taking === null && day.value?.tomorrow?.open)));
 const tomorrowSummary = computed(() => {
     const t = day.value?.tomorrow;
     if (!t) return '';
     if (t.day_off || t.not_a_day || day.value.needs_days) return 'খাবার আসবে না';
-    return (t.meals ?? []).map((m) => `${m.label} ${m.taking ? '✓ নেবেন' : '✗ নেবেন না'}`).join(' · ');
+    return (t.meals ?? []).map((m) => `${m.label} ${m.taking === null ? '? এখনো জানাননি' : m.taking ? '✓ নেবেন' : '✗ নেবেন না'}`).join(' · ');
 });
 const message = ref('');
 const busy = ref('');

@@ -23,7 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 /** A regular customer (F25) with a standing booking (F26). */
 /** F55: `location` is the home pin, for admins only; set it directly, never mass-assign. */
 #[Hidden(['location'])]
-#[Fillable(['user_id', 'area_id', 'company_id', 'address', 'note', 'status', 'meal_slots', 'plates', 'max_price_paisa', 'weekdays', 'weekdays_next', 'weekdays_next_from', 'food_avoid', 'food_prefs', 'source', 'billing', 'pay_weekday', 'pay_monthday', 'is_receiver', 'price_mode', 'flat_price_paisa'])]
+#[Fillable(['user_id', 'area_id', 'company_id', 'address', 'note', 'status', 'meal_slots', 'plates', 'max_price_paisa', 'weekdays', 'weekdays_next', 'weekdays_next_from', 'food_avoid', 'food_prefs', 'source', 'billing', 'pay_weekday', 'pay_monthday', 'is_receiver', 'price_mode', 'flat_price_paisa', 'no_answer'])]
 class Customer extends Model
 {
     /** @use HasFactory<CustomerFactory> */
