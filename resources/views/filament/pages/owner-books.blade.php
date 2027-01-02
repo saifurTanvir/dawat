@@ -2,12 +2,29 @@
 @php($b = $s['budget'])
 <x-filament-panels::page>
     <style>
-        .dw-ob th, .dw-ob td { padding: 6px 10px 6px 0; text-align: left; white-space: nowrap; }
+        .dw-ob { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+        .dw-ob th, .dw-ob td { padding: 8px 12px 8px 0; text-align: left; white-space: nowrap; vertical-align: top; }
+        .dw-ob thead th { font-weight: 500; font-size: .8125rem; color: var(--gray-500); padding-bottom: 10px; border-bottom: 1px solid var(--gray-200); }
+        .dw-ob tbody td { border-bottom: 1px solid var(--gray-100); }
+        .dark .dw-ob thead th { color: var(--gray-400); border-color: rgb(255 255 255 / .1); }
+        .dark .dw-ob tbody td { border-color: rgb(255 255 255 / .06); }
         .dw-ob .r { text-align: right; }
-        .dw-ob tbody tr { border-top: 1px solid rgb(229 231 235); }
-        .dw-ob .muted { color: rgb(107 114 128); }
-        .dw-ob input { width: 7rem; text-align: right; border: 1px solid rgb(209 213 219); border-radius: 6px; padding: 2px 6px; background: transparent; }
-        .dw-ob .over { color: #b91c1c; font-weight: 600; }
+        .dw-ob .muted { color: var(--gray-500); }
+        .dw-ob .over { color: var(--danger-600, #b91c1c); font-weight: 600; }
+        .dark .dw-ob .over { color: var(--danger-400, #f87171); }
+        .dw-ob .cat { font-weight: 500; padding-top: 14px; }
+        .dw-ob tr.total td { font-weight: 600; border-bottom: 0; padding-top: 12px; }
+        /* Budget grid: keep the category column in view while the months scroll. */
+        .dw-grid-wrap { overflow-x: auto; margin: 0 -4px; padding: 0 4px; }
+        .dw-grid th.cat, .dw-grid td.cat, .dw-grid th:first-child { position: sticky; left: 0; z-index: 1; background: #fff; min-width: 10.5rem; }
+        .dark .dw-grid th.cat, .dark .dw-grid td.cat, .dark .dw-grid th:first-child { background: var(--gray-900); }
+        .dw-grid .cell { min-width: 5.75rem; }
+        .dw-grid input.dw-in { display: block; width: 100%; box-sizing: border-box; text-align: right; font: inherit; font-size: .875rem;
+            border: 1px solid var(--gray-300); border-radius: 8px; padding: 5px 9px; background: #fff; color: inherit; }
+        .dw-grid input.dw-in:focus { outline: 2px solid var(--primary-500); outline-offset: -1px; border-color: transparent; }
+        .dark .dw-grid input.dw-in { border-color: rgb(255 255 255 / .12); background: rgb(255 255 255 / .04); }
+        .dw-grid .spent { font-size: .75rem; margin-top: 3px; text-align: right; }
+        .dw-side input.dw-in { width: 12rem; text-align: left; }
     </style>
 
     {{-- F267: only the owner's account opens this page. --}}
@@ -52,11 +69,11 @@
     </div>
 
     <x-filament::section heading="মাসের বাজেট" description="প্রতি মাসে কোন খাতে কত খরচের পরিকল্পনা (ঘরে টাকা লিখুন), আর নিচে ছোট করে সেই মাসে আসলে কত খরচ হলো। পরিকল্পনার চেয়ে বেশি হলে লাল।">
-        <div class="overflow-x-auto">
-            <table class="dw-ob text-sm">
+        <div class="dw-grid-wrap">
+            <table class="dw-ob dw-grid text-sm">
                 <thead>
-                    <tr class="muted"><th>খাত</th>
-                        @foreach ($b['months'] as $m)<th class="r">{{ \App\Support\OwnerBooks::monthName($m) }}</th>@endforeach
+                    <tr><th>খাত</th>
+                        @foreach ($b['months'] as $m)<th class="r cell">{{ \App\Support\OwnerBooks::monthName($m) }}</th>@endforeach
                         <th class="r">মোট পরিকল্পনা</th></tr>
                 </thead>
                 <tbody>
@@ -66,35 +83,35 @@
                         @php($cat = $row['category'])
                         @php($rowPlan = 0)
                         <tr>
-                            <td>{{ $cat }}</td>
+                            <td class="cat">{{ $cat }}</td>
                             @foreach ($b['months'] as $m)
                                 @php($planned = \App\Support\OwnerBooks::paisa($row['cells'][$m] ?? '') ?? 0)
                                 @php($spent = $b['spent'][$cat][$m] ?? 0)
                                 @php($rowPlan += $planned)
                                 @php($colPlan[$m] = ($colPlan[$m] ?? 0) + $planned)
                                 @php($colSpent[$m] = ($colSpent[$m] ?? 0) + $spent)
-                                <td class="r">
-                                    <input type="text" inputmode="numeric" wire:model.blur="plan.{{ $i }}.cells.{{ $m }}" wire:key="plan-{{ $i }}-{{ $m }}" placeholder="—" aria-label="{{ $cat }}, {{ \App\Support\OwnerBooks::monthName($m) }}">
-                                    <div class="text-xs {{ $planned > 0 && $spent > $planned ? 'over' : 'muted' }}">খরচ {{ $tk($spent) }}</div>
+                                <td class="cell">
+                                    <input class="dw-in" type="text" inputmode="numeric" wire:model.blur="plan.{{ $i }}.cells.{{ $m }}" wire:key="plan-{{ $i }}-{{ $m }}" placeholder="—" aria-label="{{ $cat }}, {{ \App\Support\OwnerBooks::monthName($m) }}">
+                                    <div class="spent {{ $planned > 0 && $spent > $planned ? 'over' : 'muted' }}">খরচ {{ $tk($spent) }}</div>
                                 </td>
                             @endforeach
-                            <td class="r font-semibold">{{ $tk($rowPlan) }}</td>
+                            <td class="r cell" style="padding-top:14px;font-weight:600">{{ $tk($rowPlan) }}</td>
                         </tr>
                     @endforeach
-                    <tr class="font-semibold">
-                        <td>মোট</td>
+                    <tr class="total">
+                        <td class="cat">মোট</td>
                         @foreach ($b['months'] as $m)
-                            <td class="r">{{ $tk($colPlan[$m] ?? 0) }}<div class="text-xs {{ ($colPlan[$m] ?? 0) > 0 && ($colSpent[$m] ?? 0) > ($colPlan[$m] ?? 0) ? 'over' : 'muted' }}">খরচ {{ $tk($colSpent[$m] ?? 0) }}</div></td>
+                            <td class="r">{{ $tk($colPlan[$m] ?? 0) }}<div class="spent {{ ($colPlan[$m] ?? 0) > 0 && ($colSpent[$m] ?? 0) > ($colPlan[$m] ?? 0) ? 'over' : 'muted' }}">খরচ {{ $tk($colSpent[$m] ?? 0) }}</div></td>
                         @endforeach
                         <td class="r">{{ $tk(array_sum($colPlan)) }}</td>
                     </tr>
                 </tbody>
             </table>
         </div>
-        <div class="mt-4 flex flex-wrap items-center gap-2">
+        <div class="dw-grid dw-side" style="margin-top:16px;display:flex;flex-wrap:wrap;align-items:center;gap:8px">
             <x-filament::button wire:click="saveBudget">বাজেট রাখুন</x-filament::button>
             <x-filament::button color="gray" wire:click="addMonth">পরের মাস যোগ করুন</x-filament::button>
-            <input type="text" wire:model="newCategory" wire:keydown.enter="addCategory" placeholder="নতুন খাতের নাম" class="text-sm" style="border:1px solid rgb(209 213 219);border-radius:6px;padding:4px 8px;background:transparent">
+            <input class="dw-in" type="text" wire:model="newCategory" wire:keydown.enter="addCategory" placeholder="নতুন খাতের নাম">
             <x-filament::button color="gray" wire:click="addCategory">খাত যোগ করুন</x-filament::button>
         </div>
     </x-filament::section>
