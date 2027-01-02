@@ -9,6 +9,8 @@ use App\Models\LoginLink;
 use App\Models\MessengerMessage;
 use App\Models\OpsHeartbeat;
 use App\Models\OtpCode;
+use App\Models\OwnerBookBudget;
+use App\Models\OwnerBookEntry;
 use App\Models\PostView;
 use App\Models\PushSubscription;
 use App\Models\SmsLog;
@@ -33,6 +35,7 @@ class Activity
         PushSubscription::class, SmsLog::class, OpsHeartbeat::class,
         MessengerMessage::class, PostView::class, LoginLink::class,
         ImpersonationAction::class, PersonalAccessToken::class,
+        OwnerBookEntry::class, OwnerBookBudget::class, // F267: the owner's own book stays out of the admins' activity log
     ];
 
     private const SECRET = '/pass|token|secret|remember|otp|code_hash|api_key|private/i';
