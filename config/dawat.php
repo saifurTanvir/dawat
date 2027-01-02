@@ -97,6 +97,10 @@ return [
         ],
     ],
 
+    // F267 (owner, 2 Jan 2027): the owner's own income-expense book (admin → মালিকের হিসাব খাতা) opens only
+    // for the one account with this email — not for other admins. Pinned to that account's id when it ships.
+    'owner_books_email' => env('OWNER_BOOKS_EMAIL', 'tanvir.oj.aiub@gmail.com'),
+
     'contact' => [
         'phone' => env('DAWAT_PHONE', '01348266767'),
         'facebook_url' => env('DAWAT_FACEBOOK_URL', 'https://www.facebook.com/groups/dawat.cloud/'),

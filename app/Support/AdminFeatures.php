@@ -24,6 +24,7 @@ use App\Filament\Pages\OfferCandidates;
 use App\Filament\Pages\OpsCashPage;
 use App\Filament\Pages\OpsHeadIncomePage;
 use App\Filament\Pages\OpsStatus;
+use App\Filament\Pages\OwnerBooksPage;
 use App\Filament\Pages\PairingsPage;
 use App\Filament\Pages\PhoneContactsPage;
 use App\Filament\Pages\PriceCalculatorPage;
@@ -123,7 +124,7 @@ final class AdminFeatures
      * A test checks that every other menu sits in PARTS.
      */
     public const ADMIN_ONLY = [PriceCalculatorPage::class, AreaResource::class, StaffResource::class, StaffRoleResource::class, ContactInfoPage::class,
-        ActivityLogResource::class, StaffActivityPage::class, OfferResource::class, OfferCandidates::class, StaffTasksPage::class, StoreReviewPage::class, StaffTaskRepeatResource::class]; // F248 repeating tasks, admins only like giving tasks; // F237 store review login; F201; F211 offers: admins only; F216; owner 24 Dec: the team's tasks
+        ActivityLogResource::class, StaffActivityPage::class, OfferResource::class, OfferCandidates::class, StaffTasksPage::class, StoreReviewPage::class, StaffTaskRepeatResource::class, OwnerBooksPage::class]; // F248 repeating tasks, admins only like giving tasks; // F237 store review login; F201; F211 offers: admins only; F216; owner 24 Dec: the team's tasks
 
     /** Panel page/resource/widget class => feature key. */
     public const PARTS = [
